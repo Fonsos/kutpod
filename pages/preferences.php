@@ -25,10 +25,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'appear
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'instance') {
   $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?)
                            ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
-  foreach (['instance_name','instance_domain','instance_tagline','owner_name','timezone'] as $k) {
-    if (!isset($_POST[$k])) continue;
-    // El dominio se guarda limpio (sin https:// ni barras finales): se usa para construir URLs
-    $set->execute([$k, $k === 'instance_domain' ? kp_normalize_domain($_POST[$k]) : trim($_POST[$k])]);
+  foreach (['instance_name','instance_domain','instance_tagline','owner_name','timezone','site_language'] as $k) {
+    if (isset($_POST[$k])) {
+      // El dominio se guarda limpio (sin https:// ni barras finales): se usa para construir URLs
+      $val = $k === 'instance_domain' ? kp_normalize_domain($_POST[$k]) : trim($_POST[$k]);
+      $set->execute([$k, $val]);
+      if ($k === 'site_language') {
+        kp_set_lang($val);
+        try { kp_cache_flush(); } catch (Throwable $e) {}
+      }
+    }
   }
   
   if (!empty($_FILES['instance_logo']['tmp_name'])) {
@@ -116,22 +122,22 @@ $rulesCount = kp_op3_rules_count();
 $inst = kp_instance();
 ?>
 <div class="page-head">
-  <div><h1 class="page-title">Preferencias</h1>
-  <p class="page-sub">Instancia, apariencia, mantenimiento y API</p></div>
+  <div><h1 class="page-title"><?= __('nav_preferences') ?></h1>
+  <p class="page-sub"><?= __('pref_desc', 'Instancia, apariencia, mantenimiento y API') ?></p></div>
 </div>
 
 
 <div class="pref-layout">
   <nav style="position:sticky;top:90px;display:flex;flex-direction:column;gap:8px">
-    <a href="#apariencia" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">Apariencia</a>
-    <a href="#instancia" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">Instancia</a>
-    <a href="#correo" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">Correo Electrónico</a>
-    <a href="#api" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">API</a>
-    <a href="#update-token" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">Actualizaciones</a>
-    <a href="#ffmpeg" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">Dependencias (FFmpeg)</a>
-    <a href="#op3" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">OP3 (Métricas)</a>
-    <a href="#mantenimiento" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">Mantenimiento</a>
-    <a href="#migracion" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">Migración URL</a>
+    <a href="#apariencia" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_tab_appearance', 'Apariencia') ?></a>
+    <a href="#instancia" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_tab_instance', 'Instancia') ?></a>
+    <a href="#correo" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_smtp_header', 'Correo Electrónico') ?></a>
+    <a href="#api" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('nav_api', 'API') ?></a>
+    <a href="#update-token" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('nav_update', 'Actualizaciones') ?></a>
+    <a href="#ffmpeg" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></a>
+    <a href="#op3" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">OP3 (<?= __('nav_analytics', 'Métricas') ?>)</a>
+    <a href="#mantenimiento" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_maint_header', 'Mantenimiento') ?></a>
+    <a href="#migracion" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_migr_header', 'Migración URL') ?></a>
     <style>
       nav a.pub-nav-link:hover { background: var(--surface-2); color: var(--text); }
       nav a.pub-nav-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 600 !important; }
@@ -149,86 +155,94 @@ $inst = kp_instance();
   <form id="apariencia" class="card span-12" method="POST">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="appearance">
-    <div class="card-title" style="margin-bottom:14px">Apariencia del Dashboard (Admin)</div>
+    <div class="card-title" style="margin-bottom:14px"><?= __('pref_header_appearance_admin', 'Apariencia del Dashboard (Admin)') ?></div>
     <div class="field-row">
       <div class="field">
-        <div class="label">Tema de la interfaz</div>
+        <div class="label"><?= __('pref_admin_theme_label', 'Tema de la interfaz') ?></div>
         <select class="select" name="admin_theme">
           <?php $adm_th = kp_setting('admin_theme', 'dark'); ?>
-          <option value="dark" <?= $adm_th === 'dark' ? 'selected' : '' ?>>Oscuro</option>
-          <option value="light" <?= $adm_th === 'light' ? 'selected' : '' ?>>Claro</option>
+          <option value="dark" <?= $adm_th === 'dark' ? 'selected' : '' ?>><?= __('pref_theme_dark', 'Oscuro') ?></option>
+          <option value="light" <?= $adm_th === 'light' ? 'selected' : '' ?>><?= __('pref_theme_light', 'Claro') ?></option>
         </select>
       </div>
       <div class="field">
-        <div class="label">Color de acento</div>
+        <div class="label"><?= __('pref_admin_accent_label', 'Color de acento') ?></div>
         <select class="select" name="admin_accent">
           <?php $adm_acc = kp_setting('admin_accent', '#ff5f7e'); ?>
-          <option value="#ff5f7e" <?= $adm_acc === '#ff5f7e' ? 'selected' : '' ?>>Rosa KutPod</option>
-          <option value="#f97316" <?= $adm_acc === '#f97316' ? 'selected' : '' ?>>Naranja</option>
-          <option value="#10b981" <?= $adm_acc === '#10b981' ? 'selected' : '' ?>>Verde</option>
-          <option value="#3b82f6" <?= $adm_acc === '#3b82f6' ? 'selected' : '' ?>>Azul</option>
-          <option value="#8b5cf6" <?= $adm_acc === '#8b5cf6' ? 'selected' : '' ?>>Violeta</option>
+          <option value="#ff5f7e" <?= $adm_acc === '#ff5f7e' ? 'selected' : '' ?>><?= __('pref_accent_pink', 'Rosa KutPod') ?></option>
+          <option value="#f97316" <?= $adm_acc === '#f97316' ? 'selected' : '' ?>><?= __('pref_accent_orange', 'Naranja') ?></option>
+          <option value="#10b981" <?= $adm_acc === '#10b981' ? 'selected' : '' ?>><?= __('pref_accent_green', 'Verde') ?></option>
+          <option value="#3b82f6" <?= $adm_acc === '#3b82f6' ? 'selected' : '' ?>><?= __('pref_accent_blue', 'Azul') ?></option>
+          <option value="#8b5cf6" <?= $adm_acc === '#8b5cf6' ? 'selected' : '' ?>><?= __('pref_accent_violet', 'Violeta') ?></option>
         </select>
       </div>
     </div>
 
-    <div class="card-title" style="margin-bottom:14px;margin-top:24px;border-top:1px solid var(--border);padding-top:24px">Apariencia del Sitio Público (Home)</div>
+    <div class="card-title" style="margin-bottom:14px;margin-top:24px;border-top:1px solid var(--border);padding-top:24px"><?= __('pref_header_appearance_public', 'Apariencia del Sitio Público (Home)') ?></div>
     <div class="field-row">
       <div class="field">
-        <div class="label">Tema del sitio</div>
+        <div class="label"><?= __('pref_admin_theme_label', 'Tema del sitio') ?></div>
         <select class="select" name="public_theme">
           <?php $pub_th = kp_setting('public_theme', 'light'); ?>
-          <option value="light" <?= $pub_th === 'light' ? 'selected' : '' ?>>Claro</option>
-          <option value="dark" <?= $pub_th === 'dark' ? 'selected' : '' ?>>Oscuro</option>
+          <option value="light" <?= $pub_th === 'light' ? 'selected' : '' ?>><?= __('pref_theme_light', 'Claro') ?></option>
+          <option value="dark" <?= $pub_th === 'dark' ? 'selected' : '' ?>><?= __('pref_theme_dark', 'Oscuro') ?></option>
         </select>
       </div>
       <div class="field">
-        <div class="label">Color de acento</div>
+        <div class="label"><?= __('pref_admin_accent_label', 'Color de acento') ?></div>
         <select class="select" name="public_accent">
           <?php $pub_acc = kp_setting('public_accent', '#ff5f7e'); ?>
-          <option value="#ff5f7e" <?= $pub_acc === '#ff5f7e' ? 'selected' : '' ?>>Rosa KutPod</option>
-          <option value="#f97316" <?= $pub_acc === '#f97316' ? 'selected' : '' ?>>Naranja</option>
-          <option value="#10b981" <?= $pub_acc === '#10b981' ? 'selected' : '' ?>>Verde</option>
-          <option value="#3b82f6" <?= $pub_acc === '#3b82f6' ? 'selected' : '' ?>>Azul</option>
-          <option value="#8b5cf6" <?= $pub_acc === '#8b5cf6' ? 'selected' : '' ?>>Violeta</option>
+          <option value="#ff5f7e" <?= $pub_acc === '#ff5f7e' ? 'selected' : '' ?>><?= __('pref_accent_pink', 'Rosa KutPod') ?></option>
+          <option value="#f97316" <?= $pub_acc === '#f97316' ? 'selected' : '' ?>><?= __('pref_accent_orange', 'Naranja') ?></option>
+          <option value="#10b981" <?= $pub_acc === '#10b981' ? 'selected' : '' ?>><?= __('pref_accent_green', 'Verde') ?></option>
+          <option value="#3b82f6" <?= $pub_acc === '#3b82f6' ? 'selected' : '' ?>><?= __('pref_accent_blue', 'Azul') ?></option>
+          <option value="#8b5cf6" <?= $pub_acc === '#8b5cf6' ? 'selected' : '' ?>><?= __('pref_accent_violet', 'Violeta') ?></option>
         </select>
       </div>
     </div>
 
-    <button class="btn btn-primary" type="submit" style="margin-top:20px">Aplicar apariencia</button>
+    <button class="btn btn-primary" type="submit" style="margin-top:20px"><?= __('pref_apply_appearance', 'Aplicar apariencia') ?></button>
   </form>
 
   <form id="instancia" class="card span-12" method="POST" enctype="multipart/form-data">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="instance">
-    <div class="card-title" style="margin-bottom:14px">Instancia</div>
-    <div class="field"><div class="label">Nombre de la instancia</div><input class="input" name="instance_name" value="<?= e($inst['name']) ?>"></div>
-    <div class="field" style="margin-top:12px"><div class="label">Propietario ("Podcasts de...")</div><input class="input" name="owner_name" value="<?= e($inst['owner']) ?>" placeholder="Ernesto"></div>
-    <div class="field" style="margin-top:12px"><div class="label">Dominio</div><input class="input" name="instance_domain" value="<?= e($inst['domain']) ?>"></div>
-    <div class="field" style="margin-top:12px"><div class="label">Tagline (opcional)</div><input class="input" name="instance_tagline" value="<?= e($inst['tagline']) ?>" placeholder="Tres podcasts, un feed propio."></div>
+    <div class="card-title" style="margin-bottom:14px"><?= __('pref_tab_instance') ?></div>
+    <div class="field">
+      <div class="label"><?= __('pref_language_title') ?></div>
+      <select class="select" name="site_language">
+        <option value="es" <?= kp_setting('site_language', 'es') === 'es' ? 'selected' : '' ?>><?= __('spanish') ?> (Spanish)</option>
+        <option value="en" <?= kp_setting('site_language', 'es') === 'en' ? 'selected' : '' ?>><?= __('english') ?> (English)</option>
+      </select>
+      <div class="help" style="margin-top:4px"><?= __('pref_language_desc') ?></div>
+    </div>
+    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_instance_name') ?></div><input class="input" name="instance_name" value="<?= e($inst['name']) ?>"></div>
+    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_owner_label', 'Propietario ("Podcasts de...")') ?></div><input class="input" name="owner_name" value="<?= e($inst['owner']) ?>" placeholder="Ernesto"></div>
+    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_domain_label', 'Dominio') ?></div><input class="input" name="instance_domain" value="<?= e($inst['domain']) ?>"></div>
+    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_tagline_label', 'Tagline (opcional)') ?></div><input class="input" name="instance_tagline" value="<?= e($inst['tagline']) ?>" placeholder="Tres podcasts, un feed propio."></div>
     
     <div class="field" style="margin-top:12px">
-      <div class="label">Zona horaria del servidor</div>
+      <div class="label"><?= __('pref_server_timezone', 'Zona horaria del servidor') ?></div>
       <select class="select" name="timezone">
-        <option value="">Por defecto del servidor (<?= e(date_default_timezone_get()) ?>)</option>
+        <option value=""><?= __('pref_default_timezone', ['tz' => date_default_timezone_get()]) ?></option>
         <?php foreach (timezone_identifiers_list() as $tz): ?>
           <option value="<?= e($tz) ?>" <?= kp_setting('timezone') === $tz ? 'selected' : '' ?>><?= e($tz) ?></option>
         <?php endforeach; ?>
       </select>
-      <div class="help" style="margin-top:4px">La hora actual según esta zona es: <strong><?= e(date('Y-m-d H:i:s')) ?></strong>. Útil para que la programación de episodios sea exacta.</div>
+      <div class="help" style="margin-top:4px"><?= __('pref_timezone_help', ['time' => '<strong>' . date('Y-m-d H:i:s') . '</strong>']) ?></div>
     </div>
 
     <div class="field" style="margin-top:12px">
-      <div class="label">Logotipo / Favicon (opcional)</div>
+      <div class="label"><?= __('pref_logo_favicon', 'Logotipo / Favicon (opcional)') ?></div>
       <div style="display:flex;align-items:center;gap:10px">
         <input class="input" type="file" name="instance_logo" id="instance_logo" accept="image/*" style="flex:1">
-        <button id="instance_logo_cancel" type="button" class="btn btn-ghost" style="display:none;color:var(--red);padding:4px 8px;font-size:12px"><?= icon('x',12) ?> Cancelar</button>
+        <button id="instance_logo_cancel" type="button" class="btn btn-ghost" style="display:none;color:var(--red);padding:4px 8px;font-size:12px"><?= icon('x',12) ?> <?= __('pref_cancel', 'Cancelar') ?></button>
       </div>
       <?php $logo = kp_setting('instance_logo'); if ($logo): ?>
         <div style="margin-top:6px"><img src="<?= e($logo) ?>" style="height:32px;border-radius:4px"></div>
       <?php endif; ?>
     </div>
-    <button class="btn btn-primary" type="submit" style="margin-top:14px">Guardar</button>
+    <button class="btn btn-primary" type="submit" style="margin-top:14px"><?= __('save', 'Guardar') ?></button>
   </form>
 
 
@@ -240,7 +254,7 @@ $inst = kp_instance();
         <div class="card" style="padding:14px;margin-bottom:16px;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.05);color:var(--text);box-shadow:none">
           <div class="row" style="gap:10px;align-items:center">
             <div style="color:#10b981;display:grid;place-items:center"><?= icon('check',16) ?></div>
-            <div style="font-size:13px;font-weight:500">¡Conexión SMTP exitosa! El correo de prueba se envió correctamente a <strong><?= e($_GET['to'] ?? '') ?></strong>.</div>
+            <div style="font-size:13px;font-weight:500"><?= __('pref_smtp_success', ['to' => '<strong>' . e($_GET['to'] ?? '') . '</strong>']) ?></div>
           </div>
         </div>
       <?php elseif ($_GET['smtp_test'] === 'error'): ?>
@@ -248,8 +262,8 @@ $inst = kp_instance();
           <div class="row" style="gap:10px;align-items:flex-start">
             <div style="color:#ef4444;margin-top:2px;display:grid;place-items:center"><?= icon('x',16) ?></div>
             <div class="col" style="gap:4px">
-              <div style="font-size:13px;font-weight:600;color:#ef4444">Error al conectar con el servidor SMTP</div>
-              <div style="font-size:12.5px;color:var(--text-3);line-height:1.4">No se pudo enviar el correo de prueba. Verifica las credenciales, el host, el puerto y el tipo de cifrado. Revisa los logs de error del servidor para ver el reporte de socket.</div>
+              <div style="font-size:13px;font-weight:600;color:#ef4444"><?= __('error', 'Error') ?></div>
+              <div style="font-size:12.5px;color:var(--text-3);line-height:1.4"><?= __('pref_smtp_error') ?></div>
             </div>
           </div>
         </div>
@@ -257,68 +271,68 @@ $inst = kp_instance();
         <div class="card" style="padding:14px;margin-bottom:16px;border:1px solid rgba(245,158,11,0.3);background:rgba(245,158,11,0.05);color:var(--text);box-shadow:none">
           <div class="row" style="gap:10px;align-items:center">
             <div style="color:#f59e0b;display:grid;place-items:center"><?= icon('bell',16) ?></div>
-            <div style="font-size:13px;font-weight:500">Error: No se encontró un correo electrónico configurado para tu usuario administrador.</div>
+            <div style="font-size:13px;font-weight:500"><?= __('pref_smtp_no_email') ?></div>
           </div>
         </div>
       <?php endif; ?>
     <?php endif; ?>
-    <div class="card-title" style="margin-bottom:14px">Correo Electrónico (SMTP)</div>
-    <div style="font-size:12.5px;color:var(--text-3);margin-bottom:12px">Configura un servidor SMTP para asegurar la entrega de correos del sistema (como los enlaces de recuperación de contraseñas). Si se deja en blanco, se usará la función nativa del sistema.</div>
+    <div class="card-title" style="margin-bottom:14px"><?= __('pref_smtp_header', 'Correo Electrónico (SMTP)') ?></div>
+    <div style="font-size:12.5px;color:var(--text-3);margin-bottom:12px"><?= __('pref_smtp_desc') ?></div>
     <div class="field-row">
       <div class="field">
-        <div class="label">Host SMTP</div>
+        <div class="label"><?= __('pref_smtp_host_label', 'Host SMTP') ?></div>
         <input class="input" name="smtp_host" value="<?= e(kp_setting('smtp_host', '')) ?>" placeholder="smtp.tuservidor.com">
       </div>
       <div class="field" style="flex:0.5">
-        <div class="label">Puerto</div>
+        <div class="label"><?= __('pref_smtp_port_label', 'Puerto') ?></div>
         <input class="input" type="number" name="smtp_port" value="<?= e(kp_setting('smtp_port', '465')) ?>" placeholder="465">
       </div>
     </div>
     <div class="field-row" style="margin-top:12px">
       <div class="field">
-        <div class="label">Usuario SMTP</div>
+        <div class="label"><?= __('pref_smtp_user_label', 'Usuario SMTP') ?></div>
         <input class="input" name="smtp_user" value="<?= e(kp_setting('smtp_user', '')) ?>" placeholder="usuario@tuservidor.com">
       </div>
       <div class="field">
-        <div class="label">Contraseña SMTP</div>
+        <div class="label"><?= __('pref_smtp_pass_label', 'Contraseña SMTP') ?></div>
         <input class="input" type="password" name="smtp_pass" value="<?= e(kp_setting('smtp_pass', '')) ?>" placeholder="••••••••">
       </div>
     </div>
     <div class="field-row" style="margin-top:12px">
       <div class="field">
-        <div class="label">Cifrado</div>
+        <div class="label"><?= __('pref_smtp_crypto_label', 'Cifrado') ?></div>
         <select class="select" name="smtp_crypto">
           <?php $crypto = kp_setting('smtp_crypto', 'ssl'); ?>
-          <option value="ssl" <?= $crypto==='ssl'?'selected':'' ?>>SSL/TLS (Recomendado)</option>
-          <option value="tls" <?= $crypto==='tls'?'selected':'' ?>>STARTTLS</option>
-          <option value="" <?= $crypto===''?'selected':'' ?>>Ninguno (Poco seguro)</option>
+          <option value="ssl" <?= $crypto==='ssl'?'selected':'' ?>><?= __('pref_crypto_ssl') ?></option>
+          <option value="tls" <?= $crypto==='tls'?'selected':'' ?>><?= __('pref_crypto_tls') ?></option>
+          <option value="" <?= $crypto===''?'selected':'' ?>><?= __('pref_crypto_none') ?></option>
         </select>
       </div>
       <div class="field">
-        <div class="label">Correo del Remitente (From)</div>
+        <div class="label"><?= __('pref_smtp_from_label', 'Correo del Remitente (From)') ?></div>
         <input class="input" type="email" name="from_email" value="<?= e(kp_setting('from_email', '')) ?>" placeholder="noreply@tuservidor.com">
       </div>
     </div>
     <div class="row" style="gap:10px;margin-top:14px">
-      <button class="btn btn-primary" type="submit">Guardar configuración SMTP</button>
-      <button class="btn" type="submit" name="test_smtp" value="1">Probar envío de correo</button>
+      <button class="btn btn-primary" type="submit"><?= __('pref_smtp_save_btn', 'Guardar configuración SMTP') ?></button>
+      <button class="btn" type="submit" name="test_smtp" value="1"><?= __('pref_smtp_test_btn', 'Probar envío de correo') ?></button>
     </div>
   </form>
 
   <div id="api" class="card span-12">
     <div class="card-head">
       <div>
-        <div class="card-title">API y Contraseñas de Aplicación</div>
+        <div class="card-title"><?= __('pref_api_header', 'API y Contraseñas de Aplicación') ?></div>
         <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-          Gestión de credenciales para múltiples instancias de KutEditor o aplicaciones externas.
+          <?= __('pref_api_desc') ?>
         </div>
       </div>
     </div>
     <div style="font-size:13.5px;line-height:1.5;margin-top:14px">
-      <p>KutPod admite múltiples <strong>Tokens de Aplicación</strong> para que puedas conectar diferentes dispositivos o instancias de KutEditor de forma independiente, con credenciales seguras que no se ven afectadas por la autenticación en dos pasos (2FA).</p>
+      <p><?= __('pref_api_text') ?></p>
       <div style="margin-top:16px">
         <a class="btn btn-primary" href="<?= admin_url('api') ?>" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none">
-          <?= icon('share', 13) ?> Ir al Gestor de Tokens de API
+          <?= icon('share', 13) ?> <?= __('pref_api_go_btn', 'Ir al Gestor de Tokens de API') ?>
         </a>
       </div>
     </div>
@@ -327,42 +341,38 @@ $inst = kp_instance();
   <form class="card span-12" method="POST" id="update-token">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="update_token">
-    <div class="card-title" style="margin-bottom:14px"><?= icon('refreshCw',16) ?> Actualizaciones (GitHub · Opcional para desarrollo)</div>
-    <div style="font-size:12.5px;color:var(--text-3);margin-bottom:12px">Por defecto, KutPod se actualiza automáticamente a través de los servidores de KutStudio sin requerir tokens. Si eres desarrollador y deseas descargar directamente desde tu repositorio privado de GitHub, puedes configurar un token de acceso personal (PAT) aquí con permiso <code>Contents: Read</code>.</div>
+    <div class="card-title" style="margin-bottom:14px"><?= icon('refreshCw',16) ?> <?= __('pref_updates_header', 'Actualizaciones (GitHub · Opcional para desarrollo)') ?></div>
+    <div style="font-size:12.5px;color:var(--text-3);margin-bottom:12px"><?= __('pref_updates_desc') ?></div>
     <div class="field">
-      <div class="label">Personal Access Token (PAT) <span style="font-weight:normal;color:var(--text-3);font-size:11px">(dejar vacío para usar KutStudio Cloud)</span></div>
+      <div class="label"><?= __('pref_updates_pat_label') ?> <span style="font-weight:normal;color:var(--text-3);font-size:11px"><?= __('pref_updates_pat_help') ?></span></div>
       <input class="input" name="update_github_token" value="<?= e(kp_setting('update_github_token', '')) ?>" placeholder="github_pat_xxxxxxxxxxxxxxxxx" style="font-family:ui-monospace,monospace">
     </div>
     <div class="row" style="gap:10px;margin-top:14px">
-      <button class="btn btn-primary" type="submit">Guardar token</button>
-      <a class="btn" href="/admin/update"><?= icon('search',13) ?> Ir a Actualizaciones</a>
+      <button class="btn btn-primary" type="submit"><?= __('pref_updates_save_token', 'Guardar token') ?></button>
+      <a class="btn" href="/admin/update"><?= icon('search',13) ?> <?= __('pref_updates_go_btn', 'Ir a Actualizaciones') ?></a>
     </div>
   </form>
 
   <div id="ffmpeg" class="card span-12">
     <div class="card-head">
       <div>
-        <div class="card-title">Dependencias (FFmpeg)</div>
+        <div class="card-title"><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></div>
         <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-          KutPod requiere FFmpeg para extraer la duración de los audios y procesar imágenes.
+          <?= __('pref_ffmpeg_desc') ?>
         </div>
       </div>
       <?php
       require_once __DIR__ . '/../includes/ffmpeg.php';
       $has_ffmpeg = kp_has_ffmpeg();
       ?>
-      <span class="pill"><?= $has_ffmpeg ? 'Instalado' : 'No instalado' ?></span>
+      <span class="pill"><?= $has_ffmpeg ? __('pref_ffmpeg_installed', 'Instalado') : __('pref_ffmpeg_not_installed', 'No instalado') ?></span>
     </div>
 
     <div class="row" style="gap:10px;margin-top:14px;flex-wrap:wrap">
       <button class="btn <?= $has_ffmpeg ? 'btn-ghost' : 'btn-primary' ?>" id="ffmpeg-install-btn" type="button" onclick="kpInstallFFmpeg(this)">
-        <?= icon($has_ffmpeg ? 'refresh' : 'download', 13) ?> <?= $has_ffmpeg ? 'Reinstalar FFmpeg' : 'Instalar FFmpeg localmente' ?>
+        <?= icon($has_ffmpeg ? 'refresh' : 'download', 13) ?> <?= $has_ffmpeg ? __('pref_ffmpeg_reinstall', 'Reinstalar FFmpeg') : __('pref_ffmpeg_install_local', 'Instalar FFmpeg localmente') ?>
       </button>
       <div id="ffmpeg-status" style="font-size:12.5px;color:var(--text-3);align-self:center"></div>
-    </div>
-
-    <div style="font-size:12px;color:var(--text-3);margin-top:14px;line-height:1.55">
-      Esto descargará los binarios estáticos de <a href="https://github.com/ffbinaries/ffbinaries-prebuilt" target="_blank" style="color:var(--accent)">ffbinaries</a> (formato ZIP para servidores Linux amd64) y los guardará en la carpeta <code>bin/</code> usando las extensiones nativas de PHP. Si estás en Windows o ARM, instálalo manualmente.
     </div>
   </div>
 
@@ -370,12 +380,12 @@ $inst = kp_instance();
   <div id="op3" class="card span-12">
     <div class="card-head">
       <div>
-        <div class="card-title">OP3 · Tracker nativo de descargas</div>
+        <div class="card-title"><?= __('pref_op3_header', 'OP3 · Tracker nativo de descargas') ?></div>
         <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-          Cálculo de descargas IAB v2 corriendo en tu servidor. No depende de op3.dev.
+          <?= __('pref_op3_desc') ?>
         </div>
       </div>
-      <span class="pill"><?= kp_op3_tables_exist() ? 'Activo' : 'Pendiente de primer worker' ?></span>
+      <span class="pill"><?= kp_op3_tables_exist() ? __('pref_op3_active', 'Activo') : __('pref_op3_pending', 'Pendiente de primer worker') ?></span>
     </div>
 
     <div class="grid-12" style="margin-top:14px;gap:12px">
@@ -384,47 +394,36 @@ $inst = kp_instance();
         <div style="font-family:ui-monospace,monospace;font-size:13px;margin-top:6px">/r/{show}/{ep}/audio.mp3</div>
       </div>
       <div class="card span-4" style="background:var(--surface-2);padding:14px">
-        <div style="font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.06em">Reglas anti-bot</div>
+        <div style="font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.06em"><?= __('pref_op3_antibot_rules', 'Reglas anti-bot') ?></div>
         <div class="tabular" style="font-size:22px;font-weight:600;margin-top:2px"><?= number_format($rulesCount) ?></div>
-        <div style="font-size:11px;color:var(--text-3)">cargadas en BD</div>
+        <div style="font-size:11px;color:var(--text-3)"><?= __('pref_op3_loaded_in_db', 'cargadas en BD') ?></div>
       </div>
       <div class="card span-4" style="background:var(--surface-2);padding:14px">
-        <div style="font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.06em">Última sincronización</div>
+        <div style="font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.06em"><?= __('pref_op3_last_sync', 'Última sincronización') ?></div>
         <div style="font-size:13px;margin-top:6px"><?= $lastSync ? e(date('d M Y · H:i', strtotime($lastSync['updated_at']))) : '—' ?></div>
-        <?php if ($lastSync && isset($lastSync['result'])): ?>
-          <div style="font-size:11px;color:var(--text-3);margin-top:2px">
-            <?= (int)($lastSync['result']['hashes'] ?? 0) ?> hashes · <?= (int)($lastSync['result']['patterns'] ?? 0) ?> patrones
-          </div>
-        <?php endif; ?>
       </div>
     </div>
 
     <div class="row" style="gap:10px;margin-top:14px;flex-wrap:wrap">
       <button class="btn btn-primary" id="op3-sync-btn" type="button" onclick="kpOp3Sync(this)">
-        <?= icon('refresh',13) ?> Sincronizar reglas desde OP3
+        <?= icon('refresh',13) ?> <?= __('pref_op3_sync_btn', 'Sincronizar reglas desde OP3') ?>
       </button>
       <a class="btn" href="/storage/OP3-README.md" target="_blank">
-        <?= icon('file',13) ?> Ver documentación
+        <?= icon('file',13) ?> <?= __('pref_op3_docs_btn', 'Ver documentación') ?>
       </a>
       <div id="op3-sync-status" style="font-size:12.5px;color:var(--text-3);align-self:center"></div>
-    </div>
-
-    <div style="font-size:12px;color:var(--text-3);margin-top:14px;line-height:1.55">
-      Descarga la lista actual de patrones bot-IP desde el repo público de
-      <a href="https://github.com/skymethod/op3" target="_blank" style="color:var(--accent)">skymethod/op3</a>
-      y reemplaza las reglas locales. Se recomienda sincronizar semanalmente.
     </div>
   </div>
 
   <div id="mantenimiento" class="card span-12">
     <div class="card-head">
       <div>
-        <div class="card-title">Mantenimiento</div>
+        <div class="card-title"><?= __('pref_maint_header', 'Mantenimiento') ?></div>
         <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-          Gestión de caché, limpieza de base de datos y procesos.
+          <?= __('pref_maint_desc') ?>
         </div>
       </div>
-      <span class="pill"><?= kp_setting('enable_cache', false) ? 'Caché Activada' : 'Caché Desactivada' ?></span>
+      <span class="pill"><?= kp_setting('enable_cache', false) ? __('pref_maint_cache_active', 'Caché Activada') : __('pref_maint_cache_inactive', 'Caché Desactivada') ?></span>
     </div>
 
     <form method="POST" style="margin-top:14px;display:flex;align-items:center;gap:12px">
@@ -432,34 +431,34 @@ $inst = kp_instance();
       <input type="hidden" name="_form" value="cache_settings">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
         <input type="checkbox" name="enable_cache" value="1" <?= kp_setting('enable_cache', false) ? 'checked' : '' ?>>
-        <span style="font-size:13px">Habilitar caché local (almacenada en cache.db)</span>
+        <span style="font-size:13px"><?= __('pref_maint_enable_cache', 'Habilitar caché local (almacenada en cache.db)') ?></span>
       </label>
-      <button class="btn btn-primary" type="submit" style="padding:4px 10px;font-size:12px">Guardar</button>
+      <button class="btn btn-primary" type="submit" style="padding:4px 10px;font-size:12px"><?= __('save', 'Guardar') ?></button>
     </form>
 
     <div class="grid-12" style="margin-top:24px;border-top:1px solid var(--border);padding-top:24px;gap:16px">
       <form class="card span-4" method="POST" style="background:var(--surface-2);padding:16px">
         <?= kp_csrf_field() ?>
         <input type="hidden" name="_form" value="cache_clear">
-        <div style="font-weight:600;font-size:13.5px;margin-bottom:6px">Caché del Sistema</div>
-        <div style="font-size:12px;color:var(--text-3);margin-bottom:14px;line-height:1.5">Borra todos los elementos temporales de la caché inmediatamente.</div>
-        <button class="btn" type="submit" style="background:#dc2626;color:white;border-color:#dc2626;font-weight:600;width:100%" onclick="return confirm('¿Seguro que deseas vaciar toda la caché actual?')"><?= icon('trash', 13) ?> Limpiar Caché</button>
+        <div style="font-weight:600;font-size:13.5px;margin-bottom:6px"><?= __('pref_maint_sys_cache', 'Caché del Sistema') ?></div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:14px;line-height:1.5"><?= __('pref_maint_sys_cache_desc') ?></div>
+        <button class="btn" type="submit" style="background:#dc2626;color:white;border-color:#dc2626;font-weight:600;width:100%" onclick="return confirm('¿Seguro que deseas vaciar toda la caché actual?')"><?= icon('trash', 13) ?> <?= __('pref_maint_clear_cache_btn', 'Limpiar Caché') ?></button>
       </form>
 
       <form class="card span-4" method="POST" style="background:var(--surface-2);padding:16px">
         <?= kp_csrf_field() ?>
         <input type="hidden" name="_form" value="db_cleanup">
-        <div style="font-weight:600;font-size:13.5px;margin-bottom:6px">Base de Datos</div>
-        <div style="font-size:12px;color:var(--text-3);margin-bottom:14px;line-height:1.5">Limpia el historial antiguo de notificaciones, sesiones y entregas.</div>
-        <button class="btn" type="submit" style="background:#f59e0b;color:white;border-color:#f59e0b;font-weight:600;width:100%" onclick="return confirm('¿Limpiar historial de DB? Esta acción no se puede deshacer.')"><?= icon('trash', 13) ?> Limpiar DB</button>
+        <div style="font-weight:600;font-size:13.5px;margin-bottom:6px"><?= __('pref_maint_db', 'Base de Datos') ?></div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:14px;line-height:1.5"><?= __('pref_maint_db_desc') ?></div>
+        <button class="btn" type="submit" style="background:#f59e0b;color:white;border-color:#f59e0b;font-weight:600;width:100%" onclick="return confirm('¿Limpiar historial de DB? Esta acción no se puede deshacer.')"><?= icon('trash', 13) ?> <?= __('pref_maint_clean_db_btn', 'Limpiar DB') ?></button>
       </form>
 
       <form class="card span-4" method="POST" style="background:var(--surface-2);padding:16px">
         <?= kp_csrf_field() ?>
         <input type="hidden" name="_form" value="queue_clear">
-        <div style="font-weight:600;font-size:13.5px;margin-bottom:6px">Cola de Procesos</div>
-        <div style="font-size:12px;color:var(--text-3);margin-bottom:14px;line-height:1.5">Borra el historial de procesos de entrega del Fediverso que ya fueron completados.</div>
-        <button class="btn" type="submit" style="font-weight:600;width:100%" onclick="return confirm('¿Limpiar procesos entregados?');"><?= icon('trash', 13) ?> Limpiar Procesos</button>
+        <div style="font-weight:600;font-size:13.5px;margin-bottom:6px"><?= __('pref_maint_queue', 'Cola de Procesos') ?></div>
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:14px;line-height:1.5"><?= __('pref_maint_queue_desc') ?></div>
+        <button class="btn" type="submit" style="font-weight:600;width:100%" onclick="return confirm('¿Limpiar procesos entregados?');"><?= icon('trash', 13) ?> <?= __('pref_maint_clean_queue_btn', 'Limpiar Procesos') ?></button>
       </form>
     </div>
   </div>
@@ -467,9 +466,9 @@ $inst = kp_instance();
   <div id="migracion" class="card span-12">
     <div class="card-head">
       <div>
-        <div class="card-title">Migrar URL base</div>
+        <div class="card-title"><?= __('pref_migr_header', 'Migrar URL base') ?></div>
         <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-          Reescribe todas las URLs absolutas en la base de datos. Útil para mover de un dominio de pruebas al definitivo, o tras importar feeds de otro host.
+          <?= __('pref_migr_desc') ?>
         </div>
       </div>
     </div>
@@ -500,17 +499,30 @@ $inst = kp_instance();
     <pre id="rw_report" style="display:none;background:var(--surface-2);padding:14px;border-radius:8px;margin-top:14px;font-size:12px;overflow:auto;max-height:300px;font-family:ui-monospace,monospace;white-space:pre-wrap;color:var(--text)"></pre>
 
     <div style="font-size:12px;color:var(--text-3);margin-top:14px;line-height:1.55">
-      <strong style="color:var(--text-2)">Qué se reescribe:</strong> portadas y banners de podcasts ·
-      audio_url, cover, transcripciones, capítulos y notas de episodios · bloques de páginas estáticas ·
-      custom tags XML del RSS. <strong style="color:var(--text-2)">No se toca:</strong> contraseñas, tokens,
-      contadores ni datos de OP3 (los hashes son irreversibles).
-      Recomendado: <em>simular</em> primero para ver qué cambia.
+      <strong style="color:var(--text-2)"><?= __('pref_rw_what_rewritten', 'Qué se reescribe:') ?></strong> <?= __('pref_rw_what_desc', 'portadas y banners de podcasts · audio_url, cover, transcripciones, capítulos y notas de episodios · bloques de páginas estáticas · custom tags XML del RSS.') ?>
+      <strong style="color:var(--text-2)"><?= __('pref_rw_not_touched', 'No se toca:') ?></strong> <?= __('pref_rw_not_touched_desc', 'contraseñas, tokens, contadores ni datos de OP3 (los hashes son irreversibles). Recomendado: <em>simular</em> primero para ver qué cambia.') ?>
     </div>
   </div>
   </div>
 </div>
 
 <script>
+const PREF_I18N = {
+  ffmpegDownloading: <?= json_encode(__('pref_ffmpeg_downloading', 'Descargando y extrayendo FFmpeg... (Puede tomar varios minutos)')) ?>,
+  ffmpegNetError: <?= json_encode(__('pref_ffmpeg_net_error', '❌ Error de red o timeout al descargar')) ?>,
+  op3Downloading: <?= json_encode(__('pref_op3_downloading', 'Descargando bots.ts…')) ?>,
+  op3SyncStartedBg: <?= json_encode(__('pref_op3_sync_started_bg', '✓ Sincronización iniciada en background')) ?>,
+  op3SyncUpdated: <?= json_encode(__('pref_op3_sync_updated', '✓ {hashes} hashes + {patterns} patrones actualizados')) ?>,
+  rwFillBoth: <?= json_encode(__('pref_rw_fill_both', '❌ Rellena ambos campos')) ?>,
+  rwConfirm: <?= json_encode(__('pref_rw_confirm', '¿Reescribir TODO el contenido de {from} → {to}? Esto es irreversible.')) ?>,
+  rwSimulating: <?= json_encode(__('pref_rw_simulating', 'Simulando…')) ?>,
+  rwRewriting: <?= json_encode(__('pref_rw_rewriting', 'Reescribiendo…')) ?>,
+  rwIdenticalNoop: <?= json_encode(__('pref_rw_identical_noop', 'Las URLs son idénticas, nada que hacer')) ?>,
+  rwSimResult: <?= json_encode(__('pref_rw_sim_result', '✓ Simulación · {count} filas se modificarían')) ?>,
+  rwMigrationCompleted: <?= json_encode(__('pref_rw_migration_completed', '✓ Migración completada · {count} filas actualizadas')) ?>,
+  rwNone: <?= json_encode(__('pref_rw_none', '(ninguno)')) ?>
+};
+
 const logoInput = document.getElementById('instance_logo');
 const logoCancel = document.getElementById('instance_logo_cancel');
 
@@ -528,25 +540,25 @@ logoCancel?.addEventListener('click', function() {
 });
 function kpInstallFFmpeg(btn){
   const status = document.getElementById('ffmpeg-status');
-  btn.disabled = true; status.textContent = 'Descargando y extrayendo FFmpeg... (Puede tomar varios minutos)';
+  btn.disabled = true; status.textContent = PREF_I18N.ffmpegDownloading;
   fetch('/install-ffmpeg.php', {method:'POST'})
     .then(r => r.json())
     .then(j => {
       if (j.error) { status.textContent = '❌ ' + j.error; btn.disabled = false; }
       else { status.textContent = '✓ ' + j.message; setTimeout(()=>location.reload(), 2000); }
     })
-    .catch(e => { status.textContent = '❌ Error de red o timeout al descargar'; btn.disabled = false; });
+    .catch(e => { status.textContent = PREF_I18N.ffmpegNetError; btn.disabled = false; });
 }
 
 function kpOp3Sync(btn){
   const status = document.getElementById('op3-sync-status');
-  btn.disabled = true; status.textContent = 'Descargando bots.ts…';
+  btn.disabled = true; status.textContent = PREF_I18N.op3Downloading;
   fetch('/op3-sync.php', {method:'POST'})
     .then(r => r.json())
     .then(j => {
       if (j.error) { status.textContent = '❌ ' + j.error; }
-      else if (j.starting) { status.textContent = '✓ Sincronización iniciada en background'; }
-      else { status.textContent = `✓ ${j.hashes||0} hashes + ${j.patterns||0} patrones actualizados`; setTimeout(()=>location.reload(), 1200); }
+      else if (j.starting) { status.textContent = PREF_I18N.op3SyncStartedBg; }
+      else { status.textContent = PREF_I18N.op3SyncUpdated.replace('{hashes}', j.hashes||0).replace('{patterns}', j.patterns||0); setTimeout(()=>location.reload(), 1200); }
     })
     .catch(e => status.textContent = '❌ ' + e.message)
     .finally(() => btn.disabled = false);
@@ -557,9 +569,9 @@ function kpRewriteBaseUrl(dry){
   const to   = document.getElementById('rw_to').value.trim();
   const status = document.getElementById('rw_status');
   const report = document.getElementById('rw_report');
-  if (!from || !to) { status.textContent = '❌ Rellena ambos campos'; return; }
-  if (!dry && !confirm(`¿Reescribir TODO el contenido de ${from} → ${to}? Esto es irreversible.`)) return;
-  status.textContent = dry ? 'Simulando…' : 'Reescribiendo…';
+  if (!from || !to) { status.textContent = PREF_I18N.rwFillBoth; return; }
+  if (!dry && !confirm(PREF_I18N.rwConfirm.replace('{from}', from).replace('{to}', to))) return;
+  status.textContent = dry ? PREF_I18N.rwSimulating : PREF_I18N.rwRewriting;
   report.style.display = 'none';
   const body = new URLSearchParams({from, to});
   if (dry) body.set('dry', '1');
@@ -567,13 +579,13 @@ function kpRewriteBaseUrl(dry){
     .then(r => r.json())
     .then(j => {
       if (j.error) { status.textContent = '❌ ' + j.error; return; }
-      if (j.noop) { status.textContent = 'Las URLs son idénticas, nada que hacer'; return; }
+      if (j.noop) { status.textContent = PREF_I18N.rwIdenticalNoop; return; }
       const changes = j.changes || {};
       const lines = Object.entries(changes).map(([k,v]) => `  ${k}: ${v}`).join('\n');
       status.textContent = dry
-        ? `✓ Simulación · ${j.total||0} filas se modificarían`
-        : `✓ Migración completada · ${j.total||0} filas actualizadas`;
-      report.textContent = `${j.from}  →  ${j.to}\n\nCambios:\n${lines || '  (ninguno)'}`;
+        ? PREF_I18N.rwSimResult.replace('{count}', j.total||0)
+        : PREF_I18N.rwMigrationCompleted.replace('{count}', j.total||0);
+      report.textContent = `${j.from}  →  ${j.to}\n\nCambios:\n${lines || '  ' + PREF_I18N.rwNone}`;
       report.style.display = 'block';
     })
     .catch(e => status.textContent = '❌ ' + e.message);

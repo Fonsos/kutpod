@@ -2,6 +2,71 @@
 (() => {
   const audio = new Audio();
   let state = { ep: null, podcast: null, playing: false, speed: 1 };
+  let activeEpParam = null;
+  let activePodParam = null;
+  let accumulatedSeconds = 0;
+  let lastTick = null;
+  let startReported = false;
+  let completedReported = false;
+
+  function sendTelemetry(isBeacon = false) {
+    if (!activeEpParam || accumulatedSeconds <= 0) return;
+    const secsToSend = Math.round(accumulatedSeconds);
+    accumulatedSeconds = 0;
+    const body = JSON.stringify({
+      episode_id: activeEpParam,
+      podcast_id: activePodParam,
+      listened_secs: secsToSend,
+      is_start: !startReported,
+      is_completed: completedReported
+    });
+    startReported = true;
+    if (isBeacon && navigator.sendBeacon) {
+      navigator.sendBeacon('/api/v1/playback', body);
+    } else {
+      fetch('/api/v1/playback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body,
+        keepalive: true
+      }).catch(() => {});
+    }
+  }
+
+  setInterval(() => {
+    if (!audio.paused && accumulatedSeconds >= 5) {
+      sendTelemetry();
+    }
+  }, 15000);
+
+  audio.addEventListener('timeupdate', () => {
+    const now = Date.now();
+    if (!audio.paused && lastTick) {
+      const dt = (now - lastTick) / 1000;
+      if (dt > 0 && dt < 4) {
+        accumulatedSeconds += dt;
+      }
+    }
+    lastTick = now;
+    if (audio.duration && !completedReported && (audio.currentTime / audio.duration) >= 0.8) {
+      completedReported = true;
+      sendTelemetry();
+    }
+  });
+
+  audio.addEventListener('pause', () => {
+    lastTick = null;
+    sendTelemetry();
+  });
+
+  audio.addEventListener('ended', () => {
+    completedReported = true;
+    sendTelemetry();
+  });
+
+  window.addEventListener('beforeunload', () => {
+    sendTelemetry(true);
+  });
 
   function $(s, r = document) { return r.querySelector(s); }
   function fmt(sec) { return Math.floor(sec/60) + ':' + String(Math.floor(sec%60)).padStart(2,'0'); }
@@ -200,9 +265,22 @@
     const targetSrc = dataEl.dataset.src;
     if (!targetSrc) return;
 
+    const m = (targetSrc || '').match(/\/r\/([^\/]+)\/([^\/]+)/);
+    const newEp = dataEl.dataset.epId || (m ? m[2] : null);
+    const newPod = dataEl.dataset.podcastId || (m ? m[1] : null);
+    if (activeEpParam && activeEpParam !== newEp) {
+      sendTelemetry(true);
+    }
+    activeEpParam = newEp;
+    activePodParam = newPod;
+
     const alreadyLoaded = isSameTrack(audio.src, targetSrc);
 
     if (!alreadyLoaded) {
+      startReported = false;
+      completedReported = false;
+      accumulatedSeconds = 0;
+      lastTick = null;
       audio.src = targetSrc;
       $('#kpTitle').textContent = dataEl.dataset.title || '';
       $('#kpSub').textContent = dataEl.dataset.podcast || '';
@@ -293,6 +371,12 @@
     // Ignorar rutas del Studio (admin) o rutas de raw/feed
     if (a.pathname.startsWith('/admin') || a.pathname.startsWith('/r/') || a.pathname.endsWith('.xml')) return;
 
+    // Si es cambio de idioma, sincronizar cookie client-side de inmediato
+    const langMatch = a.search && a.search.match(/[?&]lang=(es|en)/i);
+    if (langMatch) {
+      document.cookie = `kp_lang=${langMatch[1].toLowerCase()}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+
     e.preventDefault();
     try {
       const res = await fetch(a.href);
@@ -303,8 +387,40 @@
       const newBody = doc.querySelector('.pub-body');
       if (newBody) {
         document.querySelector('.pub-body').innerHTML = newBody.innerHTML;
+
+        const newHeader = doc.querySelector('.pub-header');
+        const curHeader = document.querySelector('.pub-header');
+        if (newHeader && curHeader) {
+          curHeader.innerHTML = newHeader.innerHTML;
+        }
+
+        const newMob = doc.querySelector('.pub-header-right-mobile');
+        const curMob = document.querySelector('.pub-header-right-mobile');
+        if (newMob && curMob) {
+          curMob.innerHTML = newMob.innerHTML;
+        }
+
+        const newFoot = doc.querySelector('.pub-footer');
+        const curFoot = document.querySelector('.pub-footer');
+        if (newFoot && curFoot) {
+          curFoot.innerHTML = newFoot.innerHTML;
+        }
+
+        // Re-vincular eventos de cerrar menú móvil
+        document.querySelectorAll('.pub-header-right-mobile .pub-nav-link').forEach(link => {
+          link.addEventListener('click', () => {
+            const toggle = document.getElementById('pub-menu-toggle');
+            if (toggle) toggle.checked = false;
+          });
+        });
+
         document.title = doc.title;
-        history.pushState({}, '', a.href);
+        if (doc.documentElement && doc.documentElement.lang) {
+          document.documentElement.lang = doc.documentElement.lang;
+        }
+
+        const targetUrl = res.url || a.href;
+        history.pushState({}, '', targetUrl);
         const root = document.querySelector('.pub-root');
         if (root) root.scrollTop = 0;
         else window.scrollTo(0, 0);

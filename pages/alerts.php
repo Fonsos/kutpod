@@ -9,53 +9,53 @@ require_once __DIR__ . '/../includes/db.php';
 $categories = [
   'all' => [
     'key'         => 'all',
-    'label'       => 'Todas',
-    'singular'    => 'Todas las alertas',
+    'label'       => __('alerts_tab_all', 'Todas'),
+    'singular'    => __('alerts_all_title', 'Todas las alertas'),
     'icon'        => 'bell',
     'color'       => 'var(--accent)',
-    'desc'        => 'Vista panorámica de todas las notificaciones del sistema',
-    'empty_title' => 'Sin alertas en el sistema',
-    'empty_desc'  => 'No hay notificaciones registradas por el momento.',
+    'desc'        => __('alerts_all_desc', 'Vista panorámica de todas las notificaciones del sistema'),
+    'empty_title' => __('alerts_all_empty_title', 'Sin alertas en el sistema'),
+    'empty_desc'  => __('alerts_all_empty_desc', 'No hay notificaciones registradas por el momento.'),
   ],
   'downloads' => [
     'key'         => 'downloads',
-    'label'       => 'Descargas',
-    'singular'    => 'Descargas',
+    'label'       => __('alerts_tab_downloads', 'Descargas'),
+    'singular'    => __('alerts_tab_downloads', 'Descargas'),
     'icon'        => 'download',
     'color'       => '#0284c7',
-    'desc'        => 'Sincronización de reglas y registros diarios de descargas auditadas',
-    'empty_title' => 'Sin alertas de descargas',
-    'empty_desc'  => 'Aquí aparecerán los informes de descargas auditadas por OP3.',
+    'desc'        => __('alerts_downloads_desc', 'Sincronización de reglas y registros diarios de descargas auditadas'),
+    'empty_title' => __('alerts_downloads_empty_title', 'Sin alertas de descargas'),
+    'empty_desc'  => __('alerts_downloads_empty_desc', 'Aquí aparecerán los informes de descargas auditadas por OP3.'),
   ],
   'milestones' => [
     'key'         => 'milestones',
-    'label'       => 'Hitos',
-    'singular'    => 'Hitos',
+    'label'       => __('alerts_tab_milestones', 'Hitos'),
+    'singular'    => __('alerts_milestones_title', 'Hitos & Metas'),
     'icon'        => 'award',
     'color'       => '#f59e0b',
-    'desc'        => 'Metas de audiencia superadas y récords de descargas alcanzadas',
-    'empty_title' => 'Sin hitos alcanzados aún',
-    'empty_desc'  => 'Cuando tus episodios alcancen metas de 100, 500, 1.000 o más descargas, aparecerán aquí para celebrar el logro.',
+    'desc'        => __('alerts_milestones_desc', 'Metas de audiencia superadas y récords de descargas alcanzadas'),
+    'empty_title' => __('alerts_milestones_empty_title', 'Sin hitos alcanzados aún'),
+    'empty_desc'  => __('alerts_milestones_empty_desc', 'Cuando tus episodios alcancen metas de 100, 500, 1.000 o más descargas, aparecerán aquí para celebrar el logro.'),
   ],
   'fediverse' => [
     'key'         => 'fediverse',
-    'label'       => 'Fediverso',
-    'singular'    => 'Fediverso',
+    'label'       => __('nav_fediverse', 'Fediverso'),
+    'singular'    => __('nav_fediverse', 'Fediverso'),
     'icon'        => 'globe',
     'color'       => '#6366f1',
-    'desc'        => 'Nuevos seguidores, interacciones, me gusta y publicaciones en ActivityPub',
-    'empty_title' => 'Sin actividad del Fediverso',
-    'empty_desc'  => 'Aquí aparecerán los nuevos seguidores, comentarios, me gusta y avisos de federación.',
+    'desc'        => __('alerts_fediverse_desc', 'Nuevos seguidores, interacciones, me gusta y publicaciones en ActivityPub'),
+    'empty_title' => __('alerts_fediverse_empty_title', 'Sin actividad del Fediverso'),
+    'empty_desc'  => __('alerts_fediverse_empty_desc', 'Aquí aparecerán los nuevos seguidores, comentarios, me gusta y avisos de federación.'),
   ],
   'system' => [
     'key'         => 'system',
-    'label'       => 'Sistema',
-    'singular'    => 'Sistema',
+    'label'       => __('alerts_tab_system', 'Sistema'),
+    'singular'    => __('alerts_tab_system', 'Sistema'),
     'icon'        => 'settings',
     'color'       => '#10b981',
-    'desc'        => 'Avisos de seguridad, 2FA, importaciones RSS, plugins y mantenimiento',
-    'empty_title' => 'Sin avisos del sistema',
-    'empty_desc'  => 'La plataforma y los servicios funcionan con normalidad sin avisos pendientes.',
+    'desc'        => __('alerts_system_desc', 'Avisos de seguridad, 2FA, importaciones RSS, plugins y mantenimiento'),
+    'empty_title' => __('alerts_system_empty_title', 'Sin avisos del sistema'),
+    'empty_desc'  => __('alerts_system_empty_desc', 'La plataforma y los servicios funcionan con normalidad sin avisos pendientes.'),
   ],
 ];
 
@@ -63,20 +63,14 @@ $categories = [
 function kp_alert_category(array $a): string {
   $k = $a['kind'] ?? '';
   if ($k === 'milestones' || $k === 'hitos') return 'milestones';
+  $title = mb_strtolower($a['title'] ?? '');
+  $isMilestone = str_contains($title, 'alcanzadas') || str_contains($title, 'descargas alcanzadas') || str_contains($title, 'hito') || str_contains($title, 'meta') || str_contains($title, 'reached') || str_contains($title, 'goal') || str_contains($title, 'milestone');
   if ($k === 'downloads' || $k === 'youtube') {
-    $title = mb_strtolower($a['title'] ?? '');
-    if (str_contains($title, 'alcanzadas') || str_contains($title, 'descargas alcanzadas') || str_contains($title, 'hito') || str_contains($title, 'meta')) {
-      return 'milestones';
-    }
-    return 'downloads';
+    return $isMilestone ? 'milestones' : 'downloads';
   }
   if ($k === 'fediverse') return 'fediverse';
   if ($k === 'op3') {
-    $title = mb_strtolower($a['title'] ?? '');
-    if (str_contains($title, 'alcanzadas') || str_contains($title, 'descargas alcanzadas') || str_contains($title, 'hito') || str_contains($title, 'meta')) {
-      return 'milestones';
-    }
-    return 'downloads';
+    return $isMilestone ? 'milestones' : 'downloads';
   }
   return 'system';
 }
@@ -99,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($action === 'mark_all_read') {
     try {
       kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL");
-      setcookie('kp_flash', 'Todas las alertas han sido marcadas como leídas.', time() + 30, '/');
+      setcookie('kp_flash', __('alerts_flash_all_marked', 'Todas las alertas han sido marcadas como leídas.'), time() + 30, '/');
     } catch (Throwable $e) {}
     header('Location: /admin/alerts?tab=' . urlencode($post_tab));
     exit;
@@ -109,9 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($action === 'mark_tab_read') {
     try {
       if ($post_tab === 'downloads') {
-        kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND (kind IN ('downloads', 'youtube') OR (kind = 'op3' AND title NOT LIKE '%alcanzadas%' AND title NOT LIKE '%meta%' AND title NOT LIKE '%hito%'))");
+        kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND (kind IN ('downloads', 'youtube') OR (kind = 'op3' AND title NOT LIKE '%alcanzadas%' AND title NOT LIKE '%reached%' AND title NOT LIKE '%meta%' AND title NOT LIKE '%goal%' AND title NOT LIKE '%hito%' AND title NOT LIKE '%milestone%'))");
       } elseif ($post_tab === 'milestones') {
-        kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND (kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%meta%' OR title LIKE '%hito%')))");
+        kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND (kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%reached%' OR title LIKE '%meta%' OR title LIKE '%goal%' OR title LIKE '%hito%' OR title LIKE '%milestone%')))");
       } elseif ($post_tab === 'fediverse') {
         kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND kind = 'fediverse'");
       } elseif ($post_tab === 'system') {
@@ -119,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       } else {
         kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL");
       }
-      setcookie('kp_flash', 'Alertas de ' . e($categories[$post_tab]['label']) . ' marcadas como leídas.', time() + 30, '/');
+      setcookie('kp_flash', __('alerts_flash_tab_marked', 'Alertas de :tab marcadas como leídas.', ['tab' => $categories[$post_tab]['label']]), time() + 30, '/');
     } catch (Throwable $e) {}
     header('Location: /admin/alerts?tab=' . urlencode($post_tab));
     exit;
@@ -164,8 +158,8 @@ try {
   $raw_stats = kp_q("
     SELECT 
       CASE 
-        WHEN kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%meta%' OR title LIKE '%hito%')) THEN 'milestones'
-        WHEN kind IN ('downloads', 'youtube') OR (kind = 'op3' AND title NOT LIKE '%alcanzadas%') THEN 'downloads'
+        WHEN kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%reached%' OR title LIKE '%meta%' OR title LIKE '%goal%' OR title LIKE '%hito%' OR title LIKE '%milestone%')) THEN 'milestones'
+        WHEN kind IN ('downloads', 'youtube') OR (kind = 'op3' AND title NOT LIKE '%alcanzadas%' AND title NOT LIKE '%reached%' AND title NOT LIKE '%meta%' AND title NOT LIKE '%goal%' AND title NOT LIKE '%hito%' AND title NOT LIKE '%milestone%') THEN 'downloads'
         WHEN kind = 'fediverse' THEN 'fediverse'
         ELSE 'system'
       END as cat,
@@ -198,9 +192,9 @@ $offset = ($page - 1) * $perPage;
 $alerts = [];
 try {
   if ($active_tab === 'downloads') {
-    $whereClause = "(kind IN ('downloads', 'youtube') OR (kind = 'op3' AND title NOT LIKE '%alcanzadas%' AND title NOT LIKE '%meta%' AND title NOT LIKE '%hito%'))";
+    $whereClause = "(kind IN ('downloads', 'youtube') OR (kind = 'op3' AND title NOT LIKE '%alcanzadas%' AND title NOT LIKE '%reached%' AND title NOT LIKE '%meta%' AND title NOT LIKE '%goal%' AND title NOT LIKE '%hito%' AND title NOT LIKE '%milestone%'))";
   } elseif ($active_tab === 'milestones') {
-    $whereClause = "(kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%meta%' OR title LIKE '%hito%')))";
+    $whereClause = "(kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%reached%' OR title LIKE '%meta%' OR title LIKE '%goal%' OR title LIKE '%hito%' OR title LIKE '%milestone%')))";
   } elseif ($active_tab === 'fediverse') {
     $whereClause = "kind = 'fediverse'";
   } elseif ($active_tab === 'system') {
@@ -507,9 +501,9 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
 
 <div class="page-head">
   <div>
-    <h1 class="page-title">Alertas</h1>
+    <h1 class="page-title"><?= __('nav_alerts') ?></h1>
     <p class="page-sub">
-      <?= $total_unread_all ? "<strong>$total_unread_all</strong> sin leer · " : '' ?>Centro de notificaciones de descargas, hitos, federación y sistema
+      <?= $total_unread_all ? "<strong>$total_unread_all</strong> " . __('alerts_unread') . " · " : '' ?><?= __('alerts_subtitle') ?>
     </p>
   </div>
   <div class="row" style="gap:8px">
@@ -519,7 +513,7 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
         <input type="hidden" name="_action" value="mark_all_read"/>
         <input type="hidden" name="tab" value="<?= e($active_tab) ?>"/>
         <button class="btn btn-primary" type="submit" style="display:inline-flex;align-items:center;gap:6px">
-          <?= icon('check', 13) ?> Marcar todas leídas (<?= $total_unread_all ?>)
+          <?= icon('check', 13) ?> <?= __('alerts_mark_all_read', ['count' => $total_unread_all]) ?>
         </button>
       </form>
     <?php endif; ?>
@@ -531,16 +525,16 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
   <!-- 1. Descargas -->
   <a href="?tab=downloads" class="alert-kpi-card <?= $active_tab === 'downloads' ? 'is-active' : '' ?>" style="--card-accent:#0284c7;--card-accent-soft:rgba(2,132,199,0.12)">
     <div class="alert-kpi-head">
-      <span class="alert-kpi-label">Descargas</span>
+      <span class="alert-kpi-label"><?= __('alerts_tab_downloads') ?></span>
       <span class="alert-kpi-icon"><?= icon('download', 16) ?></span>
     </div>
     <div class="alert-kpi-num tabular"><?= number_format($stats['downloads']['total']) ?></div>
     <div class="alert-kpi-footer">
-      <span>Registros OP3</span>
+      <span><?= __('alerts_op3_records') ?></span>
       <?php if ($stats['downloads']['unread'] > 0): ?>
-        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['downloads']['unread'] ?> sin leer</span>
+        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['downloads']['unread'] ?> <?= __('alerts_unread') ?></span>
       <?php else: ?>
-        <span class="alert-clean-badge"><?= icon('check', 11) ?> Al día</span>
+        <span class="alert-clean-badge"><?= icon('check', 11) ?> <?= __('alerts_all_caught_up') ?></span>
       <?php endif; ?>
     </div>
   </a>
@@ -548,16 +542,16 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
   <!-- 2. Hitos -->
   <a href="?tab=milestones" class="alert-kpi-card <?= $active_tab === 'milestones' ? 'is-active' : '' ?>" style="--card-accent:#f59e0b;--card-accent-soft:rgba(245,158,11,0.12)">
     <div class="alert-kpi-head">
-      <span class="alert-kpi-label">Hitos &amp; Metas</span>
+      <span class="alert-kpi-label"><?= __('alerts_milestones_title') ?></span>
       <span class="alert-kpi-icon"><?= icon('award', 16) ?></span>
     </div>
     <div class="alert-kpi-num tabular"><?= number_format($stats['milestones']['total']) ?></div>
     <div class="alert-kpi-footer">
-      <span>Récords de audiencia</span>
+      <span><?= __('alerts_audience_records') ?></span>
       <?php if ($stats['milestones']['unread'] > 0): ?>
-        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['milestones']['unread'] ?> sin leer</span>
+        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['milestones']['unread'] ?> <?= __('alerts_unread') ?></span>
       <?php else: ?>
-        <span class="alert-clean-badge"><?= icon('check', 11) ?> Al día</span>
+        <span class="alert-clean-badge"><?= icon('check', 11) ?> <?= __('alerts_all_caught_up') ?></span>
       <?php endif; ?>
     </div>
   </a>
@@ -565,16 +559,16 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
   <!-- 3. Fediverso -->
   <a href="?tab=fediverse" class="alert-kpi-card <?= $active_tab === 'fediverse' ? 'is-active' : '' ?>" style="--card-accent:#6366f1;--card-accent-soft:rgba(99,102,241,0.12)">
     <div class="alert-kpi-head">
-      <span class="alert-kpi-label">El Fediverso</span>
+      <span class="alert-kpi-label"><?= __('nav_fediverse') ?></span>
       <span class="alert-kpi-icon"><?= icon('globe', 16) ?></span>
     </div>
     <div class="alert-kpi-num tabular"><?= number_format($stats['fediverse']['total']) ?></div>
     <div class="alert-kpi-footer">
-      <span>Actividad ActivityPub</span>
+      <span><?= __('alerts_activitypub_activity') ?></span>
       <?php if ($stats['fediverse']['unread'] > 0): ?>
-        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['fediverse']['unread'] ?> sin leer</span>
+        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['fediverse']['unread'] ?> <?= __('alerts_unread') ?></span>
       <?php else: ?>
-        <span class="alert-clean-badge"><?= icon('check', 11) ?> Al día</span>
+        <span class="alert-clean-badge"><?= icon('check', 11) ?> <?= __('alerts_all_caught_up') ?></span>
       <?php endif; ?>
     </div>
   </a>
@@ -582,16 +576,16 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
   <!-- 4. Sistema -->
   <a href="?tab=system" class="alert-kpi-card <?= $active_tab === 'system' ? 'is-active' : '' ?>" style="--card-accent:#10b981;--card-accent-soft:rgba(16,185,129,0.12)">
     <div class="alert-kpi-head">
-      <span class="alert-kpi-label">El Sistema</span>
+      <span class="alert-kpi-label"><?= __('alerts_tab_system') ?></span>
       <span class="alert-kpi-icon"><?= icon('settings', 16) ?></span>
     </div>
     <div class="alert-kpi-num tabular"><?= number_format($stats['system']['total']) ?></div>
     <div class="alert-kpi-footer">
-      <span>Avisos de plataforma</span>
+      <span><?= __('alerts_platform_notices') ?></span>
       <?php if ($stats['system']['unread'] > 0): ?>
-        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['system']['unread'] ?> sin leer</span>
+        <span class="alert-unread-badge"><span class="alert-badge-unread-dot"></span> <?= $stats['system']['unread'] ?> <?= __('alerts_unread') ?></span>
       <?php else: ?>
-        <span class="alert-clean-badge"><?= icon('check', 11) ?> Al día</span>
+        <span class="alert-clean-badge"><?= icon('check', 11) ?> <?= __('alerts_all_caught_up') ?></span>
       <?php endif; ?>
     </div>
   </a>
@@ -607,7 +601,7 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
     <a href="?tab=<?= urlencode($ckey) ?>" class="alerts-tab-link <?= $is_active ? 'active' : '' ?>" role="tab" aria-selected="<?= $is_active ? 'true' : 'false' ?>">
       <?= icon($cdata['icon'], 16) ?>
       <span><?= e($cdata['label']) ?></span>
-      <span class="tab-counter <?= $c_unread > 0 ? 'has-unread' : '' ?>" title="<?= $c_unread ? "$c_unread sin leer de $c_total" : "$c_total en total" ?>">
+      <span class="tab-counter <?= $c_unread > 0 ? 'has-unread' : '' ?>" title="<?= $c_unread ? "$c_unread " . __('alerts_unread') . " / $c_total" : "$c_total" ?>">
         <?= $c_total ?><?= $c_unread ? " ($c_unread)" : '' ?>
       </span>
     </a>
@@ -622,16 +616,16 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
         <h2 style="margin:0;font-size:18px"><?= e($categories[$active_tab]['singular']) ?></h2>
         <?php if ($unread_in_active_tab > 0): ?>
           <span class="alert-unread-badge" style="font-size:11.5px">
-            <span class="alert-badge-unread-dot"></span> <?= $unread_in_active_tab ?> sin leer
+            <span class="alert-badge-unread-dot"></span> <?= $unread_in_active_tab ?> <?= __('alerts_unread') ?>
           </span>
         <?php else: ?>
           <span class="alert-clean-badge" style="font-size:11.5px">
-            <?= icon('check', 12) ?> Al día
+            <?= icon('check', 12) ?> <?= __('alerts_all_caught_up') ?>
           </span>
         <?php endif; ?>
       </div>
       <p class="muted" style="margin:4px 0 0;font-size:13px">
-        <?= e($categories[$active_tab]['desc']) ?> · Mostrando <?= count($alerts) ?> de <?= $totalInTab ?>
+        <?= e($categories[$active_tab]['desc']) ?> · <?= __('alerts_showing_of', ['count' => count($alerts), 'total' => $totalInTab]) ?>
       </p>
     </div>
 
@@ -643,7 +637,7 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
           <input type="hidden" name="_action" value="mark_tab_read"/>
           <input type="hidden" name="tab" value="<?= e($active_tab) ?>"/>
           <button class="btn" type="submit" style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px">
-            <?= icon('check', 13) ?> Marcar <?= $active_tab === 'all' ? 'todas' : 'esta pestaña' ?> como leída (<?= $unread_in_active_tab ?>)
+            <?= icon('check', 13) ?> <?= __('alerts_mark_tab_read', ['tab' => $active_tab === 'all' ? __('alerts_all_plural') : __('alerts_this_tab'), 'count' => $unread_in_active_tab]) ?>
           </button>
         </form>
       <?php endif; ?>
@@ -688,7 +682,10 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
           
           <!-- Avatar o icono representativo -->
           <?php if (!empty($a['actor_avatar'])): ?>
-            <div style="width:40px;height:40px;border-radius:10px;background:var(--bg-3) url('<?= e($a['actor_avatar']) ?>') center/cover;flex-shrink:0;box-shadow:0 0 0 1px var(--border);"></div>
+            <img src="<?= e($a['actor_avatar']) ?>" alt="<?= e($a['actor_name'] ?: '') ?>" style="width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;box-shadow:0 0 0 1px var(--border);" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';">
+            <div class="alert-card-avatar" style="display:none;">
+              <?= icon($catMeta['icon'], 18) ?>
+            </div>
           <?php else: ?>
             <div class="alert-card-avatar">
               <?= icon($catMeta['icon'], 18) ?>
@@ -704,19 +701,19 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
               </span>
 
               <?php if ($is_unread): ?>
-                <span class="alert-badge-unread-dot" title="No leída"></span>
+                <span class="alert-badge-unread-dot" title="<?= __('alerts_badge_unread', 'No leída') ?>"></span>
               <?php endif; ?>
 
               <?php if (!empty($a['action_type'])):
                 $at = $a['action_type'];
                 $atLabel = match($at) {
-                  'Follow'   => '👤 Seguidor',
-                  'Like'     => '💖 Me gusta',
-                  'Announce' => '🔁 Retoot',
-                  'Reply'    => '💬 Comentario',
-                  'YouTube'  => '▶️ YouTube',
-                  'Hito'     => '🏆 Hito',
-                  default    => '⚡ ' . $at,
+                  'Follow', 'Seguidor' => __('alert_act_follower', '👤 Seguidor'),
+                  'Like', 'Me gusta'   => __('alert_act_like', '💖 Me gusta'),
+                  'Announce', 'Retoot' => __('alert_act_announce', '🔁 Retoot'),
+                  'Reply', 'Comentario'=> __('alert_act_reply', '💬 Comentario'),
+                  'YouTube'            => __('alert_act_youtube', '▶️ YouTube'),
+                  'Hito', 'Milestone'  => __('alert_act_milestone', '🏆 Hito'),
+                  default              => '⚡ ' . $at,
                 };
               ?>
                 <span style="font-size:11.5px;color:<?= $at === 'YouTube' ? '#ef4444' : ($at === 'Hito' ? '#f59e0b' : 'var(--text-3)') ?>;font-weight:600"><?= e($atLabel) ?></span>
@@ -729,14 +726,14 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
 
             <!-- Título -->
             <div class="alert-card-title">
-              <?= e($a['title']) ?>
+              <?= e(kp_alert_translate_title($a['title'])) ?>
             </div>
 
             <!-- Actor name (si es del fediverso o usuario) -->
             <?php if (!empty($a['actor_name'])): ?>
               <div style="font-size:13px;font-weight:500;margin-bottom:4px">
                 <?php if (!empty($a['actor_url'])): ?>
-                  <a href="<?= e($a['actor_url']) ?>" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;" title="Ver perfil en el Fediverso">
+                  <a href="<?= e($a['actor_url']) ?>" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;" title="<?= __('alerts_fediverse_profile', 'Ver perfil en el Fediverso') ?>">
                     <?= e($a['actor_name']) ?>
                   </a>
                   <span class="muted" style="font-size:11.5px;opacity:0.75">&lt;<?= e($a['actor_url']) ?>&gt;</span>
@@ -749,7 +746,7 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
             <!-- Cuerpo del mensaje -->
             <?php if (!empty($a['body'])): ?>
               <div class="alert-card-body">
-                <?= e($a['body']) ?>
+                <?= e(kp_alert_translate_body($a['body'])) ?>
               </div>
             <?php endif; ?>
 
@@ -758,34 +755,34 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
               <div>
                 <?php if (!empty($a['link']) && $a['link'] !== '/admin/alerts'):
                   $lnk = $a['link'];
-                  if (preg_match('~/users/([^/]+)/notes/([^/?#]+)~', $lnk, $m)) {
-                    $cleanEp = preg_replace('/-\d+$/', '', $m[2]);
+                  if (preg_match('~/users/([^/]+)/notes/([^/?#]+)~i', $lnk, $m)) {
+                    $cleanEp = preg_replace('/-\d{9,11}$/', '', $m[2]);
                     $lnk = "/@" . $m[1] . "/" . $cleanEp;
-                  } elseif (preg_match('~/users/([^/?#]+)/?$~', $lnk, $m)) {
+                  } elseif (preg_match('~/users/([^/?#]+)/?$~i', $lnk, $m)) {
                     $lnk = "/@" . $m[1];
                   }
 
-                  $linkLabel = 'Ver detalle →';
+                  $linkLabel = __('alerts_view_detail', 'Ver detalle →');
                   $actionType = $a['action_type'] ?? '';
 
-                  if (str_contains($lnk, 'new-episode') || str_contains($lnk, '/notes/')) {
-                    $linkLabel = 'Ver episodio →';
+                  if (str_contains($lnk, 'new-episode') || str_contains($lnk, '/notes/') || preg_match('~/@[^/]+/[^/?#]+~', $lnk)) {
+                    $linkLabel = __('alerts_view_episode', 'Ver episodio →');
                   } elseif (str_contains($lnk, 'tab=analytics') || str_contains($lnk, '/admin/analytics')) {
-                    $linkLabel = 'Ver estadísticas →';
+                    $linkLabel = __('alerts_view_stats', 'Ver estadísticas →');
                   } elseif (str_contains($lnk, '/admin/podcast/')) {
-                    $linkLabel = 'Ver podcast →';
+                    $linkLabel = __('alerts_view_podcast', 'Ver podcast →');
                   } elseif (str_contains($lnk, '/admin/import')) {
-                    $linkLabel = 'Ver importación →';
+                    $linkLabel = __('alerts_view_import', 'Ver importación →');
                   } elseif (str_contains($lnk, 'flarum') || str_contains($lnk, '/d/')) {
-                    $linkLabel = 'Ver en foro →';
+                    $linkLabel = __('alerts_view_forum', 'Ver en foro →');
                   } elseif ($actionType === 'Like' || $actionType === 'Announce') {
-                    $linkLabel = 'Ver publicación →';
+                    $linkLabel = __('alerts_view_post', 'Ver publicación →');
                   } elseif ($actionType === 'Reply') {
-                    $linkLabel = 'Ver comentario →';
+                    $linkLabel = __('alerts_view_comment', 'Ver comentario →');
                   } elseif ($actionType === 'Follow' || (!empty($a['actor_url']) && $lnk === $a['actor_url'])) {
-                    $linkLabel = 'Ver perfil →';
+                    $linkLabel = __('alerts_view_profile', 'Ver perfil →');
                   } elseif (str_starts_with(strtolower($lnk), 'http')) {
-                    $linkLabel = 'Ver enlace →';
+                    $linkLabel = __('alerts_view_link', 'Ver enlace →');
                   }
 
                   $is_external = str_starts_with(strtolower($lnk), 'http');
@@ -805,18 +802,18 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
                     <input type="hidden" name="_action" value="mark_one_read"/>
                     <input type="hidden" name="tab" value="<?= e($active_tab) ?>"/>
                     <input type="hidden" name="alert_id" value="<?= (int)$a['id'] ?>"/>
-                    <button type="submit" class="alert-action-btn check" title="Marcar como leída">
-                      <?= icon('check', 12) ?> <span>Marcar leída</span>
+                    <button type="submit" class="alert-action-btn check" title="<?= __('alerts_mark_read') ?>">
+                      <?= icon('check', 12) ?> <span><?= __('alerts_mark_read') ?></span>
                     </button>
                   </form>
                 <?php endif; ?>
 
-                <form method="POST" style="margin:0;padding:0" onsubmit="return confirm('¿Eliminar esta alerta?')">
+                <form method="POST" style="margin:0;padding:0" onsubmit="return confirm('<?= __('alerts_confirm_delete') ?>')">
                   <?= kp_csrf_field() ?>
                   <input type="hidden" name="_action" value="delete_alert"/>
                   <input type="hidden" name="tab" value="<?= e($active_tab) ?>"/>
                   <input type="hidden" name="alert_id" value="<?= (int)$a['id'] ?>"/>
-                  <button type="submit" class="alert-action-btn delete" title="Eliminar alerta">
+                  <button type="submit" class="alert-action-btn delete" title="<?= __('alerts_delete_title') ?>">
                     <?= icon('trash', 12) ?>
                   </button>
                 </form>
@@ -832,19 +829,19 @@ $total_unread_all = $stats['all']['unread'] ?? 0;
       <div class="row" style="justify-content:space-between;margin-top:24px;padding-top:16px;border-top:1px solid var(--border);align-items:center">
         <div>
           <?php if ($page > 1): ?>
-            <a href="?tab=<?= urlencode($active_tab) ?>&p=<?= $page - 1 ?>" class="btn" style="font-size:13px">« Anterior</a>
+            <a href="?tab=<?= urlencode($active_tab) ?>&p=<?= $page - 1 ?>" class="btn" style="font-size:13px"><?= __('alerts_page_prev', '« Anterior') ?></a>
           <?php else: ?>
-            <button class="btn" disabled style="opacity:0.5;cursor:not-allowed;font-size:13px">« Anterior</button>
+            <button class="btn" disabled style="opacity:0.5;cursor:not-allowed;font-size:13px"><?= __('alerts_page_prev', '« Anterior') ?></button>
           <?php endif; ?>
         </div>
         <div class="muted tabular" style="font-size:13px">
-          Página <?= $page ?> de <?= $totalPages ?> (Total: <?= $totalInTab ?>)
+          <?= __('alerts_page_info', 'Página :page de :totalPages (Total: :total)', ['page' => $page, 'totalPages' => $totalPages, 'total' => $totalInTab]) ?>
         </div>
         <div>
           <?php if ($page < $totalPages): ?>
-            <a href="?tab=<?= urlencode($active_tab) ?>&p=<?= $page + 1 ?>" class="btn" style="font-size:13px">Siguiente »</a>
+            <a href="?tab=<?= urlencode($active_tab) ?>&p=<?= $page + 1 ?>" class="btn" style="font-size:13px"><?= __('alerts_page_next', 'Siguiente »') ?></a>
           <?php else: ?>
-            <button class="btn" disabled style="opacity:0.5;cursor:not-allowed;font-size:13px">Siguiente »</button>
+            <button class="btn" disabled style="opacity:0.5;cursor:not-allowed;font-size:13px"><?= __('alerts_page_next', 'Siguiente »') ?></button>
           <?php endif; ?>
         </div>
       </div>

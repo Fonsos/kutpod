@@ -9,6 +9,161 @@ function admin_url(string $p = ''): string {
   return '/admin' . ($p ? '/' . $p : '');
 }
 
+if (!function_exists('kp_fmt_duration')) {
+  function kp_fmt_duration(int $s): string {
+    if ($s <= 0) return '—';
+    $h = intdiv($s, 3600); $m = intdiv($s % 3600, 60); $sec = $s % 60;
+    return $h > 0 ? sprintf('%d:%02d:%02d', $h, $m, $sec) : sprintf('%d:%02d', $m, $sec);
+  }
+}
+
+if (!function_exists('kp_fmt_relative_date')) {
+  function kp_fmt_relative_date(string $iso): string {
+    if (!$iso) return '—';
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $iso)) {
+      $iso .= ' UTC';
+    }
+    $ts = strtotime($iso); if (!$ts) return '—';
+    $diff = max(0, time() - $ts);
+    if ($diff < 60)         return 'ahora';
+    if ($diff < 3600)       return intdiv($diff, 60) . ' min';
+    if ($diff < 86400)      return intdiv($diff, 3600) . ' h';
+    if ($diff < 7*86400)    return intdiv($diff, 86400) . ' d';
+    return date('M j', $ts);
+  }
+}
+
+// ============================================================================
+// i18n · Detección y traducción
+// ============================================================================
+function kp_detect_lang(): string {
+  global $kp_current_lang;
+  if ($kp_current_lang !== null) {
+    return $kp_current_lang;
+  }
+  // 1. Parámetro GET explícito (persiste en sesión y cookie)
+  if (isset($_GET['lang']) && in_array($_GET['lang'], ['es', 'en'], true)) {
+    kp_set_lang($_GET['lang']);
+    return $_GET['lang'];
+  }
+  // 2. Cookie explícita
+  if (!empty($_COOKIE['kp_lang']) && in_array($_COOKIE['kp_lang'], ['es', 'en'], true)) {
+    return $_COOKIE['kp_lang'];
+  }
+  // 3. Sesión
+  if (session_status() === PHP_SESSION_NONE && !headers_sent() && isset($_COOKIE[session_name()])) {
+    @session_start();
+  }
+  if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['kp_lang']) && in_array($_SESSION['kp_lang'], ['es', 'en'], true)) {
+    return $_SESSION['kp_lang'];
+  }
+  // 4. Ajuste guardado en la base de datos
+  $dbLang = kp_setting('site_language');
+  if ($dbLang && in_array($dbLang, ['es', 'en'], true)) {
+    return $dbLang;
+  }
+  // 5. Cabecera HTTP Accept-Language del navegador
+  $accept = $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '';
+  if ($accept) {
+    $esPos = stripos($accept, 'es');
+    $enPos = stripos($accept, 'en');
+    if ($enPos !== false && ($esPos === false || $enPos < $esPos)) {
+      return 'en';
+    }
+  }
+  return 'es'; // predeterminado
+}
+
+function kp_set_lang(string $lang): void {
+  global $kp_current_lang;
+  if (!in_array($lang, ['es', 'en'], true)) {
+    $lang = 'es';
+  }
+  $kp_current_lang = $lang;
+  if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    @session_start();
+  }
+  if (session_status() === PHP_SESSION_ACTIVE) {
+    $_SESSION['kp_lang'] = $lang;
+  }
+  $_COOKIE['kp_lang'] = $lang;
+  if (!headers_sent()) {
+    $isHttps = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ||
+               (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') ||
+               (isset($_SERVER['REQUEST_SCHEME']) && $_SERVER['REQUEST_SCHEME'] === 'https') ||
+               (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+    setcookie('kp_lang', $lang, [
+      'expires'  => time() + 31536000,
+      'path'     => '/',
+      'secure'   => $isHttps,
+      'httponly' => false,
+      'samesite' => 'Lax'
+    ]);
+  }
+}
+
+function __(string $key, $fallback = '', array $replace = []): string {
+  if (is_array($fallback)) {
+    $replace = $fallback;
+    $fallback = '';
+  }
+  static $strings = null;
+  static $loadedLang = null;
+  $lang = kp_detect_lang();
+  if ($strings === null || $loadedLang !== $lang) {
+    $loadedLang = $lang;
+    $file = __DIR__ . "/lang/{$lang}.php";
+    $strings = file_exists($file) ? require $file : [];
+    $fallbackFile = __DIR__ . "/lang/es.php";
+    if ($lang !== 'es' && file_exists($fallbackFile)) {
+      $esStrings = require $fallbackFile;
+      $strings = array_merge($esStrings, $strings);
+    }
+  }
+  $text = $strings[$key] ?? ($fallback !== '' ? $fallback : $key);
+  if (strpos($text, '|') !== false && isset($replace['count'])) {
+    $parts = explode('|', $text);
+    $text = ((int)$replace['count'] === 1) ? $parts[0] : ($parts[1] ?? $parts[0]);
+  }
+  if (!empty($replace)) {
+    foreach ($replace as $k => $v) {
+      $text = str_replace(':' . $k, (string)$v, $text);
+    }
+  }
+  return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+}
+
+function __raw(string $key, $fallback = '', array $replace = []): string {
+  if (is_array($fallback)) {
+    $replace = $fallback;
+    $fallback = '';
+  }
+  static $strings_raw = null;
+  static $loadedLangRaw = null;
+  $lang = kp_detect_lang();
+  if ($strings_raw === null || $loadedLangRaw !== $lang) {
+    $loadedLangRaw = $lang;
+    $file = __DIR__ . "/lang/{$lang}.php";
+    $strings_raw = file_exists($file) ? require $file : [];
+    $fallbackFile = __DIR__ . "/lang/es.php";
+    if ($lang !== 'es' && file_exists($fallbackFile)) {
+      $esStrings = require $fallbackFile;
+      $strings_raw = array_merge($esStrings, $strings_raw);
+    }
+  }
+  $text = $strings_raw[$key] ?? ($fallback !== '' ? $fallback : $key);
+  if (strpos($text, '|') !== false && isset($replace['count'])) {
+    $parts = explode('|', $text);
+    $text = ((int)$replace['count'] === 1) ? $parts[0] : ($parts[1] ?? $parts[0]);
+  }
+  if (!empty($replace)) {
+    foreach ($replace as $k => $v) {
+      $text = str_replace(':' . $k, (string)$v, $text);
+    }
+  }
+  return $text;
+}
+
 // Settings · clave → valor desde tabla `settings`, cacheado por request.
 function kp_setting(string $k, $default = null) {
   static $cache = null;
@@ -129,6 +284,7 @@ function icon(string $name, int $size = 16): string {
     'bell'=>'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
     'chart'=>'<path d="M3 3v18h18"/><path d="M7 14l3-4 4 3 5-7"/>',
     'users'=>'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 3.5a4 4 0 0 1 0 9"/><path d="M22 21a7 7 0 0 0-5-6.7"/>',
+    'userMinus'=>'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" y1="11" x2="16" y2="11"/>',
     'settings'=>'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     'file'=>'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
     'globe'=>'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
@@ -164,7 +320,7 @@ function icon(string $name, int $size = 16): string {
   return "<svg width=\"$size\" height=\"$size\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">$p</svg>";
 }
 
-// Tiempo relativo "hace 2h" / "hace 3d" desde un timestamp ISO o UNIX.
+// Tiempo relativo "hace 2h" / "2h ago" desde un timestamp ISO o UNIX.
 function kp_relative_time($when): string {
   if (!$when) return '';
   if (is_string($when) && !is_numeric($when)) {
@@ -175,6 +331,16 @@ function kp_relative_time($when): string {
   $t = is_numeric($when) ? (int)$when : strtotime((string)$when);
   if (!$t) return (string)$when;
   $d = max(0, time() - $t);
+  $lang = kp_detect_lang();
+  if ($lang === 'en') {
+    if ($d < 60)        return $d . 's ago';
+    if ($d < 3600)      return (int)($d/60) . 'm ago';
+    if ($d < 86400)     return (int)($d/3600) . 'h ago';
+    if ($d < 86400*7)   return (int)($d/86400) . 'd ago';
+    if ($d < 86400*30)  return (int)($d/86400/7) . 'w ago';
+    if ($d < 86400*365) return (int)($d/86400/30) . 'mo ago';
+    return (int)($d/86400/365) . 'y ago';
+  }
   if ($d < 60)        return 'hace ' . $d . 's';
   if ($d < 3600)      return 'hace ' . (int)($d/60) . 'm';
   if ($d < 86400)     return 'hace ' . (int)($d/3600) . 'h';
@@ -210,9 +376,9 @@ function spark(array $values, ?string $color = null): string {
 }
 
 function ep_header(bool $podcastView = false): string {
-  $col3 = $podcastView ? 'Fediverso' : 'Show';
+  $col3 = $podcastView ? __('ep_col_fediverse') : __('ep_col_show');
   return '<div style="display:grid;grid-template-columns:40px 1.6fr 1fr 90px 100px 90px 80px;gap:14px;padding:8px;font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;font-weight:600">
-    <div></div><div>Título</div><div>' . $col3 . '</div><div>Duración</div><div>Descargas</div><div>Estado</div><div></div>
+    <div></div><div>' . __('ep_col_title') . '</div><div>' . $col3 . '</div><div>' . __('ep_col_duration') . '</div><div>' . __('ep_col_downloads') . '</div><div>' . __('ep_col_status') . '</div><div></div>
   </div>';
 }
 
@@ -227,28 +393,36 @@ function ep_row(array $ep, bool $podcastView = false): string {
     if (!empty($p['federate']) && kp_plugin_is_active('fediverse')) {
       $csrf = kp_csrf_field();
       $col3Html = '<div style="display:inline-flex;gap:6px">
-      <form method="POST" style="margin:0;padding:0;display:inline-block" onsubmit="return confirm(\'¿Estás seguro de que quieres volver a enviar este episodio al Fediverso?\')">
+      <form method="POST" style="margin:0;padding:0;display:inline-block" onsubmit="return confirm(\'' . e(__('ep_confirm_refederate')) . '\')">
         ' . $csrf . '
         <input type="hidden" name="action" value="refederate">
         <input type="hidden" name="episode_id" value="' . (int)$ep['db_id'] . '">
-        <button type="submit" class="btn" style="padding:4px 8px;font-size:11px;color:var(--accent);border-color:var(--accent);display:inline-flex;align-items:center;gap:4px">' . icon('globe', 11) . ' Re-enviar</button>
+        <button type="submit" class="btn" style="padding:4px 8px;font-size:11px;color:var(--accent);border-color:var(--accent);display:inline-flex;align-items:center;gap:4px">' . icon('globe', 11) . ' ' . __('ep_action_refederate') . '</button>
       </form>
-      <form method="POST" style="margin:0;padding:0;display:inline-block" onsubmit="return confirm(\'¿Estás seguro de que deseas eliminar este post del Fediverso? Esto enviará una actividad Delete a tus seguidores.\')">
+      <form method="POST" style="margin:0;padding:0;display:inline-block" onsubmit="return confirm(\'' . e(__('ep_confirm_defederate')) . '\')">
         ' . $csrf . '
         <input type="hidden" name="action" value="defederate">
         <input type="hidden" name="episode_id" value="' . (int)$ep['db_id'] . '">
-        <button type="submit" class="btn" style="padding:4px 8px;font-size:11px;color:#ef4444;border-color:#ef4444;display:inline-flex;align-items:center;gap:4px">' . icon('trash', 11) . ' Eliminar</button>
+        <button type="submit" class="btn" style="padding:4px 8px;font-size:11px;color:#ef4444;border-color:#ef4444;display:inline-flex;align-items:center;gap:4px">' . icon('trash', 11) . ' ' . __('ep_action_defederate') . '</button>
       </form>
       </div>';
     } else {
-      $col3Html = '<span style="font-size:12px;color:var(--text-3)">Desactivado</span>';
+      $col3Html = '<span style="font-size:12px;color:var(--text-3)">' . __('disabled') . '</span>';
     }
   } else {
     $col3Html = '<div style="font-size:13px;color:var(--text-2)">'.e($p['title']).'</div>';
   }
 
   $publicUrl = kp_get_protocol() . '://' . kp_handle_domain() . '/@' . rawurlencode($ep['podcast']) . '/' . rawurlencode($ep['id']);
-  $copyBtnHtml = '<button class="admin-copy-url-btn" data-url="' . e($publicUrl) . '" style="background:none;border:none;padding:0;font-family:inherit;font-size:11.5px;color:var(--text-3);cursor:pointer;display:inline-flex;align-items:center;gap:3px;text-decoration:underline;vertical-align:middle;margin-left:2px" onmouseover="this.style.color=\'var(--text-2)\'" onmouseout="this.style.color=\'var(--text-3)\'">' . icon('copy', 11) . ' <span>Copiar enlace</span></button>';
+  $copyBtnHtml = '<button class="admin-copy-url-btn" data-url="' . e($publicUrl) . '" style="background:none;border:none;padding:0;font-family:inherit;font-size:11.5px;color:var(--text-3);cursor:pointer;display:inline-flex;align-items:center;gap:3px;text-decoration:underline;vertical-align:middle;margin-left:2px" onmouseover="this.style.color=\'var(--text-2)\'" onmouseout="this.style.color=\'var(--text-3)\'">' . icon('copy', 11) . ' <span>' . __('copy_link') . '</span></button>';
+
+  $avgPlaybackSub = '';
+  if (!empty($ep['duration']) && $ep['duration'] !== '—' && !empty($ep['db_id']) && function_exists('kp_op3_episode_playback_stats')) {
+    $epPb = kp_op3_episode_playback_stats((int)$ep['db_id'], 30);
+    if (!empty($epPb['avg_playback_fmt']) && $epPb['avg_playback_fmt'] !== '—') {
+      $avgPlaybackSub = '<div style="font-size:10.5px;color:var(--text-3);margin-top:2px" title="' . e(__('ep_col_avg_playback', 'Tiempo promedio de reproducción')) . '">Avg: ' . e($epPb['avg_playback_fmt']) . ' (' . $epPb['completion_pct'] . '%)</div>';
+    }
+  }
 
   return '<div style="display:grid;grid-template-columns:40px 1.6fr 1fr 90px 100px 90px 80px;gap:14px;align-items:center;padding:12px 8px;border-top:1px solid var(--border)">
     ' . $coverHtml . '
@@ -261,10 +435,10 @@ function ep_row(array $ep, bool $podcastView = false): string {
       </div>
     </div>
     ' . $col3Html . '
-    <div class="tabular" style="font-size:13px">'.e($ep['duration']).'</div>
+    <div class="tabular" style="font-size:13px">'.e($ep['duration']).$avgPlaybackSub.'</div>
     <div class="tabular" style="font-size:13px">'.number_format($ep['downloads']).'</div>
     <div><span class="tag '.e($ep['status']).'">'.e($ep['status']).'</span></div>
-    <div style="text-align:right"><a href="/admin/new-episode?id='.urlencode($ep['id']).'&podcast='.urlencode($ep['podcast']).'" class="btn" style="padding:4px 8px;font-size:12px;color:var(--accent);border-color:var(--accent)">'.icon('edit',13).' Editar</a></div>
+    <div style="text-align:right"><a href="/admin/new-episode?id='.urlencode($ep['id']).'&podcast='.urlencode($ep['podcast']).'" class="btn" style="padding:4px 8px;font-size:12px;color:var(--accent);border-color:var(--accent)">'.icon('edit',13).' ' . __('ep_action_edit') . '</a></div>
   </div>';
 }
 
@@ -362,6 +536,332 @@ function kp_alert(string $kind, string $title, string $body = '', string $link =
     kp_db()->prepare("INSERT INTO alerts (kind, title, body, link, actor_url, action_type, actor_avatar, actor_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))")
            ->execute([$kind, $title, $body, $link, $actor_url, $action_type, $actor_avatar, $actor_name]);
   } catch (Throwable $e) {}
+}
+
+/**
+ * Traduce el título de una alerta al idioma activo.
+ */
+function kp_alert_translate_title(?string $title): string {
+  if ($title === null || $title === '') return '';
+  $lang = kp_detect_lang();
+  if ($lang === 'es') {
+    $enToEs = [
+      'Downloads processed' => 'Descargas procesadas',
+      'Update applied' => 'Actualización aplicada',
+      'Rollback completed' => 'Rollback completado',
+      'Cleanup executed' => 'Limpieza ejecutada',
+      'Episode published' => 'Episodio publicado',
+      'Episode deleted' => 'Episodio eliminado',
+      'Anti-bot rules synchronized' => 'Reglas anti-bot sincronizadas',
+      'Import completed' => 'Importación completada',
+      'Import failed' => 'Importación fallida',
+      'Login' => 'Inicio de sesión',
+      'Login (2FA)' => 'Inicio de sesión (2FA)',
+      'Logout' => 'Cierre de sesión',
+      'Failed login' => 'Login fallido',
+      'Blocked due to excessive attempts' => 'Bloqueo por intentos excesivos',
+      '2FA Enabled' => '2FA Activado',
+      '2FA Disabled' => '2FA Desactivado',
+      'Password reset' => 'Contraseña restablecida',
+      'Password recovery' => 'Recuperación de contraseña',
+      'Backup codes generated' => 'Códigos de respaldo generados',
+      'Backup code used' => 'Código de respaldo utilizado',
+      'API login failed' => 'Login API fallido',
+      'API login successful' => 'Login API exitoso',
+      'Invalid API token' => 'Token API inválido',
+      'Profile updated' => 'Perfil actualizado',
+      'New follower' => 'Nuevo seguidor',
+      'New Like' => 'Nuevo Me gusta',
+      'New Boost' => 'Nuevo Retoot',
+      'New Comment' => 'Nuevo Comentario',
+      'Episode re-sent to Fediverse' => 'Episodio re-enviado al Fediverso',
+      'Episode published to Fediverse' => 'Episodio publicado en Fediverso',
+      'Published to Flarum' => 'Publicado en Flarum',
+      'YouTube views synchronized' => 'Vistas de YouTube sincronizadas',
+      'New Premium Subscription' => 'Nueva Suscripción Premium',
+      'Subscription Cancelled' => 'Suscripción Cancelada',
+    ];
+    return $enToEs[$title] ?? $title;
+  }
+
+  // Idioma 'en'
+  $esToEn = [
+    'Descargas procesadas' => 'Downloads processed',
+    'Actualización aplicada' => 'Update applied',
+    'Rollback completado' => 'Rollback completed',
+    'Limpieza ejecutada' => 'Cleanup executed',
+    'Episodio publicado' => 'Episode published',
+    'Episodio eliminado' => 'Episode deleted',
+    'Reglas anti-bot sincronizadas' => 'Anti-bot rules synchronized',
+    'Importación completada' => 'Import completed',
+    'Importación fallida' => 'Import failed',
+    'Inicio de sesión' => 'Login',
+    'Inicio de sesión (2FA)' => 'Login (2FA)',
+    'Cierre de sesión' => 'Logout',
+    'Login fallido' => 'Failed login',
+    'Bloqueo por intentos excesivos' => 'Blocked due to excessive attempts',
+    '2FA Activado' => '2FA Enabled',
+    '2FA Desactivado' => '2FA Disabled',
+    'Contraseña restablecida' => 'Password reset',
+    'Recuperación de contraseña' => 'Password recovery',
+    'Códigos de respaldo generados' => 'Backup codes generated',
+    'Código de respaldo utilizado' => 'Backup code used',
+    'Login API fallido' => 'API login failed',
+    'Login API exitoso' => 'API login successful',
+    'Token API inválido' => 'Invalid API token',
+    'Error de conexión SMTP' => 'SMTP connection error',
+    'Error de envío (SMTP)' => 'Email sending error (SMTP)',
+    'Perfil actualizado' => 'Profile updated',
+    'Nuevo seguidor' => 'New follower',
+    'Nuevo Me gusta' => 'New Like',
+    'Nuevo Retoot' => 'New Boost',
+    'Nuevo Comentario' => 'New Comment',
+    'Episodio re-enviado al Fediverso' => 'Episode re-sent to Fediverse',
+    'Episodio publicado en Fediverso' => 'Episode published to Fediverse',
+    'Error al federar episodio (no crítico)' => 'Error federating episode (non-critical)',
+    'Publicado en Flarum' => 'Published to Flarum',
+    'Error al publicar en Flarum (Plugin)' => 'Error publishing to Flarum (Plugin)',
+    'Vistas de YouTube sincronizadas' => 'YouTube views synchronized',
+    'Nueva Suscripción Premium' => 'New Premium Subscription',
+    'Nueva Suscripción Premium (PayPal)' => 'New Premium Subscription (PayPal)',
+    'Suscripción Cancelada (Stripe)' => 'Subscription Cancelled (Stripe)',
+    'Suscripción Cancelada (PayPal)' => 'Subscription Cancelled (PayPal)',
+    'Suscripción Pausada (Stripe)' => 'Subscription Paused (Stripe)',
+    'Suscripción Suspendida (PayPal)' => 'Subscription Suspended (PayPal)',
+    'Suscripción Reactivada (Stripe)' => 'Subscription Reactivated (Stripe)',
+    'Suscripción Reactivada (PayPal)' => 'Subscription Reactivated (PayPal)',
+    'Fallo de Pago (Stripe)' => 'Payment Failed (Stripe)',
+    'Fallo de Pago (PayPal)' => 'Payment Failed (PayPal)',
+    'Token Premium Suspendido' => 'Premium Token Suspended',
+    'Error de Stripe Checkout' => 'Stripe Checkout Error',
+    'Error en gancho de publicación (no crítico)' => 'Publishing hook error (non-critical)',
+    'Episodio actualizado (API)' => 'Episode updated (API)',
+    'Episodio publicado (API)' => 'Episode published (API)',
+    'Episodio borrador (API)' => 'Episode draft (API)',
+  ];
+
+  if (isset($esToEn[$title])) {
+    return $esToEn[$title];
+  }
+
+  // Patrones dinámicos
+  if (preg_match('/^(.+?\s+)?([\d,\.]+)\s+descargas alcanzadas$/u', $title, $m)) {
+    return trim($m[1] ?? '') . ' ' . $m[2] . ' downloads reached';
+  }
+  if (preg_match('/^(.+?\s+)?([\d,\.]+)\s+vistas alcanzadas en YouTube$/u', $title, $m)) {
+    return trim($m[1] ?? '') . ' ' . $m[2] . ' views reached on YouTube';
+  }
+  if (preg_match('/^Nuevo\s+(.+)$/u', $title, $m)) {
+    $act = match (trim($m[1])) {
+      'Like', 'Me gusta' => 'Like',
+      'Retoot' => 'Boost',
+      'Comentario' => 'Comment',
+      default => $m[1]
+    };
+    return 'New ' . $act;
+  }
+
+  return $title;
+}
+
+/**
+ * Traduce el cuerpo de una alerta al idioma activo.
+ */
+function kp_alert_translate_body(?string $body): string {
+  if ($body === null || $body === '') return '';
+  $lang = kp_detect_lang();
+  if ($lang === 'es') {
+    return $body;
+  }
+
+  // 1. Descargas de OP3
+  if (preg_match('/^(\d+)\s+nuevas?\s+descargas?\s+registradas?\s+\((\d+)\s+duplicados\s+filtrados\)(?:\.\s*Detalles:\s*(.*))?$/us', $body, $m)) {
+    $count = (int)$m[1];
+    $dups = (int)$m[2];
+    $details = $m[3] ?? '';
+    $downloadWord = $count === 1 ? 'new download' : 'new downloads';
+    $res = "{$count} {$downloadWord} recorded ({$dups} duplicates filtered).";
+    if ($details !== '') {
+      $details = preg_replace('/(\d+)\s+de\s+\'/u', '$1 for \'', $details);
+      $details = preg_replace('/\'\s+en\s+\'/u', '\' in \'', $details);
+      $details = preg_replace('/y\s+(\d+)\s+m[aá]s/u', 'and $1 more', $details);
+      $res .= ' Details: ' . rtrim($details, '.') . '.';
+    }
+    return $res;
+  }
+
+  // 2. Actualización / Rollback del sistema
+  if (preg_match('/^KutPod actualizado de v([^\s]+) a v([^\s]+)$/u', rtrim($body, '.'), $m)) {
+    return "KutPod updated from v{$m[1]} to v{$m[2]}.";
+  }
+  if (preg_match('/^KutPod revertido a v([^\s]+)$/u', rtrim($body, '.'), $m)) {
+    return "KutPod rolled back to v{$m[1]}.";
+  }
+  if (str_starts_with($body, 'El garbage collector de base de datos se ejecutó correctamente')) {
+    return 'Database garbage collector executed successfully. Old alerts, completed AP deliveries (>30d), outbox (>90d), old OP3 hits (>90d), expired sessions were purged and VACUUM was executed.';
+  }
+
+  // 3. Hitos de descargas y YouTube
+  if (preg_match('/^El episodio \'(.+?)\' superó las ([\d,\.]+) descargas únicas verificadas por OP3\.?$/u', $body, $m)) {
+    return "Episode '{$m[1]}' exceeded {$m[2]} verified unique downloads via OP3.";
+  }
+  if (preg_match('/^El episodio "(.+?)" ha superado las ([\d,\.]+) vistas en YouTube \(([\d,\.]+) vistas actuales\)\.?$/u', $body, $m)) {
+    return "Episode \"{$m[1]}\" exceeded {$m[2]} views on YouTube ({$m[3]} current views).";
+  }
+  if (preg_match('/^Se actualizaron las estadísticas de YouTube para \'(.+?)\': (.*?) en (\d+) episodios emparejados\.?$/u', $body, $m)) {
+    $viewsMsg = $m[2];
+    $viewsMsg = preg_replace('/^\+(\d+)\s+nuevas vistas\s+\((\d+)\s+totales\)$/u', '+$1 new views ($2 total)', $viewsMsg);
+    $viewsMsg = preg_replace('/^(\d+)\s+vistas totales$/u', '$1 total views', $viewsMsg);
+    return "YouTube stats updated for '{$m[1]}': {$viewsMsg} across {$m[3]} matched episodes.";
+  }
+
+  // 4. Episodios y publicaciones
+  if (preg_match('/^El episodio \'(.+?)\' se ha publicado en la red\.?$/u', $body, $m)) {
+    return "Episode '{$m[1]}' has been published to the network.";
+  }
+  if (preg_match('/^El episodio \'(.+?)\' fue eliminado de (.+?)\.?$/u', $body, $m)) {
+    return "Episode '{$m[1]}' was deleted from {$m[2]}.";
+  }
+  if (preg_match('/^\'(.+?)\' fue actualizado en (.+?) vía Kut Editor\.?$/u', $body, $m)) {
+    return "'{$m[1]}' was updated in {$m[2]} via Kut Editor.";
+  }
+  if (preg_match('/^\'(.+?)\' se ha publicado en (.+?) vía Kut Editor\.?$/u', $body, $m)) {
+    return "'{$m[1]}' was published in {$m[2]} via Kut Editor.";
+  }
+  if (preg_match('/^\'(.+?)\' se ha guardado como borrador en (.+?) vía Kut Editor\.?$/u', $body, $m)) {
+    return "'{$m[1]}' was saved as draft in {$m[2]} via Kut Editor.";
+  }
+  if (preg_match('/^\'(.+?)\' se ha (.+?) en (.+?) vía Kut Editor\.?$/u', $body, $m)) {
+    $action = $m[2] === 'borrador' ? 'saved as draft' : ($m[2] === 'publicado' ? 'published' : $m[2]);
+    return "'{$m[1]}' was {$action} in {$m[3]} via Kut Editor.";
+  }
+
+  // 5. Fediverso
+  if (preg_match('/^El perfil del podcast en el Fediverso se ha encolado para actualización\.?$/u', $body)) {
+    return 'The podcast profile in the Fediverse has been queued for update.';
+  }
+  if (preg_match('/^@(.+?) ha comenzado a seguir a tu podcast \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} started following your podcast '{$m[2]}'.";
+  }
+  if (preg_match('/^@(.+?) ha comentado en tu podcast\.?$/u', $body, $m)) {
+    return "@{$m[1]} commented on your podcast.";
+  }
+  if (preg_match('/^El episodio \'(.+?)\' se ha vuelto a encolar para entrega\.?$/u', $body, $m)) {
+    return "Episode '{$m[1]}' has been re-queued for delivery.";
+  }
+  if (preg_match('/^El episodio \'(.+?)\' se ha encolado para entrega\.?$/u', $body, $m)) {
+    return "Episode '{$m[1]}' has been queued for delivery.";
+  }
+  if (preg_match('/^A @(.+?) le gusta tu episodio \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} liked your episode '{$m[2]}'.";
+  }
+  if (preg_match('/^@(.+?) compartió tu episodio \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} boosted your episode '{$m[2]}'.";
+  }
+  if (preg_match('/^@(.+?) ha interactuado con \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} interacted with '{$m[2]}'.";
+  }
+
+  // 6. Seguridad y autenticación
+  if (preg_match('/^(.+?) accedió tras validar 2FA desde (.+?)\.?$/u', $body, $m)) {
+    return "{$m[1]} logged in after 2FA validation from {$m[2]}.";
+  }
+  if (preg_match('/^(.+?) accedió al panel desde (.+?)\.?$/u', $body, $m)) {
+    return "{$m[1]} accessed the dashboard from {$m[2]}.";
+  }
+  if (preg_match('/^(.+?) cerró sesión\.?$/u', $body, $m)) {
+    return "{$m[1]} logged out.";
+  }
+  if (preg_match('/^Intento de acceso con email \'(.+?)\' desde (.+?)\.?$/u', $body, $m)) {
+    return "Access attempt with email '{$m[1]}' from {$m[2]}.";
+  }
+  if (preg_match('/^IP (.+?) bloqueada tras demasiados intentos de acceso fallidos\.?$/u', $body, $m)) {
+    return "IP {$m[1]} blocked after too many failed access attempts.";
+  }
+  if (preg_match('/^Se activó la autenticación en dos pasos para (.+?)\.?$/u', $body, $m)) {
+    return "Two-factor authentication was enabled for {$m[1]}.";
+  }
+  if (preg_match('/^Se desactivó la autenticación en dos pasos para (.+?)\.?$/u', $body, $m)) {
+    return "Two-factor authentication was disabled for {$m[1]}.";
+  }
+  if (preg_match('/^Se generaron nuevos códigos para (.+?)\.?$/u', $body, $m)) {
+    return "New backup codes were generated for {$m[1]}.";
+  }
+  if (preg_match('/^El usuario (.+?) ha utilizado un código de respaldo para acceder\.?$/u', $body, $m)) {
+    return "User {$m[1]} used a backup code to log in.";
+  }
+  if (preg_match('/^El usuario (.+?) ha restablecido su contraseña\.?$/u', $body, $m)) {
+    return "User {$m[1]} has reset their password.";
+  }
+  if (preg_match('/^Se ha enviado un enlace de recuperación al usuario (.+?)\.?$/u', $body, $m)) {
+    return "A recovery link has been sent to user {$m[1]}.";
+  }
+  if (preg_match('/^Intento de acceso vía API con usuario \'(.+?)\' desde (.+?)\.?$/u', $body, $m)) {
+    return "API access attempt with user '{$m[1]}' from {$m[2]}.";
+  }
+  if (preg_match('/^(.+?) se conectó vía API \((.+?)\) desde (.+?)\.?$/u', $body, $m)) {
+    return "{$m[1]} connected via API ({$m[2]}) from {$m[3]}.";
+  }
+  if (preg_match('/^Se intentó acceder a la API con un token inválido o expirado desde (.+?)\.?$/u', $body, $m)) {
+    return "Attempted to access the API with an invalid or expired token from {$m[1]}.";
+  }
+  if (preg_match('/^No se pudo conectar a (.+?)\.?$/u', $body, $m)) {
+    return "Could not connect to {$m[1]}.";
+  }
+  if (preg_match('/^Fallo enviando correo a (.+?)\.?$/u', $body, $m)) {
+    return "Failed sending email to {$m[1]}.";
+  }
+
+  // 7. Importación y reglas OP3
+  if (preg_match('/^Se sincronizaron (\d+) reglas de detección de bots desde OP3\.?$/u', $body, $m)) {
+    return "Synchronized {$m[1]} bot detection rules from OP3.";
+  }
+  if (preg_match('/^Se importaron (\d+) episodios(?: \((\d+) fallidos\))?(?: en \'(.+?)\')?\.?$/u', $body, $m)) {
+    $res = "Imported {$m[1]} episodes";
+    if (!empty($m[2])) $res .= " ({$m[2]} failed)";
+    if (!empty($m[3])) $res .= " into '{$m[3]}'";
+    return $res . '.';
+  }
+  if (preg_match('/^El job #(\d+) falló:\s*(.*)$/u', $body, $m)) {
+    return "Job #{$m[1]} failed: {$m[2]}";
+  }
+
+  // 8. Plugins
+  if (preg_match('/^Se creó la discusión \'(.+?)\' en el foro\.?$/u', $body, $m)) {
+    return "Discussion '{$m[1]}' was created in the forum.";
+  }
+  if (preg_match('/^No se encontró el tag \'(.+?)\' en Flarum\. Verifica que exista en tu foro\.?$/u', $body, $m)) {
+    return "Tag '{$m[1]}' not found in Flarum. Please verify it exists in your forum.";
+  }
+  if (preg_match('/^El usuario (.+?) se ha suscrito mediante (.+?)\.?$/u', $body, $m)) {
+    return "User {$m[1]} subscribed via {$m[2]}.";
+  }
+  if (preg_match('/^La suscripción de (.+?) ha sido cancelada en (.+?)\.?$/u', $body, $m)) {
+    return "The subscription of {$m[1]} was cancelled in {$m[2]}.";
+  }
+  if (preg_match('/^La suscripción de (.+?) ha sido pausada en (.+?)\.?$/u', $body, $m)) {
+    return "The subscription of {$m[1]} was paused in {$m[2]}.";
+  }
+  if (preg_match('/^La suscripción de (.+?) ha sido suspendida en (.+?)\.?$/u', $body, $m)) {
+    return "The subscription of {$m[1]} was suspended in {$m[2]}.";
+  }
+  if (preg_match('/^La suscripción de (.+?) ha sido reactivada en (.+?)\.?$/u', $body, $m)) {
+    return "The subscription of {$m[1]} was reactivated in {$m[2]}.";
+  }
+  if (preg_match('/^El cobro de la suscripción de (.+?) ha fallado en (.+?)\. Acceso suspendido temporalmente\.?$/u', $body, $m)) {
+    return "Subscription payment for {$m[1]} failed in {$m[2]}. Access temporarily suspended.";
+  }
+  if (preg_match('/^El cobro de PayPal para (.+?) ha sido denegado\. Acceso suspendido temporalmente\.?$/u', $body, $m)) {
+    return "PayPal payment for {$m[1]} was declined. Access temporarily suspended.";
+  }
+  if (preg_match('/^El token de (.+?) fue suspendido automáticamente al registrar accesos desde (\d+) direcciones IP distintas en 24h\.?$/u', $body, $m)) {
+    return "Token for {$m[1]} was automatically suspended after detecting accesses from {$m[2]} different IP addresses in 24h.";
+  }
+  if (preg_match('/^Error al crear sesión de checkout:\s*(.*)$/u', $body, $m)) {
+    return "Error creating checkout session: {$m[1]}";
+  }
+
+  return $body;
 }
 
 /** Convierte texto plano/Markdown ligero a HTML para las notas públicas. */

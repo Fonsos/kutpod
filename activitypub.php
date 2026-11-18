@@ -14,7 +14,7 @@
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/helpers.php';
 
-if (!kp_plugin_is_active('fediverse')) {
+if (!kp_plugin_is_active('fediverse') && ((isset($_SERVER['SCRIPT_FILENAME']) && realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'])) || isset($_GET['ap']))) {
     http_response_code(404);
     exit('El Fediverso está desactivado.');
 }
@@ -170,11 +170,12 @@ function kp_ap_update_actor(int $podcastId): void {
   kp_alert('fediverse', 'Perfil actualizado', "El perfil del podcast en el Fediverso se ha encolado para actualización.", "");
 
   // Encolar entrega a todos los seguidores
-  $followers = kp_q("SELECT DISTINCT inbox FROM ap_followers WHERE podcast_id = ? AND inbox != ''", [$p['id']]);
+  $followers = kp_ap_get_follower_inboxes((int)$p['id']);
   $ins = kp_db()->prepare("INSERT INTO ap_delivery (outbox_id, inbox) VALUES (?, ?)");
   foreach ($followers as $f) {
       $ins->execute([$oid, $f['inbox']]);
   }
+  kp_ap_trigger_delivery();
 }
 
 // ---------------------------------------------------------------------------
@@ -205,6 +206,127 @@ function kp_ap_followers(string $slug): void {
     'totalItems' => count($rows),
     'orderedItems' => array_column($rows, 'actor_url'),
   ]);
+}
+
+// ---------------------------------------------------------------------------
+// Resolver episodio a partir de un targetLink (URL de nota, actividad, permalink, outbox, etc.)
+// ---------------------------------------------------------------------------
+function kp_ap_resolve_episode($podcast, ?string $targetLink): ?array {
+  if (empty($targetLink)) return null;
+
+  $podcastId = is_array($podcast) ? (int)($podcast['id'] ?? 0) : (is_numeric($podcast) ? (int)$podcast : 0);
+  $podcastSlug = is_array($podcast) ? strtolower(trim($podcast['slug'] ?? '')) : (is_string($podcast) && !is_numeric($podcast) ? strtolower(trim($podcast)) : '');
+
+  if (!$podcastId && $podcastSlug) {
+    $pRow = kp_one("SELECT id, slug FROM podcasts WHERE LOWER(slug) = LOWER(?)", [$podcastSlug]);
+    if ($pRow) {
+      $podcastId = (int)$pRow['id'];
+      $podcastSlug = strtolower(trim($pRow['slug']));
+    }
+  } elseif ($podcastId && !$podcastSlug) {
+    $pRow = kp_one("SELECT id, slug FROM podcasts WHERE id = ?", [$podcastId]);
+    if ($pRow) {
+      $podcastSlug = strtolower(trim($pRow['slug'] ?? ''));
+    }
+  }
+
+  if (!$podcastId) return null;
+
+  $targetLink = trim($targetLink);
+  $origTargetLink = $targetLink;
+
+  // 1. Extraer posibles candidatos de slug desde la URL
+  $candidateSlugs = [];
+
+  // Patrón 1: /users/{pod}/notes/{slug} o /users/{pod}/activities/{slug}
+  if (preg_match('~/users/[^/]+/(?:notes|activities)/([^/?#]+)~i', $targetLink, $m)) {
+    $candidateSlugs[] = $m[1];
+  }
+  // Patrón 2: /notes/{slug} o /activities/{slug} (sin /users/)
+  if (preg_match('~/(?:notes|activities)/([^/?#]+)~i', $targetLink, $m)) {
+    $candidateSlugs[] = $m[1];
+  }
+  // Patrón 3: /@{pod}/{slug} o /embed/@{pod}/{slug}
+  if (preg_match('~/(?:embed/)?@[^/]+/([^/?#]+)~i', $targetLink, $m)) {
+    $candidateSlugs[] = $m[1];
+  }
+  // Patrón 4: Parámetros de consulta ?slug={slug} o ?ep={slug} o ?id={id}
+  $parsedUrl = parse_url($targetLink);
+  if (!empty($parsedUrl['query'])) {
+    parse_str($parsedUrl['query'], $qp);
+    if (!empty($qp['slug'])) $candidateSlugs[] = $qp['slug'];
+    if (!empty($qp['ep'])) $candidateSlugs[] = $qp['ep'];
+    if (!empty($qp['id'])) $candidateSlugs[] = $qp['id'];
+  }
+  // Patrón 5: Último segmento de ruta si la URL apunta a un path relativo o absoluto
+  if (!empty($parsedUrl['path'])) {
+    $pathSegments = array_values(array_filter(explode('/', trim($parsedUrl['path'], '/'))));
+    if (!empty($pathSegments)) {
+      $lastSeg = end($pathSegments);
+      if ($lastSeg !== $podcastSlug && $lastSeg !== 'notes' && $lastSeg !== 'activities') {
+        $candidateSlugs[] = $lastSeg;
+      }
+    }
+  }
+
+  // 2. Probar candidatos contra la tabla episodes
+  foreach ($candidateSlugs as $raw) {
+    if (!$raw) continue;
+    $variants = [
+      $raw,
+      urldecode($raw),
+      preg_replace('/-\d{9,11}$/', '', $raw),
+      preg_replace('/-\d+$/', '', $raw),
+    ];
+    $variants = array_unique(array_filter($variants));
+    foreach ($variants as $cand) {
+      if ($cand === $podcastSlug) continue; // Ignorar perfil del podcast
+      $ep = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND (LOWER(slug) = LOWER(?) OR id = ? OR guid = ?) LIMIT 1",
+        [$podcastId, $cand, is_numeric($cand) ? (int)$cand : -1, $cand]);
+      if ($ep) return $ep;
+    }
+  }
+
+  // 3. Si no se resolvió por URL directa, buscar en ap_outbox si coincide con alguna actividad o nota publicada
+  $outboxRows = kp_q("
+    SELECT object_json FROM ap_outbox 
+    WHERE podcast_id = ? AND (activity_id = ? OR activity_id = ? OR object_json LIKE ? OR object_json LIKE ?) 
+    ORDER BY id DESC LIMIT 5
+  ", [$podcastId, $origTargetLink, urldecode($origTargetLink), '%' . $origTargetLink . '%', '%' . urldecode($origTargetLink) . '%']) ?: [];
+
+  foreach ($outboxRows as $outboxRow) {
+    if (empty($outboxRow['object_json'])) continue;
+    $outJson = json_decode($outboxRow['object_json'], true);
+    if (!is_array($outJson)) continue;
+
+    $candidatesFromOutbox = [];
+    if (!empty($outJson['object']['url'])) $candidatesFromOutbox[] = $outJson['object']['url'];
+    if (!empty($outJson['url'])) $candidatesFromOutbox[] = $outJson['url'];
+    if (!empty($outJson['object']['id'])) $candidatesFromOutbox[] = $outJson['object']['id'];
+    if (!empty($outJson['id'])) $candidatesFromOutbox[] = $outJson['id'];
+
+    foreach ($candidatesFromOutbox as $outUrl) {
+      if (preg_match('~/(?:embed/)?@[^/]+/([^/?#]+)~i', $outUrl, $nm) ||
+          preg_match('~/(?:notes|activities)/([^/?#]+)~i', $outUrl, $nm)) {
+        $cand = $nm[1];
+        $candVariants = [
+          $cand,
+          urldecode($cand),
+          preg_replace('/-\d{9,11}$/', '', $cand),
+          preg_replace('/-\d+$/', '', $cand),
+        ];
+        $candVariants = array_unique(array_filter($candVariants));
+        foreach ($candVariants as $cv) {
+          if ($cv === $podcastSlug) continue;
+          $ep = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND (LOWER(slug) = LOWER(?) OR id = ? OR guid = ?) LIMIT 1",
+            [$podcastId, $cv, is_numeric($cv) ? (int)$cv : -1, $cv]);
+          if ($ep) return $ep;
+        }
+      }
+    }
+  }
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -268,21 +390,9 @@ function kp_ap_inbox(string $slug): void {
       } elseif ($undoType === 'Like') {
         $likedObj = is_array($undoObj) ? ($undoObj['object'] ?? '') : '';
         $targetLink = is_string($likedObj) ? $likedObj : ($likedObj['id'] ?? $likedObj['url'] ?? '');
-        $episodeId = null;
-        if ($targetLink) {
-          if (preg_match('~/users/([^/]+)/(?:notes|activities)/([^/?#]+)~', $targetLink, $m)) {
-            $cleanEp = preg_replace('/-\d+$/', '', $m[2]);
-            $epRow = kp_one("SELECT id FROM episodes WHERE podcast_id = ? AND slug = ?", [$p['id'], $cleanEp]);
-            if ($epRow) $episodeId = (int)$epRow['id'];
-          } elseif (preg_match('~/@([^/]+)/([^/?#]+)~', $targetLink, $m)) {
-            $epRow = kp_one("SELECT id FROM episodes WHERE podcast_id = ? AND slug = ?", [$p['id'], $m[2]]);
-            if ($epRow) $episodeId = (int)$epRow['id'];
-          }
-        }
-        if ($episodeId) {
-          kp_db()->prepare("DELETE FROM ap_likes WHERE episode_id = ? AND actor_url = ?")->execute([$episodeId, $actor]);
-        } else {
-          kp_db()->prepare("DELETE FROM ap_likes WHERE podcast_id = ? AND actor_url = ?")->execute([$p['id'], $actor]);
+        $ep = kp_ap_resolve_episode($p, $targetLink);
+        if ($ep) {
+          kp_db()->prepare("DELETE FROM ap_likes WHERE episode_id = ? AND actor_url = ?")->execute([$ep['id'], $actor]);
         }
         if (file_exists(__DIR__ . '/includes/cache.php')) {
           require_once __DIR__ . '/includes/cache.php';
@@ -294,7 +404,7 @@ function kp_ap_inbox(string $slug): void {
     case 'Announce':
       $actor = is_array($a['actor'] ?? null) ? ($a['actor']['id'] ?? '') : ($a['actor'] ?? '');
       $info = kp_ap_fetch_actor($actor);
-      $handle = $info['preferredUsername'] ?? (preg_match('#@([^@/]+)$#', $actor, $hm) ? $hm[1] : (parse_url($actor, PHP_URL_PATH) ? basename(parse_url($actor, PHP_URL_PATH)) : 'user'));
+      $handle = $info['preferredUsername'] ?? (preg_match('~@([^@/]+)$~', $actor, $hm) ? $hm[1] : (parse_url($actor, PHP_URL_PATH) ? basename(parse_url($actor, PHP_URL_PATH)) : 'user'));
       $name = $info['name'] ?? $handle;
       $avatar = $info['icon']['url'] ?? '';
       require_once __DIR__ . '/includes/helpers.php';
@@ -304,43 +414,15 @@ function kp_ap_inbox(string $slug): void {
       
       $rawObj = $a['object'] ?? '';
       $targetLink = is_string($rawObj) ? $rawObj : ($rawObj['id'] ?? $rawObj['url'] ?? '');
-      $episodeId = null;
-      if ($targetLink && preg_match('~/users/([^/]+)/(?:notes|activities)/([^/?#]+)~', $targetLink, $m)) {
-        $cleanEp = preg_replace('/-\d+$/', '', $m[2]);
-        $targetLink = kp_ap_base() . "/@" . $m[1] . "/" . $cleanEp;
-        $epRow = kp_one("SELECT id FROM episodes WHERE podcast_id = ? AND slug = ?", [$p['id'], $cleanEp]);
-        if ($epRow) $episodeId = (int)$epRow['id'];
-      } elseif ($targetLink && preg_match('~/@([^/]+)/([^/?#]+)~', $targetLink, $m)) {
-        $epRow = kp_one("SELECT id FROM episodes WHERE podcast_id = ? AND slug = ?", [$p['id'], $m[2]]);
-        if ($epRow) $episodeId = (int)$epRow['id'];
-      }
+      $ep = kp_ap_resolve_episode($p, $targetLink);
+      $episodeId = $ep ? (int)$ep['id'] : null;
 
-      // Si no se resolvió por URL directa, buscar en el outbox si el objeto coincide con una actividad o nota publicada
-      if (!$episodeId && $targetLink) {
-        $outboxRow = kp_one("SELECT object_json FROM ap_outbox WHERE podcast_id = ? AND (activity_id = ? OR object_json LIKE ?) ORDER BY id DESC LIMIT 1",
-          [$p['id'], $targetLink, '%' . $targetLink . '%']);
-        if ($outboxRow) {
-          $outJson = json_decode($outboxRow['object_json'] ?? '', true);
-          $noteUrl = $outJson['object']['url'] ?? $outJson['url'] ?? '';
-          if ($noteUrl && preg_match('~/@([^/]+)/([^/?#]+)~', $noteUrl, $nm)) {
-            $epRow = kp_one("SELECT id FROM episodes WHERE podcast_id = ? AND slug = ?", [$p['id'], $nm[2]]);
-            if ($epRow) {
-              $episodeId = (int)$epRow['id'];
-              $targetLink = $noteUrl;
-            }
-          }
-        }
-      }
-
-      // Si aún no se resolvió, asociar al último episodio publicado del podcast
-      if (!$episodeId) {
-        $latestEp = kp_one("SELECT id, slug FROM episodes WHERE podcast_id = ? AND status = 'published' ORDER BY id DESC LIMIT 1", [$p['id']]);
-        if ($latestEp) {
-          $episodeId = (int)$latestEp['id'];
-          if (!$targetLink) {
-            $targetLink = kp_ap_base() . "/@" . $p['slug'] . "/" . $latestEp['slug'];
-          }
-        }
+      if ($ep) {
+        $targetLink = kp_ap_base() . "/@" . $p['slug'] . "/" . $ep['slug'];
+      } else {
+        // Si no pertenece a ningún episodio en particular (interacción con el perfil del podcast):
+        // NO asociar a un episodio arbitrariamente. Mantener episodeId como null.
+        $targetLink = $targetLink ?: (kp_ap_base() . "/@" . $p['slug']);
       }
 
       if ($a['type'] === 'Like' && $episodeId) {
@@ -357,7 +439,11 @@ function kp_ap_inbox(string $slug): void {
         }
       }
 
-      kp_alert('fediverse', "Nuevo $actionName", "$bodyMsg '{$p['title']}'.", $targetLink, [
+      $alertBody = $episodeId 
+        ? "$bodyMsg '{$p['title']}'." 
+        : ($a['type'] === 'Like' ? "A alguien le gusta el podcast '{$p['title']}'." : "Alguien ha compartido el perfil del podcast '{$p['title']}'.");
+
+      kp_alert('fediverse', "Nuevo $actionName", $alertBody, $targetLink, [
         'actor_url' => $actor, 'action_type' => $a['type'], 'actor_avatar' => $avatar, 'actor_name' => $name
       ]);
       break;
@@ -457,58 +543,155 @@ function kp_ap_publish_episode(int $episodeId, bool $resend = false): void {
   }
 
   // Encolar entrega a cada follower
-  $followers = kp_q("SELECT DISTINCT inbox FROM ap_followers WHERE podcast_id = ? AND inbox != ''", [$p['id']]);
+  $followers = kp_ap_get_follower_inboxes((int)$p['id']);
   
   $ins = kp_db()->prepare("INSERT INTO ap_delivery (outbox_id, inbox) VALUES (?, ?)");
   foreach ($followers as $f) {
       $ins->execute([$oid, $f['inbox']]);
   }
+
+  kp_ap_trigger_delivery();
 }
 
 // ---------------------------------------------------------------------------
 // Eliminar un episodio publicado del Fediverso
 // ---------------------------------------------------------------------------
-function kp_ap_delete_episode(int $episodeId): void {
-  $e = kp_one("SELECT * FROM episodes WHERE id = ?", [$episodeId]);
+function kp_ap_delete_episode($episodeOrId): void {
+  if (is_array($episodeOrId)) {
+    $e = $episodeOrId;
+  } else {
+    $e = kp_one("SELECT * FROM episodes WHERE id = ?", [(int)$episodeOrId]);
+  }
   if (!$e) return;
   $p = kp_one("SELECT * FROM podcasts WHERE id = ?", [$e['podcast_id']]);
-  if (!$p || !$p['federate']) return;
+  if (!$p || empty($p['federate'])) return;
 
   $base = kp_ap_base();
-  // Buscar en el outbox la actividad 'Create' para este episodio
+  $actor = "$base/users/{$p['slug']}";
   $searchUrl = "$base/@{$p['slug']}/{$e['slug']}";
+  $cleanTitle = trim(preg_replace('/\s*\([^)]*\)\s*$/', '', $e['title'] ?? ''));
+
   $outboxItems = kp_q("SELECT * FROM ap_outbox WHERE podcast_id = ? AND type = 'Create' ORDER BY id DESC", [$p['id']]);
-  
-  $noteIdToDelete = null;
+
+  $notesToDelete = [];
   foreach ($outboxItems as $item) {
-    if (strpos($item['object_json'], $searchUrl) !== false) {
-      $obj = json_decode($item['object_json'], true);
-      $noteIdToDelete = $obj['object']['id'] ?? null;
-      break;
+    $raw = $item['object_json'];
+    $obj = json_decode($raw, true);
+    if (!$obj || empty($obj['object'])) continue;
+
+    $noteObj = $obj['object'];
+    $noteId = is_string($noteObj) ? $noteObj : ($noteObj['id'] ?? null);
+    if (!$noteId) continue;
+
+    $matched = false;
+    // 1. Coincidencia por URL canónica de episodio
+    if (strpos($raw, $searchUrl) !== false) {
+      $matched = true;
+    }
+    // 2. Coincidencia por slug de episodio en el identificador de la nota
+    if (!empty($e['slug']) && strpos($noteId, "/notes/{$e['slug']}") !== false) {
+      $matched = true;
+    }
+    // 3. Coincidencia por archivo de audio
+    if (!empty($e['audio_url']) && strpos($raw, $e['audio_url']) !== false) {
+      $matched = true;
+    }
+    // 4. Coincidencia por título exacto
+    if (!empty($e['title']) && (strpos($raw, htmlspecialchars($e['title'])) !== false || strpos($raw, $e['title']) !== false)) {
+      $matched = true;
+    }
+    // 5. Coincidencia por título base (sin sufijos tipo "(actualizado)")
+    if (!empty($cleanTitle) && mb_strlen($cleanTitle) > 4 && (strpos($raw, htmlspecialchars($cleanTitle)) !== false || strpos($raw, $cleanTitle) !== false)) {
+      $matched = true;
+    }
+
+    if ($matched) {
+      $notesToDelete[$noteId] = true;
     }
   }
 
-  if (!$noteIdToDelete) return; // No se encontró o ya se borró
+  // Fallback si no se encontró en ap_outbox
+  if (empty($notesToDelete) && !empty($e['slug'])) {
+    $notesToDelete["$actor/notes/{$e['slug']}"] = true;
+  }
 
-  $actor = "$base/users/{$p['slug']}";
-  $actId = "$actor/activities/" . bin2hex(random_bytes(8));
+  if (empty($notesToDelete)) return;
 
-  $activity = [
-    '@context' => 'https://www.w3.org/ns/activitystreams',
-    'id' => $actId,
-    'type' => 'Delete',
-    'actor' => $actor,
-    'to' => ['https://www.w3.org/ns/activitystreams#Public'],
-    'object' => $noteIdToDelete
-  ];
-
-  $oid = kp_exec("INSERT INTO ap_outbox (podcast_id,activity_id,type,object_json) VALUES (?,?,?,?)",
-    [$p['id'], $actId, 'Delete', json_encode($activity, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
-
-  $followers = kp_q("SELECT DISTINCT inbox FROM ap_followers WHERE podcast_id = ? AND inbox != ''", [$p['id']]);
+  $followers = kp_ap_get_follower_inboxes((int)$p['id']);
   $ins = kp_db()->prepare("INSERT INTO ap_delivery (outbox_id, inbox) VALUES (?, ?)");
-  foreach ($followers as $f) {
+
+  foreach (array_keys($notesToDelete) as $noteId) {
+    $actId = "$actor/activities/" . bin2hex(random_bytes(8));
+    $activity = [
+      '@context' => 'https://www.w3.org/ns/activitystreams',
+      'id' => $actId,
+      'type' => 'Delete',
+      'actor' => $actor,
+      'to' => ['https://www.w3.org/ns/activitystreams#Public'],
+      'object' => [
+        'id' => $noteId,
+        'type' => 'Tombstone'
+      ]
+    ];
+
+    $oid = kp_exec("INSERT INTO ap_outbox (podcast_id,activity_id,type,object_json) VALUES (?,?,?,?)",
+      [$p['id'], $actId, 'Delete', json_encode($activity, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+
+    foreach ($followers as $f) {
       $ins->execute([$oid, $f['inbox']]);
+    }
+  }
+
+  kp_ap_trigger_delivery();
+}
+
+// ---------------------------------------------------------------------------
+// Disparador de entrega en segundo plano / no bloqueante
+// ---------------------------------------------------------------------------
+function kp_ap_trigger_delivery(): void {
+  $script = __DIR__ . '/cli/ap-deliver.php';
+  if (file_exists($script) && function_exists('exec')) {
+    @exec("php " . escapeshellarg($script) . " > /dev/null 2>&1 &");
+    return;
+  }
+  if (function_exists('fastcgi_finish_request')) {
+    @fastcgi_finish_request();
+    @kp_ap_deliver_pending(50);
+    return;
+  }
+  @kp_ap_deliver_pending(20);
+}
+
+// ---------------------------------------------------------------------------
+// Helpers de seguidores federados: filtrado de bloqueos y purga de inactivos
+// ---------------------------------------------------------------------------
+function kp_ap_get_follower_inboxes(int $podcastId): array {
+  $rows = kp_q("SELECT DISTINCT inbox FROM ap_followers WHERE podcast_id = ? AND inbox != ''", [$podcastId]);
+  if (!$rows) return [];
+
+  $blocked = kp_q("SELECT domain FROM fediverse_blocks");
+  if (!$blocked) return $rows;
+
+  $blockedDomains = array_filter(array_map('strtolower', array_column($blocked, 'domain')));
+  $valid = [];
+  foreach ($rows as $r) {
+    $host = strtolower(parse_url($r['inbox'], PHP_URL_HOST) ?? '');
+    if ($host && in_array($host, $blockedDomains, true)) {
+      continue;
+    }
+    $valid[] = $r;
+  }
+  return $valid;
+}
+
+function kp_ap_remove_follower_by_inbox(string $inbox, string $reason = ''): void {
+  kp_ap_log("Seguidor eliminado permanentemente de ap_followers por inbox: $inbox. Motivo: $reason");
+  try {
+    kp_db()->prepare("DELETE FROM ap_followers WHERE inbox = ?")->execute([$inbox]);
+    kp_db()->prepare("UPDATE ap_delivery SET status='failed', last_error=? WHERE inbox = ? AND status='pending'")
+          ->execute(["Seguidor eliminado: $reason", $inbox]);
+  } catch (Throwable $e) {
+    kp_ap_log("Error al eliminar seguidor por inbox $inbox: " . $e->getMessage());
   }
 }
 
@@ -517,6 +700,9 @@ function kp_ap_delete_episode(int $episodeId): void {
 // Invocar desde cron: php cli/ap-deliver.php
 // ---------------------------------------------------------------------------
 function kp_ap_deliver_pending(int $batch = 50): int {
+  @set_time_limit(0);
+  @ignore_user_abort(true);
+
   $rows = kp_q("SELECT * FROM ap_delivery 
                 WHERE status = 'pending' AND next_try <= datetime('now', '+1 minute')
                 ORDER BY id LIMIT ?", [$batch]);
@@ -529,17 +715,44 @@ function kp_ap_deliver_pending(int $batch = 50): int {
           continue;
       }
 
+      // Descartar de inmediato si el dominio destino está en la lista de bloqueados
+      $host = strtolower(parse_url($d['inbox'], PHP_URL_HOST) ?? '');
+      if ($host) {
+        $isBlocked = kp_one("SELECT domain FROM fediverse_blocks WHERE LOWER(domain) = ? LIMIT 1", [$host]);
+        if ($isBlocked) {
+          kp_db()->prepare("UPDATE ap_delivery SET status='failed', last_error='Dominio bloqueado' WHERE id = ?")->execute([$d['id']]);
+          kp_ap_remove_follower_by_inbox($d['inbox'], "Dominio bloqueado: $host");
+          continue;
+        }
+      }
+
       kp_ap_post_signed($d['inbox'], $outbox['object_json'], (int)$outbox['podcast_id']);
       kp_db()->prepare("UPDATE ap_delivery SET status='delivered', delivered_at=datetime('now') WHERE id = ?")
             ->execute([$d['id']]);
       $sent++;
     } catch (Throwable $e) {
       $attempts = $d['attempts'] + 1;
-      $backoff = min(86400, pow(2, $attempts) * 60); // hasta 1 día
-      $next = gmdate('Y-m-d H:i:s', time() + $backoff);
-      $status = $attempts >= 8 ? 'failed' : 'pending';
-      kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, next_try=?, status=? WHERE id = ?")
-            ->execute([$attempts, $e->getMessage(), $next, $status, $d['id']]);
+      $httpCode = (int)$e->getCode();
+      $isGone = ($httpCode === 410 || $httpCode === 404);
+
+      // Si el servidor remoto indica que el recurso ya no existe (410 Gone / 404 Not Found)
+      // o si se alcanzaron 6 intentos fallidos consecutivos:
+      if ($isGone) {
+        $msg = "HTTP $httpCode: Seguidor o inbox ya no existe. Eliminado de seguidores.";
+        kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, status='failed' WHERE id = ?")
+              ->execute([$attempts, $msg, $d['id']]);
+        kp_ap_remove_follower_by_inbox($d['inbox'], "HTTP $httpCode (Recurso no encontrado o eliminado)");
+      } elseif ($attempts >= 6) {
+        $msg = "Agotados intentos máximos ($attempts): " . $e->getMessage();
+        kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, status='failed' WHERE id = ?")
+              ->execute([$attempts, $msg, $d['id']]);
+        kp_ap_remove_follower_by_inbox($d['inbox'], "Agotados intentos máximos de entrega ($attempts)");
+      } else {
+        $backoff = min(86400, pow(2, $attempts) * 60); // hasta 1 día
+        $next = gmdate('Y-m-d H:i:s', time() + $backoff);
+        kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, next_try=?, status='pending' WHERE id = ?")
+              ->execute([$attempts, $e->getMessage(), $next, $d['id']]);
+      }
     }
   }
   return $sent;
@@ -579,16 +792,18 @@ function kp_ap_post_signed(string $url, string $body, int $podcastId): void {
     ],
     CURLOPT_USERAGENT => 'KutPod/1.0 (+' . kp_ap_base() . ')',
     CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT => 20,
-    CURLOPT_FAILONERROR => true,
+    CURLOPT_CONNECTTIMEOUT => 5,
+    CURLOPT_TIMEOUT => 12,
+    CURLOPT_FAILONERROR => false,
   ]);
   $resp = curl_exec($ch);
   $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $err = curl_error($ch);
   curl_close($ch);
   if ($http >= 400 || $resp === false) {
-    kp_ap_log("Entrega fallida a $url: HTTP $http $err. Respuesta: " . substr((string)$resp, 0, 300));
-    throw new RuntimeException("HTTP $http $err");
+    $errDetail = $err ? "curl error: $err" : "HTTP $http " . substr((string)$resp, 0, 150);
+    kp_ap_log("Entrega fallida a $url: $errDetail");
+    throw new RuntimeException($errDetail, $http ?: 500);
   }
   kp_ap_log("Entrega exitosa a $url: HTTP $http");
 }
@@ -785,10 +1000,20 @@ function kp_ap_dm_admin(array $p, string $commentUrl, string $authorHandle): voi
 // Note · Permite a Mastodon consultar la nota original por ID
 // ---------------------------------------------------------------------------
 function kp_ap_note(string $slug, string $epSlug): void {
-  $originalEpSlug = preg_replace('/-\d+$/', '', $epSlug);
   $p = kp_one("SELECT * FROM podcasts WHERE slug = ?", [$slug]);
-  $e = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND slug = ?", [$p['id'] ?? 0, $originalEpSlug]);
-  if (!$p || !$e) { http_response_code(404); exit; }
+  if (!$p) { http_response_code(404); exit; }
+
+  // Probar coincidencia exacta primero, luego quitando sufijo timestamp UNIX si fue re-publicado
+  $e = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND (LOWER(slug) = LOWER(?) OR id = ?)", [$p['id'] ?? 0, $epSlug, is_numeric($epSlug) ? (int)$epSlug : -1]);
+  if (!$e) {
+    $cleanSlug = preg_replace('/-\d{9,11}$/', '', $epSlug);
+    $e = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND (LOWER(slug) = LOWER(?) OR id = ?)", [$p['id'] ?? 0, $cleanSlug, is_numeric($cleanSlug) ? (int)$cleanSlug : -1]);
+  }
+  if (!$e) {
+    $cleanSlug = preg_replace('/-\d+$/', '', $epSlug);
+    $e = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND (LOWER(slug) = LOWER(?) OR id = ?)", [$p['id'] ?? 0, $cleanSlug, is_numeric($cleanSlug) ? (int)$cleanSlug : -1]);
+  }
+  if (!$e) { http_response_code(404); exit; }
   
   $base = kp_ap_base();
   $actor = "$base/users/{$p['slug']}";
@@ -823,7 +1048,68 @@ function kp_ap_note(string $slug, string $epSlug): void {
 }
 
 // ---------------------------------------------------------------------------
-// Obtener likes del Fediverso para un episodio (con sincronización retroactiva y avatares)
+// Sincronizar likes históricos o pendientes desde alerts hacia ap_likes
+// ---------------------------------------------------------------------------
+function kp_ap_sync_likes_from_alerts(?int $podcastId = null, ?int $episodeId = null): int {
+  $synced = 0;
+  try {
+    $alerts = kp_q("
+      SELECT * FROM alerts 
+      WHERE (action_type = 'Like' OR action_type = 'like' OR title LIKE '%Me Gusta%' OR title LIKE '%like%')
+        AND actor_url IS NOT NULL AND actor_url != ''
+      ORDER BY id ASC
+    ") ?: [];
+
+    if (empty($alerts)) return 0;
+
+    $insLike = kp_db()->prepare("
+      INSERT OR IGNORE INTO ap_likes (podcast_id, episode_id, actor_url, actor_name, actor_handle, actor_avatar, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    ");
+
+    $allPodcasts = kp_q("SELECT id, slug, title FROM podcasts") ?: [];
+    $podMap = [];
+    foreach ($allPodcasts as $pod) {
+      $podMap[(int)$pod['id']] = $pod;
+    }
+
+    foreach ($alerts as $al) {
+      $actorUrl = trim($al['actor_url'] ?? '');
+      if (!$actorUrl) continue;
+      $lnk = trim($al['link'] ?? '');
+      if (!$lnk) continue;
+
+      $targetPodcasts = ($podcastId && isset($podMap[$podcastId])) ? [$podMap[$podcastId]] : $allPodcasts;
+      foreach ($targetPodcasts as $pod) {
+        $ep = kp_ap_resolve_episode($pod, $lnk);
+        if ($ep) {
+          $epId = (int)$ep['id'];
+          if ($episodeId && $epId !== $episodeId) {
+            continue;
+          }
+          $exists = kp_one("SELECT id FROM ap_likes WHERE episode_id = ? AND actor_url = ?", [$epId, $actorUrl]);
+          if (!$exists) {
+            $handle = preg_match('~@([^@/]+)$~', $actorUrl, $hm) ? $hm[1] : (parse_url($actorUrl, PHP_URL_PATH) ? basename(parse_url($actorUrl, PHP_URL_PATH)) : 'user');
+            $name = !empty($al['actor_name']) ? $al['actor_name'] : $handle;
+            $avatar = !empty($al['actor_avatar']) ? $al['actor_avatar'] : '';
+            $createdAt = !empty($al['created_at']) ? $al['created_at'] : gmdate('Y-m-d H:i:s');
+
+            $insLike->execute([(int)$pod['id'], $epId, $actorUrl, $name, $handle, $avatar, $createdAt]);
+            $synced++;
+          }
+          break;
+        }
+      }
+    }
+  } catch (Throwable $e) {
+    kp_ap_log("Error en kp_ap_sync_likes_from_alerts: " . $e->getMessage());
+  }
+
+  return $synced;
+}
+
+// ---------------------------------------------------------------------------
+// Obtener likes del Fediverso para un episodio
 // ---------------------------------------------------------------------------
 function kp_ap_get_episode_likes($episodeId): array {
   static $cache = [];
@@ -843,99 +1129,15 @@ function kp_ap_get_episode_likes($episodeId): array {
     return [];
   }
   $numericEpId = (int)$ep['id'];
+  $podcastId = (int)$ep['podcast_id'];
+
+  // Si no hay likes en ap_likes para este episodio, intentar sincronizar de alerts
+  $existingCount = (int)(kp_one("SELECT count(*) as c FROM ap_likes WHERE episode_id = ?", [$numericEpId])['c'] ?? 0);
+  if ($existingCount === 0) {
+    kp_ap_sync_likes_from_alerts($podcastId, $numericEpId);
+  }
 
   $rows = kp_q("SELECT * FROM ap_likes WHERE episode_id = ? ORDER BY id DESC", [$numericEpId]) ?: [];
-  
-  // Sincronizar con alertas históricas de tipo 'Like' si es necesario
-  $p = kp_one("SELECT id, slug, title FROM podcasts WHERE id = ?", [$ep['podcast_id']]);
-  $podcastId = (int)($p['id'] ?? 0);
-  $epSlug = strtolower(trim($ep['slug'] ?? ''));
-  $epTitle = strtolower(trim($ep['title'] ?? ''));
-  $pTitle = strtolower(trim($p['title'] ?? ''));
-
-  // Buscar posibles alertas de me gusta en el sistema
-  $alertLikes = kp_q("SELECT * FROM alerts WHERE (action_type = 'Like' OR action_type = 'like' OR title LIKE '%Me Gusta%' OR title LIKE '%like%' OR body LIKE '%like%') ORDER BY id DESC") ?: [];
-
-  if (!empty($alertLikes)) {
-    $ins = kp_db()->prepare("INSERT OR IGNORE INTO ap_likes (podcast_id, episode_id, actor_url, actor_name, actor_handle, actor_avatar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    $newFound = false;
-
-    foreach ($alertLikes as $al) {
-      $actorUrl = trim($al['actor_url'] ?? '');
-      if (!$actorUrl) continue;
-
-      $lnk = strtolower(urldecode($al['link'] ?? ''));
-      $matched = false;
-
-      // 1. Coincidencia directa por slug en el link (/slug, /notes/slug, /@show/slug)
-      if ($epSlug !== '') {
-        if (str_contains($lnk, '/' . $epSlug) || str_contains($lnk, 'notes/' . $epSlug) || str_contains($lnk, $epSlug)) {
-          $matched = true;
-        }
-      }
-
-      // 2. Coincidencia por regex en URLs ActivityPub (/notes/cleanSlug o /@show/cleanSlug)
-      if (!$matched && preg_match('~/(?:notes|@[^/]+)/([^/?#]+)~', $lnk, $nm)) {
-        $cleanLinkEp = preg_replace('/-\d+$/', '', $nm[1]);
-        if ($cleanLinkEp === $epSlug) {
-          $matched = true;
-        }
-      }
-
-      // 3. Coincidencia por título del episodio en el texto de la alerta
-      if (!$matched && $epTitle !== '') {
-        $alText = strtolower(($al['title'] ?? '') . ' ' . ($al['body'] ?? ''));
-        if (str_contains($alText, $epTitle)) {
-          $matched = true;
-        }
-      }
-
-      // 4. Coincidencia por título del podcast si este es el episodio más reciente o único
-      if (!$matched && $pTitle !== '') {
-        $alText = strtolower(($al['title'] ?? '') . ' ' . ($al['body'] ?? ''));
-        if (str_contains($alText, $pTitle)) {
-          $epCount = (int)(kp_one("SELECT count(*) c FROM episodes WHERE podcast_id = ?", [$podcastId])['c'] ?? 0);
-          if ($epCount === 1) {
-            $matched = true;
-          } else {
-            // Si la alerta contiene el enlace a este episodio o es el último publicado
-            $latestEp = kp_one("SELECT id FROM episodes WHERE podcast_id = ? ORDER BY id DESC LIMIT 1", [$podcastId]);
-            if ($latestEp && (int)$latestEp['id'] === $numericEpId) {
-              $matched = true;
-            }
-          }
-        }
-      }
-
-      if ($matched) {
-        $actorName = $al['actor_name'] ?: 'Usuario del Fediverso';
-        $handle = preg_match('#@([^@/]+)$#', $actorUrl, $hm) ? $hm[1] : (parse_url($actorUrl, PHP_URL_PATH) ? basename(parse_url($actorUrl, PHP_URL_PATH)) : 'user');
-        $avatar = $al['actor_avatar'] ?? '';
-
-        if (empty($avatar) && function_exists('kp_ap_fetch_actor')) {
-          try {
-            $info = kp_ap_fetch_actor($actorUrl);
-            if (!empty($info['icon']['url'])) {
-              $avatar = $info['icon']['url'];
-            }
-            if (!empty($info['name'])) {
-              $actorName = $info['name'];
-            }
-            if (!empty($info['preferredUsername'])) {
-              $handle = $info['preferredUsername'];
-            }
-          } catch (Throwable $e) {}
-        }
-
-        $ins->execute([$podcastId, $ep['id'], $actorUrl, $actorName, $handle, $avatar, $al['created_at'] ?? date('Y-m-d H:i:s')]);
-        $newFound = true;
-      }
-    }
-
-    if ($newFound || empty($rows)) {
-      $rows = kp_q("SELECT * FROM ap_likes WHERE episode_id = ? ORDER BY id DESC", [$numericEpId]) ?: [];
-    }
-  }
 
   // Asegurar que los avatares existentes se resuelvan si estaban vacíos
   foreach ($rows as &$r) {
@@ -957,6 +1159,93 @@ function kp_ap_get_episode_likes($episodeId): array {
 
   $cache[$cacheKey] = $rows;
   return $rows;
+}
+
+// ---------------------------------------------------------------------------
+// Limpieza de likes huérfanos o asignados erróneamente por fallos de sincronización
+// ---------------------------------------------------------------------------
+function kp_ap_cleanup_likes(): int {
+  $cleaned = 0;
+  try {
+    $pdo = kp_db();
+    // 1. Eliminar likes de episodios que ya no existen
+    $cleaned += $pdo->exec("DELETE FROM ap_likes WHERE episode_id NOT IN (SELECT id FROM episodes)") ?: 0;
+
+    // 2. Eliminar likes con podcast_id inconsistente con el del episodio
+    $cleaned += $pdo->exec("
+      DELETE FROM ap_likes 
+      WHERE id IN (
+        SELECT l.id 
+        FROM ap_likes l 
+        JOIN episodes e ON e.id = l.episode_id 
+        WHERE l.podcast_id != e.podcast_id
+      )
+    ") ?: 0;
+
+    // 3. Revisar coherencia de likes con las alertas registradas
+    $likes = kp_q("
+      SELECT l.id, l.podcast_id, l.episode_id, l.actor_url,
+             e.slug AS ep_slug, p.slug AS pod_slug
+      FROM ap_likes l
+      JOIN episodes e ON e.id = l.episode_id
+      JOIN podcasts p ON p.id = l.podcast_id
+    ");
+
+    if (!empty($likes)) {
+      foreach ($likes as $like) {
+        $actorUrl = $like['actor_url'];
+        $alerts = kp_q("
+          SELECT link 
+          FROM alerts 
+          WHERE actor_url = ? AND (action_type = 'Like' OR action_type = 'like' OR kind = 'fediverse')
+        ", [$actorUrl]);
+
+        if (!empty($alerts)) {
+          $hasMatchForThisEp = false;
+          $hasMatchForOtherEp = false;
+          $isPodcastProfileLike = false;
+
+          foreach ($alerts as $al) {
+            $lnk = $al['link'] ?? '';
+            if (!$lnk) continue;
+
+            $resolved = kp_ap_resolve_episode((int)$like['podcast_id'], $lnk);
+            if ($resolved) {
+              if ((int)$resolved['id'] === (int)$like['episode_id']) {
+                $hasMatchForThisEp = true;
+              } else {
+                $hasMatchForOtherEp = true;
+              }
+            } else {
+              $podSlug = strtolower(trim($like['pod_slug']));
+              $lnkLow = strtolower(urldecode($lnk));
+              if (str_contains($lnkLow, '@' . $podSlug) || str_contains($lnkLow, '/users/' . $podSlug)) {
+                $isPodcastProfileLike = true;
+              }
+            }
+          }
+
+          if (!$hasMatchForThisEp && ($hasMatchForOtherEp || $isPodcastProfileLike)) {
+            $pdo->prepare("DELETE FROM ap_likes WHERE id = ?")->execute([$like['id']]);
+            $cleaned++;
+            continue;
+          }
+        }
+      }
+    }
+
+    // 4. Sincronizar likes legítimos que existan en alerts
+    kp_ap_sync_likes_from_alerts();
+
+    if ($cleaned > 0 && file_exists(__DIR__ . '/includes/cache.php')) {
+      require_once __DIR__ . '/includes/cache.php';
+      kp_cache_clear();
+    }
+  } catch (Throwable $e) {
+    kp_ap_log("Error en kp_ap_cleanup_likes: " . $e->getMessage());
+  }
+
+  return $cleaned;
 }
 
 // ---------------------------------------------------------------------------
@@ -985,7 +1274,7 @@ if ((isset($_SERVER['SCRIPT_FILENAME']) && realpath(__FILE__) === realpath($_SER
       exit;
     }
     if ($ap === 'note') {
-      $cleanEp = preg_replace('/-\d+$/', '', $_GET['ep'] ?? '');
+      $cleanEp = preg_replace('/-\d{9,11}$/', '', $_GET['ep'] ?? '');
       header('Location: ' . kp_ap_base() . '/@' . $slug . '/' . $cleanEp, true, 302);
       exit;
     }
