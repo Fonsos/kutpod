@@ -102,24 +102,28 @@ function kp_set_lang(string $lang): void {
   }
 }
 
+// Carga única (cacheada por request e idioma) de cadenas de idioma, con fallback a es.
+function kp_lang_strings(): array {
+  static $cache = [];
+  $lang = kp_detect_lang();
+  if (!isset($cache[$lang])) {
+    $file = __DIR__ . "/lang/{$lang}.php";
+    $strings = file_exists($file) ? require $file : [];
+    $fallbackFile = __DIR__ . "/lang/es.php";
+    if ($lang !== 'es' && file_exists($fallbackFile)) {
+      $strings = array_merge(require $fallbackFile, $strings);
+    }
+    $cache[$lang] = is_array($strings) ? $strings : [];
+  }
+  return $cache[$lang];
+}
+
 function __(string $key, $fallback = '', array $replace = []): string {
   if (is_array($fallback)) {
     $replace = $fallback;
     $fallback = '';
   }
-  static $strings = null;
-  static $loadedLang = null;
-  $lang = kp_detect_lang();
-  if ($strings === null || $loadedLang !== $lang) {
-    $loadedLang = $lang;
-    $file = __DIR__ . "/lang/{$lang}.php";
-    $strings = file_exists($file) ? require $file : [];
-    $fallbackFile = __DIR__ . "/lang/es.php";
-    if ($lang !== 'es' && file_exists($fallbackFile)) {
-      $esStrings = require $fallbackFile;
-      $strings = array_merge($esStrings, $strings);
-    }
-  }
+  $strings = kp_lang_strings();
   $text = $strings[$key] ?? ($fallback !== '' ? $fallback : $key);
   if (strpos($text, '|') !== false && isset($replace['count'])) {
     $parts = explode('|', $text);
@@ -138,19 +142,7 @@ function __raw(string $key, $fallback = '', array $replace = []): string {
     $replace = $fallback;
     $fallback = '';
   }
-  static $strings_raw = null;
-  static $loadedLangRaw = null;
-  $lang = kp_detect_lang();
-  if ($strings_raw === null || $loadedLangRaw !== $lang) {
-    $loadedLangRaw = $lang;
-    $file = __DIR__ . "/lang/{$lang}.php";
-    $strings_raw = file_exists($file) ? require $file : [];
-    $fallbackFile = __DIR__ . "/lang/es.php";
-    if ($lang !== 'es' && file_exists($fallbackFile)) {
-      $esStrings = require $fallbackFile;
-      $strings_raw = array_merge($esStrings, $strings_raw);
-    }
-  }
+  $strings_raw = kp_lang_strings();
   $text = $strings_raw[$key] ?? ($fallback !== '' ? $fallback : $key);
   if (strpos($text, '|') !== false && isset($replace['count'])) {
     $parts = explode('|', $text);
@@ -315,6 +307,10 @@ function icon(string $name, int $size = 16): string {
     'award'=>'<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
     'externalLink'=>'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
     'mapPin'=>'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    'cpu'=>'<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M12 2v2M12 20v2M17 2v2M17 20v2M7 2v2M7 20v2M2 12h2M20 12h2M2 17h2M20 17h2M2 7h2M20 7h2"/>',
+    'archive'=>'<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    'database'=>'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
+    'puzzle'=>'<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>',
   ];
   $p = $paths[$name] ?? '';
   return "<svg width=\"$size\" height=\"$size\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">$p</svg>";
@@ -357,8 +353,9 @@ function stat_card(string $label, string $value, string $iconName, array $opts =
     $delta = '<div class="delta '.e($d['dir']).'">'.icon($d['dir']==='up'?'arrowUp':'arrowDown',12).' '.e($d['val']).'</div>';
   }
   if (!empty($opts['sub'])) $sub = '<div class="stat-sub">'.e($opts['sub']).'</div>';
+  $iconHtml = $iconName !== '' ? '<div class="stat-icon">'.icon($iconName,14).'</div>' : '';
   return '<div class="stat">
-    <div class="stat-head"><div class="stat-label">'.e($label).'</div><div class="stat-icon">'.icon($iconName,14).'</div></div>
+    <div class="stat-head"><div class="stat-label">'.e($label).'</div>'.$iconHtml.'</div>
     <div class="stat-value tabular">'.e($value).'</div>'.$delta.$sub.$foot.'</div>';
 }
 
@@ -420,7 +417,15 @@ function ep_row(array $ep, bool $podcastView = false): string {
   if (!empty($ep['duration']) && $ep['duration'] !== '—' && !empty($ep['db_id']) && function_exists('kp_op3_episode_playback_stats')) {
     $epPb = kp_op3_episode_playback_stats((int)$ep['db_id'], 30);
     if (!empty($epPb['avg_playback_fmt']) && $epPb['avg_playback_fmt'] !== '—') {
-      $avgPlaybackSub = '<div style="font-size:10.5px;color:var(--text-3);margin-top:2px" title="' . e(__('ep_col_avg_playback', 'Tiempo promedio de reproducción')) . '">Avg: ' . e($epPb['avg_playback_fmt']) . ' (' . $epPb['completion_pct'] . '%)</div>';
+      $badges = [];
+      if (isset($epPb['apple_completion_pct']) && $epPb['apple_completion_pct'] > 0) {
+        $badges[] = ' ' . $epPb['apple_completion_pct'] . '%';
+      }
+      if (isset($epPb['spotify_completion_pct']) && $epPb['spotify_completion_pct'] > 0) {
+        $badges[] = 'Spotify ' . $epPb['spotify_completion_pct'] . '%';
+      }
+      $badgeStr = !empty($badges) ? ' <span style="opacity:0.85;font-weight:400">(' . implode(' · ', $badges) . ')</span>' : '';
+      $avgPlaybackSub = '<div style="font-size:10.5px;color:var(--text-3);margin-top:2px" title="' . e(__('ep_col_avg_playback', 'Tiempo promedio de reproducción')) . '">Avg: ' . e($epPb['avg_playback_fmt']) . ' (' . $epPb['completion_pct'] . '%)' . $badgeStr . '</div>';
     }
   }
 
@@ -1142,6 +1147,69 @@ if (file_exists(__DIR__ . '/../storage/kutpod.db')) {
   // Ejecutar inicialización global
   kp_do_action('init');
 }
+
+/**
+ * Verifica que una URL remota sea segura para peticiones salientes (anti-SSRF).
+ * Solo permite http/https y rechaza IPs privadas, loopback, link-local o reservadas.
+ */
+function kp_is_safe_remote_url(string $url): bool {
+  if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
+    return false;
+  }
+  $parts = parse_url($url);
+  if (!$parts || empty($parts['scheme']) || empty($parts['host'])) {
+    return false;
+  }
+  $scheme = strtolower($parts['scheme']);
+  if (!in_array($scheme, ['http', 'https'], true)) {
+    return false;
+  }
+  $host = trim($parts['host'], '[]');
+  if ($host === '') {
+    return false;
+  }
+
+  $isSafeIp = static function (string $ip): bool {
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+      return false;
+    }
+    $lower = strtolower($ip);
+    if (str_starts_with($ip, '127.') || str_starts_with($ip, '169.254.') || str_starts_with($ip, '0.') || $lower === '::1') {
+      return false;
+    }
+    if (str_starts_with($lower, 'fe80:') || str_starts_with($lower, 'fc') || str_starts_with($lower, 'fd')) {
+      return false;
+    }
+    return true;
+  };
+
+  if (filter_var($host, FILTER_VALIDATE_IP)) {
+    return $isSafeIp($host);
+  }
+
+  $ips = [];
+  $recs = @dns_get_record($host, DNS_A | DNS_AAAA);
+  if (is_array($recs)) {
+    foreach ($recs as $r) {
+      if (!empty($r['ip'])) $ips[] = $r['ip'];
+      if (!empty($r['ipv6'])) $ips[] = $r['ipv6'];
+    }
+  }
+  if (empty($ips)) {
+    $v4 = @gethostbynamel($host);
+    if (is_array($v4)) $ips = $v4;
+  }
+  if (empty($ips)) {
+    return false;
+  }
+  foreach ($ips as $ip) {
+    if (!$isSafeIp($ip)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 
 
 

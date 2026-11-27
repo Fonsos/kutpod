@@ -8,6 +8,9 @@ if (!defined('KUTPOD_VERSION')) {
     exit;
 }
 
+require_once __DIR__ . '/../includes/auth.php';
+kp_require_role('owner', 'admin');
+
 $pluginsDir = __DIR__ . '/../plugins';
 if (!is_dir($pluginsDir)) {
     @mkdir($pluginsDir, 0755, true);
@@ -159,10 +162,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $has_json = false;
         $invalid_path = false;
 
-        // Validar seguridad del ZIP (Prevenir Path Traversal)
+        // Validar seguridad del ZIP (Prevenir Path Traversal / Zip Slip)
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = $zip->getNameIndex($i);
-            if (strpos($name, '../') !== false || strpos($name, '..\\') !== false) {
+            $stat = $zip->statIndex($i);
+            $isSymlink = $stat && ((($stat['external_attributes'] >> 16) & 0170000) === 0120000);
+            if ($name === false || $isSymlink || str_contains($name, '..') || str_starts_with($name, '/') || str_contains($name, '\\') || str_contains($name, "\0")) {
                 $invalid_path = true;
                 break;
             }
@@ -295,7 +300,7 @@ if ($action === 'settings' && $pluginId !== '') {
       
       <?php if (empty($available_plugins)): ?>
         <div style="text-align:center; padding:48px 0; color:var(--text-3)">
-          <?= icon('layers', 32) ?>
+          <?= icon('puzzle', 32) ?>
           <p style="margin-top:12px; font-size:14px"><?= __('plug_no_plugins', 'No hay plugins instalados.') ?></p>
         </div>
       <?php else: ?>
@@ -305,7 +310,7 @@ if ($action === 'settings' && $pluginId !== '') {
           ?>
             <div class="plugin-item-row" style="display:flex; align-items:flex-start; gap:16px; padding:18px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2)">
               <div style="width:40px; height:40px; border-radius:8px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; flex-shrink:0">
-                <?= icon('layers', 20) ?>
+                <?= icon('puzzle', 20) ?>
               </div>
               <div style="flex:1; min-width:0">
                 <div style="display:flex; align-items:center; gap:8px">

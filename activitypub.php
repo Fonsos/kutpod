@@ -23,6 +23,9 @@ if (!kp_plugin_is_active('fediverse') && ((isset($_SERVER['SCRIPT_FILENAME']) &&
 // Esquema · claves RSA + cola de entrega + actividades salientes
 // ---------------------------------------------------------------------------
 function kp_ap_ensure_schema(): void {
+  static $done = false;
+  if ($done) return;
+  $done = true;
   $pdo = kp_db();
   $pdo->exec("CREATE TABLE IF NOT EXISTS ap_keys (
     podcast_id  INTEGER PRIMARY KEY REFERENCES podcasts(id) ON DELETE CASCADE,
@@ -59,6 +62,9 @@ function kp_ap_ensure_schema(): void {
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(episode_id, actor_url)
   )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apd_status_next ON ap_delivery(status, next_try)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apd_inbox_status ON ap_delivery(inbox, status)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apo_podcast_id ON ap_outbox(podcast_id, id)");
 }
 kp_ap_ensure_schema();
 
@@ -345,35 +351,22 @@ function kp_ap_inbox(string $slug): void {
   $sigVerified = kp_ap_verify_signature($raw);
   if (!$sigVerified) {
     $actorUrl = is_array($a['actor'] ?? null) ? ($a['actor']['id'] ?? '') : ($a['actor'] ?? '');
-    kp_ap_log("Aviso: Firma HTTP no verificada para '$slug'. Tipo: " . ($a['type'] ?? '') . " | Actor: " . $actorUrl);
-    
-    // Si la firma falla, validar que el actor sea una URL válida
-    if (empty($actorUrl) || !filter_var($actorUrl, FILTER_VALIDATE_URL)) {
-      if ($a['type'] === 'Delete') {
-        $obj = is_array($a['object'] ?? null) ? ($a['object']['id'] ?? '') : ($a['object'] ?? '');
-        if ($actorUrl && $obj === $actorUrl) {
-          $actorObj = kp_ap_fetch_actor($actorUrl);
-          if ($actorObj === null || empty($actorObj['publicKey']) || ($actorObj['type'] ?? '') === 'Tombstone') {
-            kp_db()->prepare("DELETE FROM ap_followers WHERE actor_url = ?")->execute([$actorUrl]);
-            http_response_code(202);
-            exit;
-          }
-        }
-      }
-      http_response_code(401);
-      exit('signature invalid');
-    }
+    kp_ap_log("Firma HTTP inválida o ausente para '$slug'. Tipo: " . ($a['type'] ?? '') . " | Actor: " . $actorUrl);
+    http_response_code(401);
+    exit('signature invalid');
   }
 
   switch ($a['type']) {
     case 'Follow':
       $actor = is_array($a['actor'] ?? null) ? ($a['actor']['id'] ?? '') : ($a['actor'] ?? '');
       $info = kp_ap_fetch_actor($actor);
-      $handle = $info['preferredUsername'] ?? '?';
+      $fallbackUser = basename(rtrim((string)parse_url($actor, PHP_URL_PATH), '/'));
+      $handle = !empty($info['preferredUsername']) ? $info['preferredUsername'] : ($fallbackUser ?: '?');
       $name = $info['name'] ?? $handle;
       $avatar = $info['icon']['url'] ?? '';
+      $inbox = !empty($info['inbox']) ? $info['inbox'] : ($actor ? rtrim($actor, '/') . '/inbox' : '');
       kp_exec("INSERT OR IGNORE INTO ap_followers (podcast_id,actor_url,handle,inbox) VALUES (?,?,?,?)",
-        [$p['id'], $actor, $handle, ($info['inbox'] ?? '')]);
+        [$p['id'], $actor, $handle, $inbox]);
       kp_ap_send_accept($p, $a);
       require_once __DIR__ . '/includes/helpers.php';
       kp_alert('fediverse', 'Nuevo seguidor', "@{$handle} ha comenzado a seguir a tu podcast '{$p['title']}'.", $actor, [
@@ -477,6 +470,21 @@ function kp_ap_inbox(string $slug): void {
 // Publicar una nota nueva cuando un episodio se publica
 // (llamar desde new-episode.php tras INSERT con status='published')
 // ---------------------------------------------------------------------------
+function kp_ap_utc_iso(?string $raw): string {
+  $s = trim((string)($raw ?? ''));
+  if ($s === '' || $s === 'now') {
+    return gmdate('Y-m-d\TH:i:s\Z');
+  }
+  try {
+    $hasTz = (bool)preg_match('/(Z|[+-]\d{2}:?\d{2}|\bUTC\b|\bGMT\b)$/i', $s);
+    $dt = $hasTz ? new DateTimeImmutable($s) : new DateTimeImmutable($s, new DateTimeZone('UTC'));
+    return $dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+  } catch (Throwable $e) {
+    $ts = strtotime($s);
+    return gmdate('Y-m-d\TH:i:s\Z', $ts ?: time());
+  }
+}
+
 function kp_ap_publish_episode(int $episodeId, bool $resend = false): void {
   $e = kp_one("SELECT * FROM episodes WHERE id = ?", [$episodeId]);
   if (!$e) return;
@@ -505,7 +513,7 @@ function kp_ap_publish_episode(int $episodeId, bool $resend = false): void {
     'attributedTo' => $actor,
     'to' => ['https://www.w3.org/ns/activitystreams#Public'],
     'cc' => ["$actor/followers"],
-    'published' => gmdate('Y-m-d\TH:i:s\Z', strtotime($e['published_at'] ?: ($e['publish_at'] ?: ($e['created_at'] ?? 'now')))),
+    'published' => kp_ap_utc_iso($e['published_at'] ?: ($e['publish_at'] ?: ($e['created_at'] ?? null))),
     'url' => "$base/@{$p['slug']}/{$e['slug']}",
     'content' => "<p><strong>" . htmlspecialchars($e['title']) . "</strong></p>"
                  . $notes_html
@@ -684,10 +692,14 @@ function kp_ap_get_follower_inboxes(int $podcastId): array {
   return $valid;
 }
 
-function kp_ap_remove_follower_by_inbox(string $inbox, string $reason = ''): void {
-  kp_ap_log("Seguidor eliminado permanentemente de ap_followers por inbox: $inbox. Motivo: $reason");
+function kp_ap_remove_follower_by_inbox(string $inbox, string $reason = '', ?int $podcastId = null): void {
+  kp_ap_log("Seguidor eliminado de ap_followers por inbox: $inbox" . ($podcastId ? " (podcast #$podcastId)" : '') . ". Motivo: $reason");
   try {
-    kp_db()->prepare("DELETE FROM ap_followers WHERE inbox = ?")->execute([$inbox]);
+    if ($podcastId) {
+      kp_db()->prepare("DELETE FROM ap_followers WHERE inbox = ? AND podcast_id = ?")->execute([$inbox, $podcastId]);
+    } else {
+      kp_db()->prepare("DELETE FROM ap_followers WHERE inbox = ?")->execute([$inbox]);
+    }
     kp_db()->prepare("UPDATE ap_delivery SET status='failed', last_error=? WHERE inbox = ? AND status='pending'")
           ->execute(["Seguidor eliminado: $reason", $inbox]);
   } catch (Throwable $e) {
@@ -695,10 +707,54 @@ function kp_ap_remove_follower_by_inbox(string $inbox, string $reason = ''): voi
   }
 }
 
+// ¿Un inbox lleva realmente muerto? Un fallo puntual (caída, reinicio, 5xx, timeout) NO basta:
+// exige cero entregas correctas en 14 días y ≥3 entregas fallidas, la más antigua con más de 7 días.
+function kp_ap_inbox_is_dead(string $inbox): bool {
+  try {
+    $okSince = gmdate('Y-m-d H:i:s', time() - 14 * 86400);
+    $ok = kp_one("SELECT COUNT(*) c FROM ap_delivery WHERE inbox = ? AND status = 'delivered' AND delivered_at >= ?", [$inbox, $okSince]);
+    if ((int)($ok['c'] ?? 0) > 0) return false;
+    $failSince = gmdate('Y-m-d H:i:s', time() - 30 * 86400);
+    $f = kp_one("SELECT COUNT(*) c, MIN(o.published) first_at
+                 FROM ap_delivery d JOIN ap_outbox o ON o.id = d.outbox_id
+                 WHERE d.inbox = ? AND d.status = 'failed' AND o.published >= ?", [$inbox, $failSince]);
+    $weekAgo = gmdate('Y-m-d H:i:s', time() - 7 * 86400);
+    return (int)($f['c'] ?? 0) >= 3 && !empty($f['first_at']) && $f['first_at'] <= $weekAgo;
+  } catch (Throwable $e) {
+    return false; // ante la duda, conservar al seguidor
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Worker de entrega · drena ap_delivery con backoff exponencial
 // Invocar desde cron: php cli/ap-deliver.php
 // ---------------------------------------------------------------------------
+function kp_ap_mark_delivery_failure(array $d, ?int $podcastId, string $errMsg, int $httpCode = 0): void {
+  $attempts = (int)$d['attempts'] + 1;
+  $isGone = ($httpCode === 410); // 404 puede ser transitorio (ruta/servidor en mantenimiento)
+
+  if ($isGone) {
+    $msg = "HTTP $httpCode: Seguidor o inbox ya no existe. Eliminado de seguidores.";
+    kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, status='failed' WHERE id = ?")
+          ->execute([$attempts, $msg, $d['id']]);
+    kp_ap_remove_follower_by_inbox($d['inbox'], "HTTP $httpCode (Gone)", ($podcastId ?: null));
+  } elseif ($attempts >= 6) {
+    $msg = "Agotados intentos máximos ($attempts): " . $errMsg;
+    kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, status='failed' WHERE id = ?")
+          ->execute([$attempts, $msg, $d['id']]);
+    if (kp_ap_inbox_is_dead($d['inbox'])) {
+      kp_ap_remove_follower_by_inbox($d['inbox'], "Inbox sin entregas correctas en 14 días ($attempts intentos en este envío)", ($podcastId ?: null));
+    } else {
+      kp_ap_log("Entrega fallida tras $attempts intentos a {$d['inbox']}; se CONSERVA el seguidor (fallo posiblemente transitorio).");
+    }
+  } else {
+    $backoff = min(86400, pow(2, $attempts) * 60); // hasta 1 día
+    $next = gmdate('Y-m-d H:i:s', time() + $backoff);
+    kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, next_try=?, status='pending' WHERE id = ?")
+          ->execute([$attempts, $errMsg, $next, $d['id']]);
+  }
+}
+
 function kp_ap_deliver_pending(int $batch = 50): int {
   @set_time_limit(0);
   @ignore_user_abort(true);
@@ -706,65 +762,117 @@ function kp_ap_deliver_pending(int $batch = 50): int {
   $rows = kp_q("SELECT * FROM ap_delivery 
                 WHERE status = 'pending' AND next_try <= datetime('now', '+1 minute')
                 ORDER BY id LIMIT ?", [$batch]);
+  if (!$rows) return 0;
+
   $sent = 0;
+  $queue = [];
+  $blockedCache = [];
+
   foreach ($rows as $d) {
-    try {
-      $outbox = kp_one("SELECT podcast_id, object_json FROM ap_outbox WHERE id = ?", [$d['outbox_id']]);
-      if (!$outbox) {
-          kp_db()->prepare("UPDATE ap_delivery SET status='failed', last_error='Outbox item missing' WHERE id = ?")->execute([$d['id']]);
-          continue;
+    $outbox = kp_one("SELECT podcast_id, object_json FROM ap_outbox WHERE id = ?", [$d['outbox_id']]);
+    if (!$outbox) {
+      kp_db()->prepare("UPDATE ap_delivery SET status='failed', last_error='Outbox item missing' WHERE id = ?")->execute([$d['id']]);
+      continue;
+    }
+
+    // Descartar de inmediato si el dominio destino está en la lista de bloqueados
+    $host = strtolower(parse_url($d['inbox'], PHP_URL_HOST) ?? '');
+    if ($host) {
+      if (!array_key_exists($host, $blockedCache)) {
+        $blockedCache[$host] = (bool)kp_one("SELECT domain FROM fediverse_blocks WHERE LOWER(domain) = ? LIMIT 1", [$host]);
       }
-
-      // Descartar de inmediato si el dominio destino está en la lista de bloqueados
-      $host = strtolower(parse_url($d['inbox'], PHP_URL_HOST) ?? '');
-      if ($host) {
-        $isBlocked = kp_one("SELECT domain FROM fediverse_blocks WHERE LOWER(domain) = ? LIMIT 1", [$host]);
-        if ($isBlocked) {
-          kp_db()->prepare("UPDATE ap_delivery SET status='failed', last_error='Dominio bloqueado' WHERE id = ?")->execute([$d['id']]);
-          kp_ap_remove_follower_by_inbox($d['inbox'], "Dominio bloqueado: $host");
-          continue;
-        }
-      }
-
-      kp_ap_post_signed($d['inbox'], $outbox['object_json'], (int)$outbox['podcast_id']);
-      kp_db()->prepare("UPDATE ap_delivery SET status='delivered', delivered_at=datetime('now') WHERE id = ?")
-            ->execute([$d['id']]);
-      $sent++;
-    } catch (Throwable $e) {
-      $attempts = $d['attempts'] + 1;
-      $httpCode = (int)$e->getCode();
-      $isGone = ($httpCode === 410 || $httpCode === 404);
-
-      // Si el servidor remoto indica que el recurso ya no existe (410 Gone / 404 Not Found)
-      // o si se alcanzaron 6 intentos fallidos consecutivos:
-      if ($isGone) {
-        $msg = "HTTP $httpCode: Seguidor o inbox ya no existe. Eliminado de seguidores.";
-        kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, status='failed' WHERE id = ?")
-              ->execute([$attempts, $msg, $d['id']]);
-        kp_ap_remove_follower_by_inbox($d['inbox'], "HTTP $httpCode (Recurso no encontrado o eliminado)");
-      } elseif ($attempts >= 6) {
-        $msg = "Agotados intentos máximos ($attempts): " . $e->getMessage();
-        kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, status='failed' WHERE id = ?")
-              ->execute([$attempts, $msg, $d['id']]);
-        kp_ap_remove_follower_by_inbox($d['inbox'], "Agotados intentos máximos de entrega ($attempts)");
-      } else {
-        $backoff = min(86400, pow(2, $attempts) * 60); // hasta 1 día
-        $next = gmdate('Y-m-d H:i:s', time() + $backoff);
-        kp_db()->prepare("UPDATE ap_delivery SET attempts=?, last_error=?, next_try=?, status='pending' WHERE id = ?")
-              ->execute([$attempts, $e->getMessage(), $next, $d['id']]);
+      if ($blockedCache[$host]) {
+        kp_db()->prepare("UPDATE ap_delivery SET status='failed', last_error='Dominio bloqueado' WHERE id = ?")->execute([$d['id']]);
+        kp_ap_remove_follower_by_inbox($d['inbox'], "Dominio bloqueado: $host");
+        continue;
       }
     }
+
+    $queue[] = [
+      'delivery'   => $d,
+      'podcast_id' => (int)$outbox['podcast_id'],
+      'body'       => (string)$outbox['object_json'],
+    ];
   }
+
+  if (!$queue) return 0;
+
+  foreach (array_chunk($queue, 12) as $chunk) {
+    $mh = curl_multi_init();
+    $handles = [];
+
+    foreach ($chunk as $idx => $item) {
+      $d = $item['delivery'];
+      try {
+        $ch = kp_ap_build_signed_curl($d['inbox'], $item['body'], $item['podcast_id']);
+        curl_multi_add_handle($mh, $ch);
+        $handles[$idx] = ['ch' => $ch, 'item' => $item];
+      } catch (Throwable $e) {
+        kp_ap_mark_delivery_failure($d, $item['podcast_id'], $e->getMessage(), (int)$e->getCode());
+      }
+    }
+
+    if ($handles) {
+      $running = null;
+      do {
+        $status = curl_multi_exec($mh, $running);
+        if ($running && $status === CURLM_OK) {
+          curl_multi_select($mh, 0.2);
+        }
+      } while ($running > 0 && $status === CURLM_OK);
+
+      foreach ($handles as $entry) {
+        $ch = $entry['ch'];
+        $item = $entry['item'];
+        $d = $item['delivery'];
+        $resp = curl_multi_getcontent($ch);
+        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+
+        if ($http >= 400 || $resp === false || $err !== '') {
+          $errDetail = $err ? "curl error: $err" : "HTTP $http " . substr((string)$resp, 0, 150);
+          kp_ap_log("Entrega fallida a {$d['inbox']}: $errDetail");
+          kp_ap_mark_delivery_failure($d, $item['podcast_id'], $errDetail, $http ?: 500);
+        } else {
+          kp_ap_log("Entrega exitosa a {$d['inbox']}: HTTP $http");
+          kp_db()->prepare("UPDATE ap_delivery SET status='delivered', delivered_at=datetime('now') WHERE id = ?")
+                ->execute([$d['id']]);
+          $sent++;
+        }
+      }
+    }
+
+    curl_multi_close($mh);
+  }
+
   return $sent;
 }
 
 // ---------------------------------------------------------------------------
 // HTTP Signatures (draft-cavage-12) · entregar firmado
 // ---------------------------------------------------------------------------
-function kp_ap_post_signed(string $url, string $body, int $podcastId): void {
+function kp_ap_build_signed_curl(string $url, string $body, int $podcastId) {
+  static $slugCache = [];
+  static $keyCache = [];
+
+  if (!function_exists('kp_is_safe_remote_url')) {
+    require_once __DIR__ . '/includes/helpers.php';
+  }
+  if (!kp_is_safe_remote_url($url)) {
+    kp_ap_log("Entrega bloqueada (URL no segura): $url");
+    throw new RuntimeException("URL remota no segura: $url");
+  }
   kp_ap_log("Entrega: Intentando enviar POST firmado a $url");
-  $p = kp_one("SELECT slug FROM podcasts WHERE id = ?", [$podcastId]);
-  $kp = kp_ap_keypair($podcastId);
+  if (!isset($slugCache[$podcastId])) {
+    $slugCache[$podcastId] = kp_one("SELECT slug FROM podcasts WHERE id = ?", [$podcastId]);
+  }
+  if (!isset($keyCache[$podcastId])) {
+    $keyCache[$podcastId] = kp_ap_keypair($podcastId);
+  }
+  $p = $slugCache[$podcastId];
+  $kp = $keyCache[$podcastId];
   $u = parse_url($url);
   $date = gmdate('D, d M Y H:i:s') . ' GMT';
   $digest = 'SHA-256=' . base64_encode(hash('sha256', $body, true));
@@ -794,8 +902,15 @@ function kp_ap_post_signed(string $url, string $body, int $podcastId): void {
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_CONNECTTIMEOUT => 5,
     CURLOPT_TIMEOUT => 12,
+    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     CURLOPT_FAILONERROR => false,
   ]);
+  return $ch;
+}
+
+function kp_ap_post_signed(string $url, string $body, int $podcastId): void {
+  $ch = kp_ap_build_signed_curl($url, $body, $podcastId);
   $resp = curl_exec($ch);
   $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $err = curl_error($ch);
@@ -838,10 +953,55 @@ function kp_ap_verify_signature(string $body): bool {
     return false;
   }
   
+  // Verificar cabecera Digest (obligatoria en POST al inbox, y verificada siempre que esté presente)
+  $digestHeader = $_SERVER['HTTP_DIGEST'] ?? '';
+  if (!$digestHeader && function_exists('getallheaders')) {
+    foreach (getallheaders() as $k => $v) {
+      if (strtolower($k) === 'digest') {
+        $digestHeader = $v;
+        break;
+      }
+    }
+  }
+  $isPost = strtoupper($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+  if ($isPost && $digestHeader === '') {
+    kp_ap_log("Firma fallida: Cabecera 'Digest' obligatoria ausente en POST");
+    return false;
+  }
+  if ($digestHeader !== '') {
+    $expectedDigestB64 = base64_encode(hash('sha256', $body, true));
+    $digestValid = false;
+    if (preg_match('/^SHA-256=([A-Za-z0-9+\/=]+)$/i', trim($digestHeader), $dm)) {
+      $digestValid = hash_equals($expectedDigestB64, $dm[1]);
+    }
+    if (!$digestValid) {
+      kp_ap_log("Firma fallida: Digest SHA-256 no coincide con el cuerpo de la petición");
+      return false;
+    }
+  }
+
+  $activity = json_decode($body, true);
+  $activityActor = '';
+  if (is_array($activity)) {
+    $activityActor = is_array($activity['actor'] ?? null) ? (string)($activity['actor']['id'] ?? '') : (string)($activity['actor'] ?? '');
+  }
+  $keyIdHost = strtolower((string)parse_url($parts['keyId'], PHP_URL_HOST));
+  $actorHost = strtolower((string)parse_url($activityActor, PHP_URL_HOST));
+  if ($activityActor !== '' && ($keyIdHost === '' || $actorHost === '' || $keyIdHost !== $actorHost)) {
+    kp_ap_log("Firma fallida: Host de keyId ($keyIdHost) no coincide con el host del actor ($actorHost)");
+    return false;
+  }
+
   $actorUrl = preg_replace('/#.*/', '', $parts['keyId']);
   $actor = kp_ap_fetch_actor($actorUrl);
   if (empty($actor)) {
     kp_ap_log("Firma fallida: No se pudo obtener el actor desde $actorUrl");
+    return false;
+  }
+  
+  $fetchedKeyId = (string)($actor['publicKey']['id'] ?? '');
+  if ($fetchedKeyId !== '' && $fetchedKeyId !== $parts['keyId']) {
+    kp_ap_log("Firma fallida: keyId ({$parts['keyId']}) no pertenece a publicKey.id del actor ($fetchedKeyId)");
     return false;
   }
   
@@ -896,12 +1056,27 @@ function kp_ap_verify_signature(string $body): bool {
 }
 
 function kp_ap_fetch_actor(string $url): ?array {
-  if (empty($url) || !filter_var($url, FILTER_VALIDATE_URL)) return null;
+  static $memCache = [];
+  if (!function_exists('kp_is_safe_remote_url')) {
+    require_once __DIR__ . '/includes/helpers.php';
+  }
+  if (!kp_is_safe_remote_url($url)) return null;
+  if (isset($memCache[$url])) return $memCache[$url];
+
+  if (!function_exists('kp_cache_get')) {
+    require_once __DIR__ . '/includes/cache.php';
+  }
+  $cacheKey = 'ap_actor_' . md5($url);
+  $cached = kp_cache_get($cacheKey);
+  if (is_array($cached)) {
+    return $memCache[$url] = $cached;
+  }
+
   $ch = curl_init($url);
   curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_FOLLOWLOCATION => true,
-    CURLOPT_MAXREDIRS => 5,
+    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     CURLOPT_HTTPHEADER => [
       'Accept: application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
     ],
@@ -909,7 +1084,13 @@ function kp_ap_fetch_actor(string $url): ?array {
     CURLOPT_TIMEOUT => 10,
   ]);
   $r = curl_exec($ch); curl_close($ch);
-  return $r ? json_decode($r, true) : null;
+  $actor = $r ? json_decode($r, true) : null;
+  if (is_array($actor)) {
+    kp_cache_set($cacheKey, $actor, 3600);
+    $memCache[$url] = $actor;
+    return $actor;
+  }
+  return null;
 }
 
 function kp_ap_resolve_webfinger(string $acct): ?array {
@@ -918,11 +1099,14 @@ function kp_ap_resolve_webfinger(string $acct): ?array {
   if (count($parts) !== 2) return null;
   $host = $parts[1];
   $url = "https://$host/.well-known/webfinger?resource=acct:$acct";
+  if (!kp_is_safe_remote_url($url)) return null;
   $ch = curl_init($url);
   curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_HTTPHEADER => ['Accept: application/jrd+json, application/json'],
     CURLOPT_USERAGENT => 'KutPod/1.0 (+' . kp_ap_base() . ')',
+    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     CURLOPT_TIMEOUT => 10,
   ]);
   $r = curl_exec($ch); curl_close($ch);
@@ -971,7 +1155,7 @@ function kp_ap_dm_admin(array $p, string $commentUrl, string $authorHandle): voi
     'to' => [$adminActor], // Direct message (Solo al admin)
     'cc' => [],
     'published' => gmdate('c'),
-    'content' => "<p><span class=\"h-card\" translate=\"no\"><a href=\"{$adminActor}\" class=\"u-url mention\">@<span>admin</span></a></span> Tienes un nuevo comentario de <strong>@{$authorHandle}</strong> en tu podcast.</p><p><a href=\"{$commentUrl}\">Ver comentario original</a></p>",
+    'content' => "<p><span class=\"h-card\" translate=\"no\"><a href=\"" . htmlspecialchars($adminActor, ENT_QUOTES, 'UTF-8') . "\" class=\"u-url mention\">@<span>admin</span></a></span> Tienes un nuevo comentario de <strong>@" . htmlspecialchars($authorHandle, ENT_QUOTES, 'UTF-8') . "</strong> en tu podcast.</p><p><a href=\"" . htmlspecialchars($commentUrl, ENT_QUOTES, 'UTF-8') . "\">Ver comentario original</a></p>",
     'tag' => [
       [
         'type' => 'Mention',
@@ -1032,7 +1216,7 @@ function kp_ap_note(string $slug, string $epSlug): void {
     'attributedTo' => $actor,
     'to' => ['https://www.w3.org/ns/activitystreams#Public'],
     'cc' => ["$actor/followers"],
-    'published' => gmdate('Y-m-d\TH:i:s\Z', strtotime($e['published_at'] ?: 'now')),
+    'published' => kp_ap_utc_iso($e['published_at'] ?: null),
     'url' => "$base/@{$p['slug']}/{$e['slug']}",
     'content' => "<p><strong>" . htmlspecialchars($e['title']) . "</strong></p>"
                  . $notes_html
