@@ -2169,7 +2169,6 @@ textarea.block-input { resize: vertical; line-height: 1.5; }
 }
 .donut-slice {
   cursor: pointer;
-  transform-origin: 90px 90px;
   transition: stroke-width 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
 }
 .donut-slice:hover,
