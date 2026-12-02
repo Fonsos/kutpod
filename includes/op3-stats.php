@@ -51,6 +51,7 @@ function kp_op3_top_apps(int $podcastId, int $days = 30, int $limit = 8): array 
     "SELECT a.app_name, sum(a.downloads) as downloads FROM op3_apps_daily a
      JOIN episodes e ON e.id = a.episode_id
      WHERE e.podcast_id = ? AND a.date >= date('now', ?)
+       AND a.app_name NOT IN ('Chrome', 'Safari', 'Firefox', 'Edge', 'Opera', 'curl', 'wget', 'python-requests', 'libwww-perl', 'Go-http-client', 'Java/', 'axios', 'node-fetch')
      GROUP BY a.app_name ORDER BY downloads DESC LIMIT ?",
     [$podcastId, '-' . $days . ' day', $limit]
   );

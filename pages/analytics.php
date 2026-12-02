@@ -142,7 +142,7 @@ if (!in_array($active_tab, ['downloads', 'performance', 'location', 'tech', 'you
   $active_tab = 'downloads';
 }
 
-$cache_key = 'analytics_' . $range;
+$cache_key = 'analytics_v2_' . $range;
 $cached_data = kp_cache_get($cache_key);
 
 if ($cached_data) {
@@ -174,7 +174,7 @@ if ($cached_data) {
     $devices_agg = []; $browsers_agg = [];
 
     foreach ($podcasts as $p) {
-      foreach (kp_op3_top_apps((int)$p['id'], $days, 20) as $a) {
+      foreach (kp_op3_top_apps((int)$p['id'], $days, 50) as $a) {
         $k = $a['app_name'] ?? 'Otros'; $apps_agg[$k] = ($apps_agg[$k] ?? 0) + (int)($a['downloads'] ?? 0);
       }
       foreach (kp_op3_top_countries((int)$p['id'], $days, 250) as $c) {
@@ -765,9 +765,9 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
     <div class="stats-two-col">
       <!-- Columna 1: Apps Podcasting 2.0 -->
       <div class="stats-col">
-        <div class="card card-lg kp-paginated-card" style="padding:24px" data-page-size="5">
+        <div class="card card-lg kp-paginated-card" style="padding:24px" data-page-size="12">
           <div class="card-title"><?= __('analytics_apps_p20', 'Apps · Podcasting 2.0') ?></div>
-          <div class="help" style="margin-top:6px;margin-bottom:14px"><?= __('analytics_apps_p20_help', 'Detectadas por <code>?aid=</code> en User-Agent vía Podcast Index') ?></div>
+          <div class="help" style="margin-top:6px;margin-bottom:14px"><?= __('analytics_apps_p20_help', 'Clientes y apps de podcasting detectados por User-Agent') ?></div>
           <?php if (!$apps_agg): ?>
             <div class="muted" style="padding:24px 0;text-align:center"><?= __('analytics_no_apps_p20_data', 'Sin apps PC 2.0 detectadas todavía') ?></div>
           <?php else: ?>

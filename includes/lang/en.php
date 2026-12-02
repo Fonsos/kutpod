@@ -481,7 +481,7 @@ return [
     'analytics_top_europe_help' => 'Regions with highest interaction in Europe',
     'analytics_no_europe_data' => 'No Europe data yet',
     'analytics_apps_p20' => 'Apps · Podcasting 2.0',
-    'analytics_apps_p20_help' => 'Detected by <code>?aid=</code> in User-Agent via Podcast Index',
+    'analytics_apps_p20_help' => 'Podcast apps and clients detected by User-Agent',
     'analytics_no_apps_p20_data' => 'No PC 2.0 apps detected yet',
     'analytics_top_browsers' => 'Top Browsers',
     'analytics_top_browsers_help' => 'Playback web agents and clients',

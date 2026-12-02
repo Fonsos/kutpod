@@ -473,7 +473,7 @@ function kp_op3_recompute_daily(string $date): void {
   $pdo->prepare(
     "INSERT INTO op3_apps_daily (date,episode_id,app_name,device_type,downloads)
      SELECT date, episode_id, agent_name, device_type, count(*)
-       FROM op3_downloads WHERE date = ? AND bot_type IS NULL
+       FROM op3_downloads WHERE date = ? AND bot_type IS NULL AND agent_type NOT IN ('browser', 'library', 'bot')
       GROUP BY date, episode_id, agent_name, device_type"
   )->execute([$date]);
 }
