@@ -39,9 +39,11 @@ COPY . /var/www/html
 RUN rm -rf /var/www/html/installer /var/www/html/dist /var/www/html/.git /var/www/html/.github \
     && mkdir -p /var/www/html/media /var/www/html/storage/studio/inbox /cache/huggingface \
     && cp -a /var/www/html/storage /opt/kutpod-storage-seed \
+    && rm -rf /opt/kutpod-storage-seed/pages \
     && chown -R www-data:www-data /var/www/html /cache
 # (/opt/kutpod-storage-seed: copia de los archivos de storage/ que trae la aplicación —schema.sql, geoip…—. Si el volumen
-#  es una carpeta del servidor, Docker no la rellena con lo de la imagen: el arranque repone lo que falte.)
+#  es una carpeta del servidor, Docker no la rellena con lo de la imagen: el arranque repone lo que falte.
+#  Sin pages/: son contenido del usuario; reponerlas con «cp -u» pisaba sus ediciones y reactivaba «Acerca de».)
 
 ENV PUID=33 PGID=33 TZ=Europe/Madrid HF_HOME=/cache/huggingface
 VOLUME ["/var/www/html/storage", "/var/www/html/media"]

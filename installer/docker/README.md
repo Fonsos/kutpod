@@ -27,16 +27,6 @@ docker run -d --name kutpod --restart unless-stopped -p 8080:80 \
 
 Abre `http://IP-DEL-SERVIDOR:8080` y sigue el instalador web (crea el usuario administrador).
 
-## 2 · Docker Compose con la imagen publicada (sin clonar ni compilar)
-
-```bash
-mkdir kutpod && cd kutpod
-curl -O https://raw.githubusercontent.com/Fonsos/kutpod/claude/fervent-rubin-wv8uey/installer/docker/docker-compose.imagen.yml
-docker compose -f docker-compose.imagen.yml up -d
-# actualizar:
-docker compose -f docker-compose.imagen.yml pull && docker compose -f docker-compose.imagen.yml up -d
-```
-
 ## 3 · Unraid
 
 Plantilla: [`installer/unraid/kutpod.xml`](../unraid/kutpod.xml).

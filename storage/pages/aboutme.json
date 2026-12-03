@@ -6,13 +6,13 @@
         {
             "type": "heading",
             "level": 1,
-            "text": "Acerca de mi"
+            "text": "Acerca de mí"
         },
         {
             "type": "paragraph",
-            "text": "Mi nombre es Ernesto Acosta (también conocido como \"elav\" o \"elavdeveloper\"). Nací en Cuba, 1987. Me gradué de Ciencias de la Computación en La Habana, Cuba en 2006.\n\nDesde entonces, he estado creando varios espacios en Internet para compartir información. Fundador de DesdeLinux.net, uno de los blogs de FLOSS más populares en español.\n\nDespués de dejar el proyecto, fundé SystemInside.net, un blog sobre tecnología y un canal de YouTube con la mismo nombre. Fundé TuPodcast.com en 2016, una red de podcasting amateur.\n\nTengo un Foro donde puedes participar y dejar tu opinión sobre mi contenido.\n\nLas redes sociales que uso son Mi plataforma social, Hive, 3Speak y VERO."
+            "text": "Soy Alfonso (también \"Fonsos\"). Me gusta usar el selfhosting para no depender de terceras empresas.\n\nHago A lo bruto, un podcast en el que cuento lo que me va pasando: tecnología, proyectos propios, viajes y lo que se cruce. Lo alojo en mi propio servidor.\n\nTambién hago Enfundad2, un podcast de juegos de mesa que grabo con mi primo. Empezó a finales de enero de 2026, desde junio sale cada semana y además tiene canal de YouTube.\n\nEntre mis otros proyectos están Maratón, mi app del hogar; La Comida y Nuevarremesa.es.\n\nSi quieres seguir los podcasts, suscríbete por RSS desde tu aplicación favorita."
         }
     ],
-    "updated": "2026-05-12",
+    "updated": "2026-12-03",
     "menu": "header"
 }

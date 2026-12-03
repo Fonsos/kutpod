@@ -1,6 +1,5 @@
 # KutPod · construyendo la imagen desde este repositorio.
 #   cd installer/docker && cp .env.example .env && docker compose up -d --build
-# (Para usar la imagen ya publicada, sin compilar nada: docker-compose.imagen.yml)
 services:
   kutpod:
     build:
