@@ -138,11 +138,11 @@ $valid_ranges = ['7d'=>7, '30d'=>30, 'mtd'=>(int)date('j'), 'all'=>3650];
 $days = $valid_ranges[$range] ?? 30;
 
 $active_tab = $_GET['tab'] ?? 'downloads';
-if (!in_array($active_tab, ['downloads', 'location', 'tech', 'youtube'], true)) {
+if (!in_array($active_tab, ['downloads', 'performance', 'location', 'tech', 'youtube'], true)) {
   $active_tab = 'downloads';
 }
 
-$cache_key = 'analytics_' . $range;
+$cache_key = 'analytics_v3_' . $range;
 $cached_data = kp_cache_get($cache_key);
 
 if ($cached_data) {
@@ -174,7 +174,7 @@ if ($cached_data) {
     $devices_agg = []; $browsers_agg = [];
 
     foreach ($podcasts as $p) {
-      foreach (kp_op3_top_apps((int)$p['id'], $days, 20) as $a) {
+      foreach (kp_op3_top_apps((int)$p['id'], $days, 50) as $a) {
         $k = $a['app_name'] ?? 'Otros'; $apps_agg[$k] = ($apps_agg[$k] ?? 0) + (int)($a['downloads'] ?? 0);
       }
       foreach (kp_op3_top_countries((int)$p['id'], $days, 250) as $c) {
@@ -242,6 +242,9 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
       <?= rng_btn('mtd', __('analytics_range_mtd', 'Este mes'), $range, $active_tab) ?>
       <?= rng_btn('all', __('analytics_range_all', 'Histórico'), $range, $active_tab) ?>
     </div>
+    <?php if (kp_plugin_is_active('external_metrics')): ?>
+    <button type="button" class="btn" onclick="openImportMetricsModal()"><?= icon('upload',13) ?> <?= __('analytics_import_csv', 'Importar métricas') ?></button>
+    <?php endif; ?>
     <a class="btn" href="/api/v1/stats/export.csv?range=<?= e($range) ?>"><?= icon('download',13) ?> <?= __('analytics_export_csv', 'Exportar CSV') ?></a>
   </div>
 </div>
@@ -265,20 +268,24 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
     $global_playback = kp_op3_all_podcasts_playback_totals($days);
   ?>
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
-    <?= stat_card(__('analytics_total_downloads', 'Descargas totales'), number_format($tot), 'download') ?>
-    <?= stat_card(__('analytics_downloads_period', 'Descargas · :range', ['range' => $range]), number_format($tot_period), 'chart') ?>
-    <?= stat_card(__('analytics_unique_listeners', 'Oyentes únicos'), number_format($unique_listeners), 'users', ['sub'=>__('analytics_identified_op3', 'identificados por OP3')]) ?>
-    <?= stat_card(__('analytics_avg_playback', 'Tiempo promedio'), $global_playback['avg_playback_fmt'], 'clock', ['sub' => $global_playback['avg_completion_pct'] > 0 ? ($global_playback['avg_completion_pct'] . '% ' . __('analytics_avg_playback_sub', 'retención media')) : __('pod_stat_no_telemetry', 'esperando telemetría web')]) ?>
-    <?= stat_card(__('analytics_total_time_listened', 'Tiempo total escuchado'), $global_playback['total_time_fmt'], 'headphones', ['sub' => $global_playback['total_time_fmt'] !== '—' ? __('analytics_total_hours_sub', 'horas de atención') : __('pod_stat_no_telemetry', 'esperando telemetría web')]) ?>
-    <?= stat_card(__('analytics_active_podcasts', 'Podcasts activos'), (string)count($podcasts), 'mic') ?>
+    <?= stat_card(__('analytics_total_downloads', 'Descargas totales'), number_format($tot), '') ?>
+    <?= stat_card(__('analytics_downloads_period', 'Descargas · :range', ['range' => $range]), number_format($tot_period), '') ?>
+    <?= stat_card(__('analytics_unique_listeners', 'Oyentes únicos'), number_format($unique_listeners), '', ['sub'=>__('analytics_identified_op3', 'identificados por OP3')]) ?>
+    <?= stat_card(__('analytics_avg_playback', 'Tiempo promedio'), $global_playback['avg_playback_fmt'], '', ['sub' => $global_playback['avg_completion_pct'] > 0 ? ($global_playback['avg_completion_pct'] . '% ' . __('analytics_avg_playback_sub', 'retención media')) : __('pod_stat_no_telemetry', 'esperando telemetría web')]) ?>
+    <?= stat_card(__('analytics_total_time_listened', 'Tiempo total escuchado'), $global_playback['total_time_fmt'], '', ['sub' => $global_playback['total_time_fmt'] !== '—' ? __('analytics_total_hours_sub', 'horas de atención') : __('pod_stat_no_telemetry', 'esperando telemetría web')]) ?>
+    <?= stat_card(__('analytics_active_podcasts', 'Podcasts activos'), (string)count($podcasts), '') ?>
     <?php kp_do_action('analytics_stat_grid'); ?>
   </div>
 
   <!-- Barra de pestañas organizadas por tipo -->
   <div class="stats-tabs-nav" role="tablist">
     <button type="button" class="stats-tab-btn <?= $active_tab === 'downloads' ? 'active' : '' ?>" data-tab="downloads" role="tab" aria-selected="<?= $active_tab === 'downloads' ? 'true' : 'false' ?>">
-      <?= icon('chart', 16) ?>
+      <?= icon('download', 16) ?>
       <span><?= __('analytics_tab_downloads', 'Descargas') ?></span>
+    </button>
+    <button type="button" class="stats-tab-btn <?= $active_tab === 'performance' ? 'active' : '' ?>" data-tab="performance" role="tab" aria-selected="<?= $active_tab === 'performance' ? 'true' : 'false' ?>">
+      <?= icon('chart', 16) ?>
+      <span><?= __('analytics_tab_performance', 'Rendimiento') ?></span>
     </button>
     <button type="button" class="stats-tab-btn <?= $active_tab === 'location' ? 'active' : '' ?>" data-tab="location" role="tab" aria-selected="<?= $active_tab === 'location' ? 'true' : 'false' ?>">
       <?= icon('globe', 16) ?>
@@ -334,7 +341,12 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
             </div>
           <?php endif; ?>
         </div>
-        <div style="position:relative;height:260px;margin-top:24px;display:flex;align-items:flex-end;gap:5px">
+        <?php
+          $barCount = count($series);
+          $chartGap = $barCount > 90 ? '1px' : ($barCount > 45 ? '2px' : '5px');
+          $isCompactBars = $barCount > 60;
+        ?>
+        <div class="<?= $isCompactBars ? 'compact-bars' : '' ?>" style="position:relative;height:260px;margin-top:24px;display:flex;align-items:flex-end;gap:<?= $chartGap ?>;overflow-x:auto">
           <?php foreach ($series as $d => $v):
             $h = $chart_max > 0 ? ($v / $chart_max) * 100 : 0;
             $yt_v = (int)($yt_series[$d] ?? 0);
@@ -514,7 +526,97 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
         <?php endif; ?>
       </div>
     </div>
+
+    <!-- Sección de retención y métricas de plataformas externas (solo si el plugin external_metrics está activo) -->
+    <?php if (kp_plugin_is_active('external_metrics')):
+      $recentExtStats = [];
+      try {
+        $recentExtStats = kp_q("
+          SELECT s.id, s.platform, s.plays, s.listeners, s.avg_playback_secs, s.completion_pct, s.total_time_secs, s.imported_at,
+                 e.id as ep_id, e.title as ep_title, e.duration_secs,
+                 p.id as pod_id, p.title as pod_title
+          FROM external_platform_stats s
+          JOIN episodes e ON e.id = s.episode_id
+          JOIN podcasts p ON p.id = s.podcast_id
+          ORDER BY s.imported_at DESC, s.id DESC
+          LIMIT 10
+        ") ?: [];
+      } catch (Throwable $e) {}
+    ?>
+    <div class="card card-lg" style="margin-top:24px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <div>
+          <div class="card-title" style="display:flex;align-items:center;gap:8px">
+            <?= icon('headphones', 18) ?> <?= __('analytics_retention_card_title', 'Retención y consumo por plataforma externa') ?>
+          </div>
+          <div class="page-sub" style="margin-top:4px;font-size:12.5px">
+            <?= __('analytics_retention_card_desc', 'Métricas importadas de Apple Podcasts Connect y Spotify for Creators vinculadas a tus episodios y consolidadas con OP3.') ?>
+          </div>
+        </div>
+        <button type="button" class="btn" style="font-size:12.5px" onclick="openImportMetricsModal()">
+          <?= icon('upload', 13) ?> <?= __('analytics_import_csv', 'Importar métricas') ?>
+        </button>
+      </div>
+
+      <?php if (empty($recentExtStats)): ?>
+        <div style="text-align:center;padding:28px 16px;background:var(--surface-2);border-radius:10px;border:1px dashed var(--border)">
+          <div style="font-size:13.5px;font-weight:500;margin-bottom:6px"><?= __('analytics_no_ext_stats_title', 'Aún no has importado archivos CSV externos') ?></div>
+          <p class="muted" style="font-size:12px;margin:0 0 14px 0;max-width:480px;margin-inline:auto">
+            <?= __('analytics_no_ext_stats_desc', 'Puedes exportar el reporte de episodios desde Apple Podcasts Connect o Spotify for Creators y subirlo aquí para incorporar la retención y tiempo consumido.') ?>
+          </p>
+          <button type="button" class="btn btn-primary" style="font-size:12px" onclick="openImportMetricsModal()">
+            <?= icon('upload', 13) ?> <?= __('analytics_import_csv_action', 'Subir CSV de Apple o Spotify') ?>
+          </button>
+        </div>
+      <?php else: ?>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border);color:var(--text-3);text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.06em">
+                <th style="padding:8px 6px"><?= __('ep_col_title', 'Episodio') ?></th>
+                <th style="padding:8px 6px"><?= __('ep_col_show', 'Podcast') ?></th>
+                <th style="padding:8px 6px"><?= __('platform', 'Plataforma') ?></th>
+                <th style="padding:8px 6px;text-align:right"><?= __('plays', 'Reproducciones') ?></th>
+                <th style="padding:8px 6px;text-align:right"><?= __('ep_col_avg_playback', 'Tiempo promedio') ?></th>
+                <th style="padding:8px 6px;text-align:right"><?= __('analytics_retention_col', 'Retención') ?></th>
+                <th style="padding:8px 6px;text-align:right"><?= __('analytics_imported_col', 'Importado') ?></th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($recentExtStats as $res):
+                $pBadge = ($res['platform'] === 'apple')
+                  ? '<span style="background:rgba(255,255,255,0.08);color:var(--text-1);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600"> Apple</span>'
+                  : (($res['platform'] === 'spotify')
+                    ? '<span style="background:rgba(34,197,94,0.15);color:#22c55e;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">Spotify</span>'
+                    : '<span style="background:var(--border);color:var(--text-2);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">CSV</span>');
+                $avgFmt = $res['avg_playback_secs'] > 0 ? kp_fmt_duration((int)$res['avg_playback_secs']) : '—';
+                $pctFmt = $res['completion_pct'] > 0 ? ($res['completion_pct'] . '%') : '—';
+                $dateFmt = !empty($res['imported_at']) ? substr($res['imported_at'], 0, 10) : '—';
+              ?>
+                <tr style="border-bottom:1px solid var(--border)">
+                  <td style="padding:10px 6px;font-weight:500">
+                    <a href="/admin/new-episode?id=<?= urlencode((string)$res['ep_id']) ?>" style="color:inherit;text-decoration:none" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+                      <?= e($res['ep_title']) ?>
+                    </a>
+                  </td>
+                  <td style="padding:10px 6px;color:var(--text-2)"><?= e($res['pod_title']) ?></td>
+                  <td style="padding:10px 6px"><?= $pBadge ?></td>
+                  <td class="tabular" style="padding:10px 6px;text-align:right"><?= number_format((int)$res['plays']) ?></td>
+                  <td class="tabular" style="padding:10px 6px;text-align:right"><?= e($avgFmt) ?></td>
+                  <td class="tabular" style="padding:10px 6px;text-align:right;font-weight:600;color:var(--accent)"><?= e($pctFmt) ?></td>
+                  <td class="tabular" style="padding:10px 6px;text-align:right;color:var(--text-3);font-size:11px"><?= e($dateFmt) ?></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
   </div>
+
+  <!-- PESTAÑA: RENDIMIENTO COMPARATIVO (EPISODE PERFORMANCE) -->
+  <?php require __DIR__ . '/../includes/views/panel-episode-performance.php'; ?>
 
   <!-- PESTAÑA 2: LOCALIZACIÓN -->
   <div id="panel-location" class="stats-tab-panel <?= $active_tab === 'location' ? 'active' : '' ?>">
@@ -663,9 +765,9 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
     <div class="stats-two-col">
       <!-- Columna 1: Apps Podcasting 2.0 -->
       <div class="stats-col">
-        <div class="card card-lg kp-paginated-card" style="padding:24px" data-page-size="5">
+        <div class="card card-lg kp-paginated-card" style="padding:24px" data-page-size="12">
           <div class="card-title"><?= __('analytics_apps_p20', 'Apps · Podcasting 2.0') ?></div>
-          <div class="help" style="margin-top:6px;margin-bottom:14px"><?= __('analytics_apps_p20_help', 'Detectadas por <code>?aid=</code> en User-Agent vía Podcast Index') ?></div>
+          <div class="help" style="margin-top:6px;margin-bottom:14px"><?= __('analytics_apps_p20_help', 'Clientes y apps de podcasting detectados por User-Agent') ?></div>
           <?php if (!$apps_agg): ?>
             <div class="muted" style="padding:24px 0;text-align:center"><?= __('analytics_no_apps_p20_data', 'Sin apps PC 2.0 detectadas todavía') ?></div>
           <?php else: ?>
@@ -1386,3 +1488,5 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
   </script>
 
 <?php endif; ?>
+
+<?php if (kp_plugin_is_active('external_metrics')) { require_once __DIR__ . '/../includes/views/modal-import-metrics.php'; } ?>

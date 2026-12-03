@@ -40,6 +40,7 @@ function kp_op3_ensure_schema(): void {
     )");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_hits_unproc ON op3_hits(processed, hour)");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_hits_ep ON op3_hits(episode_id, ts)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_hits_pending ON op3_hits(id) WHERE processed = 0");
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS op3_downloads (
       download_hash TEXT NOT NULL,
@@ -60,6 +61,7 @@ function kp_op3_ensure_schema(): void {
     )");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_dl_ep_date ON op3_downloads(episode_id, date)");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_dl_pod_date ON op3_downloads(podcast_id, date)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_dl_date_bot ON op3_downloads(date, bot_type)");
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS op3_stats_daily (
       date         TEXT NOT NULL,
@@ -109,6 +111,25 @@ function kp_op3_ensure_schema(): void {
     PRIMARY KEY (date, episode_id)
   )");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_playback_pod ON op3_playback_daily(podcast_id, date)");
+
+  // Métricas importadas de plataformas externas (Apple Podcasts, Spotify, etc.)
+  $pdo->exec("CREATE TABLE IF NOT EXISTS external_platform_stats (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    podcast_id        INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+    episode_id        INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE,
+    platform          TEXT NOT NULL,
+    source_file       TEXT,
+    plays             INTEGER NOT NULL DEFAULT 0,
+    listeners         INTEGER NOT NULL DEFAULT 0,
+    avg_playback_secs INTEGER NOT NULL DEFAULT 0,
+    completion_pct    REAL NOT NULL DEFAULT 0.0,
+    total_time_secs   INTEGER NOT NULL DEFAULT 0,
+    raw_data          TEXT,
+    imported_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(episode_id, platform)
+  )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_ext_stats_ep ON external_platform_stats(episode_id, platform)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_ext_stats_pod ON external_platform_stats(podcast_id, platform)");
 }
 
 /**
@@ -124,14 +145,14 @@ function kp_op3_record_playback(int $epId, int $podId, int $secs, bool $isStart 
 
   $pdo = kp_db();
   try {
-    $exists = kp_one("SELECT 1 FROM op3_playback_daily WHERE date = ? AND episode_id = ?", [$date, $epId]);
-    if ($exists) {
-      $pdo->prepare("UPDATE op3_playback_daily SET play_count = play_count + ?, completed_count = completed_count + ?, total_secs = total_secs + ? WHERE date = ? AND episode_id = ?")
-          ->execute([$startInc, $compInc, $secs, $date, $epId]);
-    } else {
-      $pdo->prepare("INSERT INTO op3_playback_daily (date, episode_id, podcast_id, play_count, completed_count, total_secs) VALUES (?, ?, ?, ?, ?, ?)")
-          ->execute([$date, $epId, $podId, $startInc, $compInc, $secs]);
-    }
+    $pdo->prepare("
+      INSERT INTO op3_playback_daily (date, episode_id, podcast_id, play_count, completed_count, total_secs)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(date, episode_id) DO UPDATE SET
+        play_count = op3_playback_daily.play_count + excluded.play_count,
+        completed_count = op3_playback_daily.completed_count + excluded.completed_count,
+        total_secs = op3_playback_daily.total_secs + excluded.total_secs
+    ")->execute([$date, $epId, $podId, $startInc, $compInc, $secs]);
   } catch (Throwable $e) {
     error_log('[OP3 playback] ' . $e->getMessage());
   }
@@ -145,33 +166,33 @@ function kp_op3_track_and_redirect(string $showSlug, string $episodeSlug): void 
   kp_do_action('op3_tracker_init', $showSlug, $episodeSlug);
   kp_op3_ensure_schema();
 
-  $ep = kp_one("SELECT e.*, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
+  $ep = kp_one("SELECT e.id, e.audio_url, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
                 FROM episodes e JOIN podcasts p ON p.id = e.podcast_id
-                WHERE LOWER(p.slug) = LOWER(?) AND LOWER(e.slug) = LOWER(?) AND e.status = 'published'",
+                WHERE p.slug = ? COLLATE NOCASE AND e.slug = ? COLLATE NOCASE AND e.status = 'published'",
                 [$showSlug, $episodeSlug]);
 
   if (!$ep) {
     // 1) Lógica de rescate: Intentar quitando el timestamp de Castopod
     $cleanSlug = preg_replace('/-[0-9]{8,12}$/', '', $episodeSlug);
     if ($cleanSlug !== $episodeSlug) {
-      $ep = kp_one("SELECT e.*, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
+      $ep = kp_one("SELECT e.id, e.audio_url, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
                     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id
-                    WHERE LOWER(p.slug) = LOWER(?) AND LOWER(e.slug) = LOWER(?) AND e.status = 'published'",
+                    WHERE p.slug = ? COLLATE NOCASE AND e.slug = ? COLLATE NOCASE AND e.status = 'published'",
                     [$showSlug, $cleanSlug]);
     }
     
     // 2) Lógica de rescate extrema: Buscar por prefijo (por si el slug se recortó)
     if (!$ep) {
-      $ep = kp_one("SELECT e.*, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
+      $ep = kp_one("SELECT e.id, e.audio_url, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
                     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id
-                    WHERE LOWER(p.slug) = LOWER(?) AND e.slug LIKE ? AND e.status = 'published'
+                    WHERE p.slug = ? COLLATE NOCASE AND e.slug LIKE ? AND e.status = 'published'
                     ORDER BY length(e.slug) DESC LIMIT 1",
                     [$showSlug, $episodeSlug . '%']);
     }
 
     // 3) Rescate por IDs numéricos si los parámetros son enteros
     if (!$ep && is_numeric($showSlug) && is_numeric($episodeSlug)) {
-      $ep = kp_one("SELECT e.*, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
+      $ep = kp_one("SELECT e.id, e.audio_url, p.id as p_id, p.slug as p_slug, p.op3 as p_op3
                     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id
                     WHERE p.id = ? AND e.id = ? AND e.status = 'published'",
                     [(int)$showSlug, (int)$episodeSlug]);
@@ -253,13 +274,34 @@ function kp_op3_resolve_geo(): array {
   ];
   if ($cf['country']) return $cf;
 
-  // 2) MaxMind GeoLite2
+  // 2) MaxMind GeoLite2 (instancias Reader cacheadas en static)
+  static $cityReader = null;
+  static $asnReader = null;
+  static $cityFailed = false;
+  static $asnFailed = false;
+
   $mmdb = __DIR__ . '/../storage/geoip/GeoLite2-City.mmdb';
   $asnDb = __DIR__ . '/../storage/geoip/GeoLite2-ASN.mmdb';
-  if (file_exists($mmdb) && class_exists('GeoIp2\\Database\\Reader')) {
+
+  if ($cityReader === null && !$cityFailed && file_exists($mmdb) && class_exists('GeoIp2\\Database\\Reader')) {
     try {
-      $reader = new GeoIp2\Database\Reader($mmdb);
-      $r = $reader->city(kp_op3_real_ip());
+      $cityReader = new GeoIp2\Database\Reader($mmdb);
+    } catch (Throwable $e) {
+      $cityFailed = true;
+    }
+  }
+  if ($asnReader === null && !$asnFailed && file_exists($asnDb) && class_exists('GeoIp2\\Database\\Reader')) {
+    try {
+      $asnReader = new GeoIp2\Database\Reader($asnDb);
+    } catch (Throwable $e) {
+      $asnFailed = true;
+    }
+  }
+
+  if ($cityReader !== null) {
+    try {
+      $ip = kp_op3_real_ip();
+      $r = $cityReader->city($ip);
       $out = [
         'country'     => $r->country->isoCode ?? '',
         'region'      => $r->mostSpecificSubdivision->isoCode ?? '',
@@ -269,9 +311,9 @@ function kp_op3_resolve_geo(): array {
         'asn'         => '',
         'continent'   => $r->continent->code ?? '',
       ];
-      if (file_exists($asnDb)) {
+      if ($asnReader !== null) {
         try {
-          $asn = (new GeoIp2\Database\Reader($asnDb))->asn(kp_op3_real_ip());
+          $asn = $asnReader->asn($ip);
           $out['asn'] = (string)($asn->autonomousSystemNumber ?? '');
         } catch (Throwable $e) {}
       }
@@ -431,7 +473,7 @@ function kp_op3_recompute_daily(string $date): void {
   $pdo->prepare(
     "INSERT INTO op3_apps_daily (date,episode_id,app_name,device_type,downloads)
      SELECT date, episode_id, agent_name, device_type, count(*)
-       FROM op3_downloads WHERE date = ? AND bot_type IS NULL
+       FROM op3_downloads WHERE date = ? AND bot_type IS NULL AND agent_type NOT IN ('browser', 'library', 'bot')
       GROUP BY date, episode_id, agent_name, device_type"
   )->execute([$date]);
 }
@@ -447,26 +489,44 @@ function kp_op3_analyze_ua(?string $ua, ?string $referer): array {
 
   // Apps de podcast más comunes
   $apps = [
-    'Apple Podcasts'   => 'iTunes|AppleCoreMedia|Podcasts/',
-    'Spotify'          => 'Spotify',
-    'Overcast'         => 'Overcast',
-    'Pocket Casts'     => 'PocketCasts',
-    'Castro'           => 'Castro',
-    'Castbox'          => 'Castbox',
-    'Podcast Addict'   => 'PodcastAddict',
-    'Podcast Republic' => 'PodcastRepublic',
-    'AntennaPod'       => 'AntennaPod',
-    'iHeartRadio'      => 'iHeartRadio',
-    'Stitcher'         => 'Stitcher',
-    'TuneIn'           => 'TuneIn',
-    'Amazon Music'     => 'AmazonMusic',
-    'Google Podcasts'  => 'GoogleAndroid|GooglePodcasts',
-    'YouTube Music'    => 'com.google.android.apps.youtube.music',
-    'Fountain'         => 'Fountain',
-    'Podverse'         => 'Podverse',
-    'Podfriend'        => 'Podfriend',
-    'Breez'            => 'Breez',
-    'Snipd'            => 'Snipd',
+    'Apple Watch'          => '^atc/.*watchOS',
+    'Apple Podcasts'       => 'iTunes|AppleCoreMedia|Podcasts/|^itms$',
+    'Spotify'              => 'Spotify',
+    'Overcast'             => 'Overcast',
+    'Pocket Casts'         => 'PocketCasts',
+    'iVoox'                => 'ivooxApp',
+    'Downcast'             => 'Downcast/',
+    'Android Media Player' => 'stagefright/',
+    'Castro'               => 'Castro',
+    'Castbox'              => 'Castbox',
+    'Podcast Addict'       => 'PodcastAddict',
+    'Podcast Republic'     => 'PodcastRepublic',
+    'AntennaPod'           => 'AntennaPod',
+    'iHeartRadio'          => 'iHeartRadio',
+    'Stitcher'             => 'Stitcher',
+    'TuneIn'               => 'TuneIn',
+    'Amazon Music'         => 'AmazonMusic',
+    'Google Podcasts'      => 'GoogleAndroid|GooglePodcasts',
+    'YouTube Music'        => 'com\.google\.android\.apps\.youtube\.music',
+    'Fountain'             => 'Fountain',
+    'Podverse'             => 'Podverse',
+    'Podfriend'            => 'Podfriend',
+    'Breez'                => 'Breez',
+    'Snipd'                => 'Snipd',
+    'Audiobookshelf'       => 'audiobookshelf',
+    'gPodder'              => 'gPodder/',
+    'Podcast Guru'         => 'PodcastGuru/',
+    'FocusPodcast'         => 'FocusPodcast',
+    'Oiralia'              => 'Oiralia/',
+    'AllEars'              => 'AllEars/',
+    'Castopod'             => 'Castopod/',
+    'Deezer'               => 'Deezer Podcasters',
+    'Rhythmbox'            => 'rhythmbox/',
+    'Sailcast'             => 'harbour-sailcast/',
+    'RSSRadio'             => 'RSSRadio',
+    'Player FM'            => 'Player FM',
+    'OndaCast'             => 'OndaCast/',
+    'Podcastly'            => 'Podcastly',
   ];
   foreach ($apps as $name => $regex) {
     if (preg_match("#($regex)#i", $ua)) {

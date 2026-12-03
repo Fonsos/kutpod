@@ -34,12 +34,11 @@ $cur_lang = kp_detect_lang();
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title><?= e($title ?? 'KutPod Studio') ?></title>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/assets/fonts.css?v=<?= filemtime(__DIR__ . '/../assets/fonts.css') ?>">
 <link rel="stylesheet" href="/assets/styles.css?v=<?= filemtime(__DIR__ . '/../assets/styles.css') ?>">
 <?php
 $acc = kp_setting('admin_accent', '#ff5f7e');
+if (!preg_match('/^#[0-9a-f]{6}$/i', $acc)) $acc = '#ff5f7e';
 $acc_rgb = sscanf($acc, "#%02x%02x%02x");
 if ($acc_rgb && count($acc_rgb) === 3) {
     $rgb_str = $acc_rgb[0].', '.$acc_rgb[1].', '.$acc_rgb[2];
@@ -122,10 +121,10 @@ $is_auth_page = in_array($page, ['login', 'login-2fa', 'forgot', 'reset', 'recov
         <span class="nav-icon"><?= icon('refreshCw') ?></span> <span class="nav-text"><?= __('nav_update') ?></span>
         <span class="badge" id="kp-update-badge" style="background:var(--accent);color:var(--bg-1);margin-left:auto;font-size:10px;font-weight:700;<?= $kp_update_available ? '' : 'display:none;' ?>">v<?= e($kp_available_ver) ?></span>
       </a>
-      <a class="nav-item <?= $page==='queue'?'active':'' ?>" href="<?= admin_url('queue') ?>" title="<?= __('nav_queue') ?>" data-label="<?= __('nav_queue') ?>"><span class="nav-icon"><?= icon('layers') ?></span> <span class="nav-text"><?= __('nav_queue') ?></span></a>
-      <a class="nav-item <?= $page==='backups'?'active':'' ?>" href="<?= admin_url('backups') ?>" title="<?= __('nav_backups') ?>" data-label="<?= __('nav_backups') ?>"><span class="nav-icon"><?= icon('layers') ?></span> <span class="nav-text"><?= __('nav_backups') ?></span></a>
+      <a class="nav-item <?= $page==='queue'?'active':'' ?>" href="<?= admin_url('queue') ?>" title="<?= __('nav_queue') ?>" data-label="<?= __('nav_queue') ?>"><span class="nav-icon"><?= icon('cpu') ?></span> <span class="nav-text"><?= __('nav_queue') ?></span></a>
+      <a class="nav-item <?= $page==='backups'?'active':'' ?>" href="<?= admin_url('backups') ?>" title="<?= __('nav_backups') ?>" data-label="<?= __('nav_backups') ?>"><span class="nav-icon"><?= icon('archive') ?></span> <span class="nav-text"><?= __('nav_backups') ?></span></a>
       <a class="nav-item <?= $page==='preferences'?'active':'' ?>" href="<?= admin_url('preferences') ?>" title="<?= __('nav_preferences') ?>" data-label="<?= __('nav_preferences') ?>"><span class="nav-icon"><?= icon('settings') ?></span> <span class="nav-text"><?= __('nav_preferences') ?></span></a>
-      <a class="nav-item <?= $page==='plugins'?'active':'' ?>" href="<?= admin_url('plugins') ?>" title="<?= __('nav_plugins') ?>" data-label="<?= __('nav_plugins') ?>"><span class="nav-icon"><?= icon('layers') ?></span> <span class="nav-text"><?= __('nav_plugins') ?></span></a>
+      <a class="nav-item <?= $page==='plugins'?'active':'' ?>" href="<?= admin_url('plugins') ?>" title="<?= __('nav_plugins') ?>" data-label="<?= __('nav_plugins') ?>"><span class="nav-icon"><?= icon('puzzle') ?></span> <span class="nav-text"><?= __('nav_plugins') ?></span></a>
       <a class="nav-item <?= $page==='users'?'active':'' ?>" href="<?= admin_url('users') ?>" title="<?= __('nav_users') ?>" data-label="<?= __('nav_users') ?>"><span class="nav-icon"><?= icon('users') ?></span> <span class="nav-text"><?= __('nav_users') ?></span></a>
     </div>
     <div class="nav-section">
@@ -154,8 +153,22 @@ $is_auth_page = in_array($page, ['login', 'login-2fa', 'forgot', 'reset', 'recov
     <div class="topbar">
       <div class="crumbs">
         <a class="btn btn-ghost" style="padding:4px 8px;font-size:13px" href="<?= admin_url() ?>">KutPod</a>
-        <?= icon('chevronRight',14) ?>
-        <span class="crumb-current"><?= e($title ?? __('page')) ?></span>
+        <?php if (!empty($crumbs) && is_array($crumbs)): ?>
+          <?php foreach ($crumbs as $cr):
+            $cLabel = $cr[0] ?? '';
+            $cHref  = $cr[1] ?? null;
+          ?>
+            <?= icon('chevronRight',14) ?>
+            <?php if ($cHref): ?>
+              <a class="btn btn-ghost" style="padding:4px 8px;font-size:13px" href="<?= e($cHref) ?>"><?= e(html_entity_decode((string)$cLabel, ENT_QUOTES, 'UTF-8')) ?></a>
+            <?php else: ?>
+              <span class="crumb-current"><?= e(html_entity_decode((string)$cLabel, ENT_QUOTES, 'UTF-8')) ?></span>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <?= icon('chevronRight',14) ?>
+          <span class="crumb-current"><?= e($title ?? __('page')) ?></span>
+        <?php endif; ?>
       </div>
       <div style="display:flex;align-items:center;gap:12px">
         <!-- Selector rápido de Idioma -->

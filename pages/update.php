@@ -42,14 +42,14 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
 
 <!-- Estado actual -->
 <div class="stat-grid">
-  <?= stat_card(__('upd_installed_version', 'Versión instalada'), 'v' . KUTPOD_VERSION, 'layers', ['sub' => __('upd_current_compilation', 'Compilación actual')]) ?>
-  <?= stat_card(__('upd_channel', 'Canal'), $hasToken ? __('upd_channel_github', 'GitHub Directo') : __('upd_channel_cloud', 'KutStudio Cloud'), 'shield',
+  <?= stat_card(__('upd_installed_version', 'Versión instalada'), 'v' . KUTPOD_VERSION, '', ['sub' => __('upd_current_compilation', 'Compilación actual')]) ?>
+  <?= stat_card(__('upd_channel', 'Canal'), $hasToken ? __('upd_channel_github', 'GitHub Directo') : __('upd_channel_cloud', 'KutStudio Cloud'), '',
        $hasToken
          ? ['sub' => __('upd_sub_token_active', 'Token de desarrollo activo'), 'foot' => '<div style="margin-top:8px"><a href="/admin/preferences#update-token" style="color:var(--accent);font-size:12px">' . __('nav_preferences') . ' →</a></div>']
          : ['sub' => __('upd_sub_transparent', 'Actualización transparente'), 'foot' => '<div style="margin-top:8px;font-size:11px;color:var(--text-3)">' . __('upd_foot_auto', 'Automático') . '</div>']) ?>
-  <?= stat_card(__('upd_rollback', 'Rollback'), $hasRollback ? 'v' . $rollbackVersion : __('upd_not_available', 'No disponible'), 'refreshCw',
+  <?= stat_card(__('upd_rollback', 'Rollback'), $hasRollback ? 'v' . $rollbackVersion : __('upd_not_available', 'No disponible'), '',
        ['sub' => $hasRollback ? __('upd_sub_saved_prev', 'Versión anterior guardada') : __('upd_sub_created_before', 'Se crea antes de cada update')]) ?>
-  <?= stat_card(__('upd_total_applied', 'Actualizaciones'), (string)count($history), 'check', ['sub' => __('upd_applied_total', 'aplicadas en total')]) ?>
+  <?= stat_card(__('upd_total_applied', 'Actualizaciones'), (string)count($history), '', ['sub' => __('upd_applied_total', 'aplicadas en total')]) ?>
 </div>
 
 <!-- Buscar actualización -->
@@ -119,7 +119,7 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
     <div>
       <div class="card-title"><?= icon('upload',16) ?> <?= __('upd_manual_upload_pkg', 'Subir paquete de actualización (.zip)') ?></div>
       <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-        <?= __('upd_manual_upload_pkg_desc', 'Si tu servidor no puede conectar a GitHub o prefieres actualizar manualmente, sube el archivo <code>.zip</code> descargado directamente desde los <a href="https://github.com/ernestoacostame/kutpod/releases" target="_blank" rel="noopener" style="color:var(--accent)">Releases de GitHub</a>.') ?>
+        <?= __raw('upd_manual_upload_pkg_desc', 'Si tu servidor no puede conectar a GitHub o prefieres actualizar manualmente, sube el archivo <code>.zip</code> descargado directamente desde los <a href="https://github.com/ernestoacostame/kutpod/releases" target="_blank" rel="noopener" style="color:var(--accent)">Releases de GitHub</a>.') ?>
       </div>
     </div>
   </div>
@@ -417,7 +417,8 @@ function kpUpdateApply() {
 
   const dlBody = new URLSearchParams({
     action: 'download',
-    zip_url: btoa(_updateData.zip_url)
+    zip_url: btoa(_updateData.zip_url),
+    _csrf: '<?= kp_csrf_token() ?>'
   });
 
   fetch('/api/update', { method: 'POST', body: dlBody })
@@ -440,7 +441,8 @@ function kpUpdateApply() {
       const applyBody = new URLSearchParams({
         action: 'apply',
         zip_path: dlData.path,
-        new_version: _updateData.new_version
+        new_version: _updateData.new_version,
+        _csrf: '<?= kp_csrf_token() ?>'
       });
 
       return fetch('/api/update', { method: 'POST', body: applyBody })
@@ -496,7 +498,7 @@ function kpUpdateRollback() {
 
   fetch('/api/update', {
     method: 'POST',
-    body: new URLSearchParams({ action: 'rollback', backup_file: backupFile })
+    body: new URLSearchParams({ action: 'rollback', backup_file: backupFile, _csrf: '<?= kp_csrf_token() ?>' })
   })
     .then(r => r.json())
     .then(data => {
@@ -546,7 +548,8 @@ function kpCleanDownloads() {
 
   const body = new URLSearchParams({
     action: 'clean_downloads',
-    include_rollbacks: includeRollbacks ? '1' : '0'
+    include_rollbacks: includeRollbacks ? '1' : '0',
+    _csrf: '<?= kp_csrf_token() ?>'
   });
 
   fetch('/api/update', { method: 'POST', body })
@@ -622,6 +625,7 @@ function kpManualUpdateUpload(e) {
   const formData = new FormData();
   formData.append('action', 'upload');
   formData.append('zip_file', file);
+  formData.append('_csrf', '<?= kp_csrf_token() ?>');
 
   fetch('/api/update', {
     method: 'POST',
