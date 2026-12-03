@@ -737,6 +737,24 @@ function kp_alert_translate_body(?string $body): string {
   if (preg_match('/^El episodio \'(.+?)\' se ha encolado para entrega\.?$/u', $body, $m)) {
     return "Episode '{$m[1]}' has been queued for delivery.";
   }
+  if (preg_match('/^@(.+?) le dio Me gusta al episodio \'(.+?)\' de \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} liked episode '{$m[2]}' from '{$m[3]}'.";
+  }
+  if (preg_match('/^@(.+?) compartió el episodio \'(.+?)\' de \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} boosted episode '{$m[2]}' from '{$m[3]}'.";
+  }
+  if (preg_match('/^@(.+?) le dio Me gusta al podcast \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} liked podcast '{$m[2]}'.";
+  }
+  if (preg_match('/^@(.+?) compartió el podcast \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} boosted podcast '{$m[2]}'.";
+  }
+  if (preg_match('/^@(.+?) ha comentado en el episodio \'(.+?)\' de \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} commented on episode '{$m[2]}' from '{$m[3]}'.";
+  }
+  if (preg_match('/^@(.+?) ha comentado en tu podcast \'(.+?)\'\.?$/u', $body, $m)) {
+    return "@{$m[1]} commented on your podcast '{$m[2]}'.";
+  }
   if (preg_match('/^A @(.+?) le gusta tu episodio \'(.+?)\'\.?$/u', $body, $m)) {
     return "@{$m[1]} liked your episode '{$m[2]}'.";
   }

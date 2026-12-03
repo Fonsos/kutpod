@@ -404,7 +404,6 @@ function kp_ap_inbox(string $slug): void {
       require_once __DIR__ . '/includes/helpers.php';
       
       $actionName = $a['type'] === 'Like' ? 'Me Gusta' : 'Boost';
-      $bodyMsg = $a['type'] === 'Like' ? "Alguien le ha dado like a una publicación de" : "Alguien ha compartido una publicación de";
       
       $rawObj = $a['object'] ?? '';
       $targetLink = is_string($rawObj) ? $rawObj : ($rawObj['id'] ?? $rawObj['url'] ?? '');
@@ -433,9 +432,15 @@ function kp_ap_inbox(string $slug): void {
         }
       }
 
-      $alertBody = $episodeId 
-        ? "$bodyMsg '{$p['title']}'." 
-        : ($a['type'] === 'Like' ? "A alguien le gusta el podcast '{$p['title']}'." : "Alguien ha compartido el perfil del podcast '{$p['title']}'.");
+      if ($ep) {
+        $alertBody = $a['type'] === 'Like'
+          ? "@{$handle} le dio Me gusta al episodio '{$ep['title']}' de '{$p['title']}'."
+          : "@{$handle} compartió el episodio '{$ep['title']}' de '{$p['title']}'.";
+      } else {
+        $alertBody = $a['type'] === 'Like'
+          ? "@{$handle} le dio Me gusta al podcast '{$p['title']}'."
+          : "@{$handle} compartió el podcast '{$p['title']}'.";
+      }
 
       kp_alert('fediverse', "Nuevo $actionName", $alertBody, $targetLink, [
         'actor_url' => $actor, 'action_type' => $a['type'], 'actor_avatar' => $avatar, 'actor_name' => $name
@@ -450,7 +455,12 @@ function kp_ap_inbox(string $slug): void {
         $name = $info['name'] ?? $handle;
         $avatar = $info['icon']['url'] ?? '';
         $objUrl = $a['object']['id'] ?? $a['object']['url'] ?? '';
-        kp_alert('fediverse', 'Nuevo Comentario', "@{$handle} ha comentado en tu podcast.", $objUrl, [
+        $inReplyTo = is_string($a['object']['inReplyTo'] ?? null) ? $a['object']['inReplyTo'] : '';
+        $replyEp = $inReplyTo ? kp_ap_resolve_episode($p, $inReplyTo) : null;
+        $replyBody = $replyEp
+          ? "@{$handle} ha comentado en el episodio '{$replyEp['title']}' de '{$p['title']}'."
+          : "@{$handle} ha comentado en tu podcast '{$p['title']}'.";
+        kp_alert('fediverse', 'Nuevo Comentario', $replyBody, $objUrl, [
           'actor_url' => $actor, 'action_type' => 'Reply', 'actor_avatar' => $avatar, 'actor_name' => $name
         ]);
         kp_ap_dm_admin($p, $objUrl, $handle);
