@@ -77,7 +77,7 @@ function kp_check_scheduled() {
         @fastcgi_finish_request();
       }
       @ignore_user_abort(true);
-
+      
       foreach ($pending as $ep) {
         $p = kp_find_podcast((string)$ep['podcast_id']);
         if ($p) {

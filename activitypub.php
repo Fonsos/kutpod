@@ -952,7 +952,7 @@ function kp_ap_verify_signature(string $body): bool {
     kp_ap_log("Firma fallida: Componentes incompletos en cabecera: " . $sig);
     return false;
   }
-
+  
   // Verificar cabecera Digest (obligatoria en POST al inbox, y verificada siempre que esté presente)
   $digestHeader = $_SERVER['HTTP_DIGEST'] ?? '';
   if (!$digestHeader && function_exists('getallheaders')) {
@@ -998,7 +998,7 @@ function kp_ap_verify_signature(string $body): bool {
     kp_ap_log("Firma fallida: No se pudo obtener el actor desde $actorUrl");
     return false;
   }
-
+  
   $fetchedKeyId = (string)($actor['publicKey']['id'] ?? '');
   if ($fetchedKeyId !== '' && $fetchedKeyId !== $parts['keyId']) {
     kp_ap_log("Firma fallida: keyId ({$parts['keyId']}) no pertenece a publicKey.id del actor ($fetchedKeyId)");
