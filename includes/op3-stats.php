@@ -45,6 +45,64 @@ function kp_op3_all_podcasts_series(int $days = 30): array {
   );
 }
 
+function kp_op3_normalize_app_name(string $raw): string {
+  $raw = trim($raw);
+  if ($raw === '') return 'Unknown';
+
+  static $patterns = [
+    'Apple Watch'            => '#^atc/.*watchOS#i',
+    'Apple Podcasts'         => '#^(iTunes|AppleCoreMedia|Podcasts/|itms$)#i',
+    'Pocket Casts'           => '#Pocket\s*Casts#i',
+    'Overcast'               => '#^Overcast#i',
+    'AntennaPod'             => '#^AntennaPod#i',
+    'Podcast Addict'         => '#Podcast\s*Addict#i',
+    'Podcast Republic'       => '#Podcast\s*Republic#i',
+    'Spotify'                => '#^Spotify#i',
+    'Amazon Music'           => '#Amazon\s*Music#i',
+    'iVoox'                  => '#^ivooxApp#i',
+    'Downcast'               => '#^Downcast/#i',
+    'Android Media Player'   => '#^stagefright/#i',
+    'Castro'                 => '#^Castro#i',
+    'Castbox'                => '#^Castbox#i',
+    'Stitcher'               => '#^Stitcher#i',
+    'Fountain'               => '#^Fountain#i',
+    'Audiobookshelf'         => '#^audiobookshelf\b#i',
+    'gPodder'                => '#^gPodder/#i',
+    'Podcast Guru'           => '#^PodcastGuru/#i',
+    'FocusPodcast'           => '#^FocusPodcast#i',
+    'Oiralia'                => '#^Oiralia/#i',
+    'AllEars'                => '#^AllEars/#i',
+    'Castopod'               => '#^Castopod/#i',
+    'Deezer'                 => '#^Deezer\s+Podcasters#i',
+    'Rhythmbox'              => '#^rhythmbox/#i',
+    'Sailcast'               => '#^harbour-sailcast/#i',
+    'RSSRadio'               => '#^RSSRadio\b#i',
+    'Player FM'              => '#Player\s*FM#i',
+    'OndaCast'               => '#^OndaCast/#i',
+    'WordPress.com Audio'    => '#^WordPress\.com\s*-\s*Audio#i',
+    'Podcastly'              => '#^Podcastly#i',
+    'PodcastArchive'         => '#^PodcastArchive/#i',
+    'PodcastAudioDownloader' => '#PodcastAudioDownloader/#i',
+    'PodcastFeedReader'      => '#PodcastFeedReader/#i',
+    'FFmpeg (Lavf)'          => '#^Lavf/#i',
+    'GStreamer'              => '#^GStreamer\b#i',
+    'OkHttp'                 => '#^okhttp/#i',
+    'Android (Dalvik)'       => '#^Dalvik/#i',
+    'Apple CFNetwork'        => '#CFNetwork/#i',
+  ];
+
+  foreach ($patterns as $label => $regex) {
+    if (preg_match($regex, $raw)) {
+      return $label;
+    }
+  }
+
+  // Fallback limpio: quitar paréntesis con detalles de dispositivo y sufijo /versión
+  $clean = preg_replace('#\s*\([^)]*\)#', '', $raw);
+  $clean = preg_replace('#/[\d._a-z-]+$#i', '', trim((string)$clean));
+  return $clean !== '' ? $clean : $raw;
+}
+
 function kp_op3_top_apps(int $podcastId, int $days = 30, int $limit = 8): array {
   if (!kp_op3_tables_exist()) return [];
   $rows = kp_q(
@@ -52,12 +110,28 @@ function kp_op3_top_apps(int $podcastId, int $days = 30, int $limit = 8): array 
      JOIN episodes e ON e.id = a.episode_id
      WHERE e.podcast_id = ? AND a.date >= date('now', ?)
        AND a.app_name NOT IN ('Chrome', 'Safari', 'Firefox', 'Edge', 'Opera', 'curl', 'wget', 'python-requests', 'libwww-perl', 'Go-http-client', 'Java/', 'axios', 'node-fetch')
-     GROUP BY a.app_name ORDER BY downloads DESC LIMIT ?",
-    [$podcastId, '-' . $days . ' day', $limit]
+     GROUP BY a.app_name",
+    [$podcastId, '-' . $days . ' day']
   );
-  $total = array_sum(array_column($rows, 'downloads'));
-  foreach ($rows as &$r) $r['pct'] = $total ? round(100 * $r['downloads'] / $total, 1) : 0;
-  return $rows;
+
+  $grouped = [];
+  foreach ($rows as $r) {
+    $label = kp_op3_normalize_app_name((string)($r['app_name'] ?? ''));
+    $grouped[$label] = ($grouped[$label] ?? 0) + (int)($r['downloads'] ?? 0);
+  }
+  arsort($grouped);
+  $grouped = array_slice($grouped, 0, $limit, true);
+
+  $total = array_sum($grouped);
+  $out = [];
+  foreach ($grouped as $name => $dl) {
+    $out[] = [
+      'app_name'  => $name,
+      'downloads' => $dl,
+      'pct'       => $total ? round(100 * $dl / $total, 1) : 0,
+    ];
+  }
+  return $out;
 }
 
 function kp_op3_top_countries(int $podcastId, int $days = 30, int $limit = 10): array {

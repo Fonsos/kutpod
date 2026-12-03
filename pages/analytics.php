@@ -142,7 +142,7 @@ if (!in_array($active_tab, ['downloads', 'performance', 'location', 'tech', 'you
   $active_tab = 'downloads';
 }
 
-$cache_key = 'analytics_v2_' . $range;
+$cache_key = 'analytics_v3_' . $range;
 $cached_data = kp_cache_get($cache_key);
 
 if ($cached_data) {
