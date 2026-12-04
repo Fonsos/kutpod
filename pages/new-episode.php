@@ -243,6 +243,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
   }
 
+  // Opcional: escribir etiquetas ID3v2 en MP3 local (sin recodificar)
+  $shouldWriteId3 = !empty($_POST['write_id3_tags']) && $has_ffmpeg;
+  if ($shouldWriteId3 && $audio_url !== '') {
+      $audioLocal = '';
+      if (preg_match('#^/r/[^/]+/[^/]+/audio\.mp3$#i', $audio_url)) {
+          $candAudio = __DIR__ . '/../media/audio/' . $p['id'] . '/' . $slug . '.mp3';
+          if (is_file($candAudio)) $audioLocal = $candAudio;
+      } elseif (str_starts_with($audio_url, '/media/audio/')) {
+          $candAudio = __DIR__ . '/..' . parse_url($audio_url, PHP_URL_PATH);
+          if (is_file($candAudio)) $audioLocal = $candAudio;
+      }
+      if ($audioLocal !== '' && kp_write_mp3_id3_tags($audioLocal, [
+          'title'  => $title,
+          'album'  => $p['title'] ?? '',
+          'artist' => $p['author'] ?: ($p['publisher'] ?? ''),
+          'track'  => $number,
+          'disc'   => $season,
+          'cover'  => $cover_url ?: ($p['cover'] ?? ''),
+          'year'   => $published_at ? date('Y', strtotime($published_at)) : date('Y'),
+      ])) {
+          $audio_bytes = filesize($audioLocal) ?: $audio_bytes;
+      }
+  }
+
   $persons_input = $_POST['_persons_sel'] ?? [];
   $persons_json = null;
   if (!empty($persons_input)) {
@@ -590,6 +614,10 @@ $title = $p['title'] . ' · ' . $epHeading;
         <header class="section-head"><h2><?= __('ep_advanced_title', 'Avanzados') ?></h2></header>
         <div class="field"><label class="label"><?= __('ep_custom_tags_label', 'Custom tags (XML)') ?></label><textarea class="textarea" name="custom_tags" rows="3" placeholder="&lt;podcast:funding url=...&gt;" style="font-family:ui-monospace,monospace;font-size:12.5px"></textarea></div>
         <?php kp_do_action('episode_form_advanced', $ep); ?>
+        <label class="toggle-row" style="margin-top:14px">
+          <span><strong><?= __('ep_write_id3_tags', 'Escribir etiquetas ID3v2 en el MP3') ?></strong><br><span class="help"><?= __('ep_write_id3_tags_help', 'Incrusta título, podcast, autor, temporada/episodio y portada en el MP3 local (sin recodificar).') ?></span></span>
+          <label class="toggle"><input type="checkbox" name="write_id3_tags" value="1" <?= kp_setting('auto_id3_tags', '0') === '1' ? 'checked' : '' ?> <?= $has_ffmpeg ? '' : 'disabled' ?>><span class="toggle-track"></span></label>
+        </label>
         <label class="toggle-row" style="margin-top:14px"><span><strong><?= __('ep_hide_episode', 'Ocultar episodio') ?></strong><br><span class="help"><?= __('ep_hide_episode_help', 'No mostrar este episodio en el feed público ni en el sitio web') ?></span></span><label class="toggle"><input type="checkbox" name="hidden" <?= ($e['hidden']??0)?'checked':'' ?>><span class="toggle-track"></span></label></label>
       </section>
 

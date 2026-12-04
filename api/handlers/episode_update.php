@@ -89,6 +89,28 @@ if (!empty($_FILES['cover']) && ($_FILES['cover']['error'] ?? 99) === UPLOAD_ERR
     }
 }
 
+// Opcional: escribir etiquetas ID3v2 en el MP3 si está habilitado en Preferencias o en la petición
+$apiWriteId3 = (kp_setting('auto_id3_tags', '0') === '1') || (($_POST['write_id3'] ?? '') === '1');
+if ($apiWriteId3) {
+    require_once __DIR__ . '/../../includes/ffmpeg.php';
+    $id3Target = (isset($audioAbs) && is_file($audioAbs)) ? $audioAbs : '';
+    if ($id3Target === '' && !empty($episode['audio_url'])) {
+        $candPath = __DIR__ . '/../../media/audio/' . $podcast['id'] . '/' . $slug . '.mp3';
+        if (is_file($candPath)) $id3Target = $candPath;
+    }
+    if ($id3Target !== '' && kp_write_mp3_id3_tags($id3Target, [
+        'title'  => $title,
+        'album'  => $podcast['title'] ?? '',
+        'artist' => $podcast['author'] ?: ($podcast['publisher'] ?? ''),
+        'track'  => $number,
+        'disc'   => $season,
+        'cover'  => $coverRel ?: ($podcast['cover'] ?? ''),
+        'year'   => !empty($episode['published_at']) ? date('Y', strtotime($episode['published_at'])) : date('Y'),
+    ])) {
+        $bytes = filesize($id3Target) ?: $bytes;
+    }
+}
+
 // ── 6) Transcripción (opcional) ────────────────────────────────────
 $transcriptRel = $episode['transcript_url'];
 if (!empty($_FILES['transcript']) && ($_FILES['transcript']['error'] ?? 99) === UPLOAD_ERR_OK) {

@@ -59,6 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'instan
 }
 
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'ffmpeg_id3') {
+  $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $set->execute(['auto_id3_tags', !empty($_POST['auto_id3_tags']) ? '1' : '0']);
+  setcookie('kp_flash', __('pref_id3_saved', 'Preferencia de etiquetas ID3 guardada'), time() + 30, '/');
+  header('Location: /admin/preferences#ffmpeg'); exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'security_ip') {
   $rawIps = trim((string)($_POST['admin_ip_allowlist'] ?? ''));
   if ($rawIps !== '' && !kp_ip_in_allowlist(kp_client_ip(), $rawIps)) {
@@ -393,6 +400,22 @@ $inst = kp_instance();
       </button>
       <div id="ffmpeg-status" style="font-size:12.5px;color:var(--text-3);align-self:center"></div>
     </div>
+
+    <form method="POST" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+      <?= kp_csrf_field() ?>
+      <input type="hidden" name="_form" value="ffmpeg_id3">
+      <label class="toggle-row" style="margin-bottom:10px">
+        <span>
+          <strong><?= __('pref_id3_title', 'Escribir etiquetas ID3v2 automáticamente en MP3') ?></strong><br>
+          <span class="help"><?= __('pref_id3_desc', 'Opcional. Al subir o publicar un MP3 local (desde KutPod o KutEditor), incrusta título, podcast, autor, número de episodio y portada usando ffmpeg -c copy sin recodificar el audio.') ?></span>
+        </span>
+        <label class="toggle">
+          <input type="checkbox" name="auto_id3_tags" value="1" <?= kp_setting('auto_id3_tags', '0') === '1' ? 'checked' : '' ?> <?= $has_ffmpeg ? '' : 'disabled' ?>>
+          <span class="toggle-track"></span>
+        </label>
+      </label>
+      <button type="submit" class="btn btn-sm" <?= $has_ffmpeg ? '' : 'disabled' ?>><?= __('save_changes', 'Guardar cambios') ?></button>
+    </form>
   </div>
 
 
