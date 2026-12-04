@@ -1,0 +1,10 @@
+{
+  "id": "podcast_details",
+  "name": "Detalles del Podcast",
+  "name_en": "Podcast Details",
+  "version": "1.0.0",
+  "description": "Añade una pestaña de Detalles en Estadísticas con métricas editoriales, medallas, calendario de publicación, nube de palabras, calidad de audio y funciones Podcasting 2.0.",
+  "description_en": "Adds a Details tab in Analytics with editorial metrics, badges, publishing calendar, title word cloud, audio quality stats, and Podcasting 2.0 features.",
+  "author": "KutPod",
+  "main": "podcast_details.php"
+}
