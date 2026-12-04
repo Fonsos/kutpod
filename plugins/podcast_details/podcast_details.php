@@ -24,13 +24,34 @@ function kp_pd_format_duration(int $secs, bool $compactMinutes = false): string 
 }
 
 /**
- * Formatea bytes en KB / MB / GB.
+ * Redondea un bitrate estimado en kbps al estándar MP3/AAC más cercano.
  */
-function kp_pd_format_bytes(int $bytes): string {
-  if ($bytes <= 0) return '0 MB';
-  if ($bytes >= 1073741824) return round($bytes / 1073741824, 2) . ' GB';
-  if ($bytes >= 1048576) return round($bytes / 1048576, 1) . ' MB';
-  return round($bytes / 1024, 0) . ' KB';
+function kp_pd_snap_bitrate(int $kbps): string {
+  static $standards = [32, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  $best = $standards[0];
+  $bestDiff = PHP_INT_MAX;
+  foreach ($standards as $std) {
+    $diff = abs($kbps - $std);
+    if ($diff < $bestDiff) {
+      $bestDiff = $diff;
+      $best = $std;
+    }
+  }
+  return $best . ' Kbps';
+}
+
+/**
+ * Clasifica el tamaño de un archivo de audio en cubetas estilo PodcastDetails.
+ */
+function kp_pd_size_bucket(int $bytes): string {
+  $mb = $bytes / 1048576;
+  if ($mb <= 3.5) return '3 MB';
+  if ($mb <= 7.5) return '5 MB';
+  if ($mb <= 12.5) return '10 MB';
+  if ($mb <= 17.5) return '15 MB';
+  if ($mb <= 25) return '20 MB';
+  if ($mb <= 35) return '30 MB';
+  return '40 MB+';
 }
 
 /**
@@ -39,29 +60,36 @@ function kp_pd_format_bytes(int $bytes): string {
 function kp_podcast_details_compute(array $podcast, array $episodes): array {
   $epCount = count($episodes);
   $meta = !empty($podcast['meta_json']) ? (json_decode((string)$podcast['meta_json'], true) ?: []) : [];
+  $broadcastLinks = !empty($podcast['broadcast_links']) ? (json_decode((string)$podcast['broadcast_links'], true) ?: []) : [];
+
+  $hasFunding = !empty($meta['funding_url']) || !empty($podcast['premium']);
+  foreach ($broadcastLinks as $plat) {
+    if (!empty($plat['visible']) && !empty($plat['link']) && ($plat['type'] ?? '') === 'funding') {
+      $hasFunding = true;
+      break;
+    }
+  }
 
   $totalDuration = 0;
   $durationCount = 0;
-  $totalBytes = 0;
-  $bytesCount = 0;
-  $minBytes = null;
-  $maxBytes = 0;
 
-  $bitrates = [];
-  $bitrateBuckets = ['<= 64 kbps' => 0, '96–128 kbps' => 0, '160–192 kbps' => 0, '256+ kbps' => 0];
+  $sizeBuckets = [];
+  $qualityBuckets = [];
   $mimeCounts = [];
+  $hostingCounts = [];
+  $prefixCounts = [];
   $typeCounts = ['full' => 0, 'trailer' => 0, 'bonus' => 0];
   $explicitCounts = ['clean' => 0, 'explicit' => 0];
 
   $weekdayCounts = array_fill(1, 7, 0); // 1=Lun .. 7=Dom
   $monthCounts = array_fill(1, 12, 0);  // 1=Ene .. 12=Dic
   $seasonStats = [];
+  $yearCounts = [];
   $dayHeatmap = [];
   $wordCounts = [];
 
   $firstTs = null;
   $lastTs = null;
-  $timestamps = [];
 
   $chaptersCount = 0;
   $transcriptsCount = 0;
@@ -72,13 +100,15 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
 
   static $stopWords = [
     'para','como','pero','este','esta','esto','estos','estas','sobre','entre','desde','hasta','donde','cuando','quien','cual',
-    'unos','unas','unos','todo','toda','todos','todas','tiene','tienen','hacer','puede','pueden','estar','siendo','sido',
+    'unos','unas','todo','toda','todos','todas','tiene','tienen','hacer','puede','pueden','estar','siendo','sido',
     'porque','aunque','mientras','entonces','despues','antes','ahora','siempre','nunca','tambien','solo','mas','menos','muy',
     'with','from','that','this','these','those','about','into','over','under','after','before','where','when','which','what',
     'your','their','there','here','have','has','had','will','would','could','should','just','more','most','some','such','than',
     'episodio','episode','capítulo','capitulo','podcast','programa','especial','parte','part'
   ];
   $stopSet = array_flip($stopWords);
+
+  $siteHost = parse_url((string)(function_exists('base_url') ? base_url() : ''), PHP_URL_HOST) ?: ($_SERVER['HTTP_HOST'] ?? 'localhost');
 
   foreach ($episodes as $ep) {
     $dur = (int)($ep['duration_secs'] ?? 0);
@@ -89,36 +119,54 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
 
     $bytes = (int)($ep['audio_bytes'] ?? 0);
     if ($bytes > 0) {
-      $totalBytes += $bytes;
-      $bytesCount++;
-      $minBytes = $minBytes === null ? $bytes : min($minBytes, $bytes);
-      $maxBytes = max($maxBytes, $bytes);
+      $sb = kp_pd_size_bucket($bytes);
+      $sizeBuckets[$sb] = ($sizeBuckets[$sb] ?? 0) + 1;
     }
 
     if ($dur > 0 && $bytes > 0) {
       $kbps = (int)round(($bytes * 8) / $dur / 1000);
       if ($kbps > 0 && $kbps < 2000) {
-        $bitrates[] = $kbps;
-        if ($kbps <= 64) $bitrateBuckets['<= 64 kbps']++;
-        elseif ($kbps <= 128) $bitrateBuckets['96–128 kbps']++;
-        elseif ($kbps <= 192) $bitrateBuckets['160–192 kbps']++;
-        else $bitrateBuckets['256+ kbps']++;
+        $qLabel = kp_pd_snap_bitrate($kbps);
+        $qualityBuckets[$qLabel] = ($qualityBuckets[$qLabel] ?? 0) + 1;
       }
     }
 
     $mime = strtolower(trim((string)($ep['audio_mime'] ?? '')));
-    if ($mime === '' && !empty($ep['audio_url'])) {
-      $ext = strtolower(pathinfo((string)parse_url((string)$ep['audio_url'], PHP_URL_PATH), PATHINFO_EXTENSION));
+    $audioUrl = (string)($ep['audio_url'] ?? '');
+    if ($mime === '' && $audioUrl !== '') {
+      $ext = strtolower(pathinfo((string)parse_url($audioUrl, PHP_URL_PATH), PATHINFO_EXTENSION));
       $mime = match ($ext) {
         'mp3' => 'audio/mpeg',
         'm4a', 'mp4' => 'audio/mp4',
         'ogg', 'opus' => 'audio/ogg',
         'wav' => 'audio/wav',
-        default => $ext ? "audio/$ext" : 'unknown',
+        default => $ext ? "audio/$ext" : '',
       };
     }
     if ($mime !== '') {
-      $mimeCounts[$mime] = ($mimeCounts[$mime] ?? 0) + 1;
+      $shortMime = match (true) {
+        str_contains($mime, 'mpeg') || str_contains($mime, 'mp3') => 'MPEG',
+        str_contains($mime, 'mp4') || str_contains($mime, 'm4a') || str_contains($mime, 'aac') => 'MP4 / AAC',
+        str_contains($mime, 'ogg') || str_contains($mime, 'opus') => 'OGG',
+        str_contains($mime, 'wav') => 'WAV',
+        default => strtoupper(preg_replace('#^(audio|video)/#', '', $mime)),
+      };
+      $mimeCounts[$shortMime] = ($mimeCounts[$shortMime] ?? 0) + 1;
+    }
+
+    if ($audioUrl !== '') {
+      $host = parse_url($audioUrl, PHP_URL_HOST) ?: $siteHost;
+      $hostingCounts[$host] = ($hostingCounts[$host] ?? 0) + 1;
+
+      if (str_contains($audioUrl, 'op3.dev') || str_contains($audioUrl, '/r/')) {
+        $prefixCounts['OP3'] = ($prefixCounts['OP3'] ?? 0) + 1;
+      } elseif (str_contains($audioUrl, 'podtrac.com')) {
+        $prefixCounts['Podtrac'] = ($prefixCounts['Podtrac'] ?? 0) + 1;
+      } elseif (str_contains($audioUrl, 'chtbl.com')) {
+        $prefixCounts['Chartable'] = ($prefixCounts['Chartable'] ?? 0) + 1;
+      } else {
+        $prefixCounts['OP3 (Feed)'] = ($prefixCounts['OP3 (Feed)'] ?? 0) + 1;
+      }
     }
 
     $epType = $ep['ep_type'] ?? 'full';
@@ -132,9 +180,11 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     if ($pubRaw) {
       $ts = strtotime((string)$pubRaw);
       if ($ts) {
-        $timestamps[] = $ts;
         $firstTs = $firstTs === null ? $ts : min($firstTs, $ts);
         $lastTs = $lastTs === null ? $ts : max($lastTs, $ts);
+
+        $yr = (int)date('Y', $ts);
+        $yearCounts[$yr] = ($yearCounts[$yr] ?? 0) + 1;
 
         $dow = (int)date('N', $ts);
         $mon = (int)date('n', $ts);
@@ -146,12 +196,14 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
       }
     }
 
-    $season = !empty($ep['season']) ? ('T' . (int)$ep['season']) : __('pd_no_season', 'Sin temporada');
-    if (!isset($seasonStats[$season])) {
-      $seasonStats[$season] = ['count' => 0, 'duration' => 0];
+    if (!empty($ep['season'])) {
+      $seasonKey = (int)$ep['season'];
+      if (!isset($seasonStats[$seasonKey])) {
+        $seasonStats[$seasonKey] = ['label' => __('pd_season_num', 'Temporada') . ' #' . $seasonKey, 'count' => 0, 'duration' => 0];
+      }
+      $seasonStats[$seasonKey]['count']++;
+      $seasonStats[$seasonKey]['duration'] += $dur;
     }
-    $seasonStats[$season]['count']++;
-    $seasonStats[$season]['duration'] += $dur;
 
     if (!empty($ep['chapters_url'])) $chaptersCount++;
     if (!empty($ep['transcript_url'])) $transcriptsCount++;
@@ -160,7 +212,6 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     if (!empty($ep['persons_json']) && $ep['persons_json'] !== '[]') $personsCount++;
     if (!empty($ep['location_name']) || !empty($ep['lat'])) $locationsCount++;
 
-    // Nube de palabras del título
     $titleClean = mb_strtolower((string)($ep['title'] ?? ''), 'UTF-8');
     $tokens = preg_split('/[^\p{L}]+/u', $titleClean, -1, PREG_SPLIT_NO_EMPTY);
     foreach ($tokens as $tok) {
@@ -170,13 +221,20 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     }
   }
 
+  ksort($seasonStats);
+  krsort($yearCounts);
   arsort($wordCounts);
   $wordCloud = array_slice($wordCounts, 0, 32, true);
   arsort($mimeCounts);
+  arsort($hostingCounts);
+  arsort($prefixCounts);
+
+  // Ordenar cubetas de tamaño y calidad en orden lógico
+  $sizeOrder = ['3 MB' => 1, '5 MB' => 2, '10 MB' => 3, '15 MB' => 4, '20 MB' => 5, '30 MB' => 6, '40 MB+' => 7];
+  uksort($sizeBuckets, fn($a, $b) => ($sizeOrder[$a] ?? 99) <=> ($sizeOrder[$b] ?? 99));
+  uksort($qualityBuckets, fn($a, $b) => (int)$a <=> (int)$b);
 
   $avgDuration = $durationCount > 0 ? (int)round($totalDuration / $durationCount) : 0;
-  $avgBytes = $bytesCount > 0 ? (int)round($totalBytes / $bytesCount) : 0;
-  $avgBitrate = !empty($bitrates) ? (int)round(array_sum($bitrates) / count($bitrates)) : 0;
 
   $cadenceDays = 0;
   if ($firstTs && $lastTs && $epCount > 1) {
@@ -186,16 +244,16 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
   $yearsActive = ($firstTs && $lastTs) ? max(1, (int)floor((($lastTs - $firstTs) / 86400) / 365.25)) : 0;
   $daysSinceLast = $lastTs ? (int)floor((time() - $lastTs) / 86400) : 9999;
 
-  // Medallas estilo PodcastDetails
+  // Medallas con iconos válidos en icon() de KutPod
   $badges = [];
   if ($epCount >= 50) {
     $badges[] = ['icon' => 'mic', 'title' => __('pd_badge_powerhouse', 'Podcast Powerhouse'), 'desc' => $epCount . ' ' . __('pd_episodes_published', 'episodios publicados'), 'value' => (string)$epCount];
   }
   if ($yearsActive >= 1) {
-    $badges[] = ['icon' => 'calendar', 'title' => __('pd_badge_artisan', 'Audio Artisan'), 'desc' => $yearsActive . ' ' . ($yearsActive === 1 ? __('pd_year', 'año') : __('pd_years', 'años')) . ' ' . __('pd_creating_audio', 'creando audio'), 'value' => $yearsActive . 'y'];
+    $badges[] = ['icon' => 'award', 'title' => __('pd_badge_artisan', 'Audio Artisan'), 'desc' => $yearsActive . ' ' . ($yearsActive === 1 ? __('pd_year', 'año') : __('pd_years', 'años')) . ' ' . __('pd_creating_audio', 'creando audio'), 'value' => $yearsActive . 'y'];
   }
-  if (!empty($meta['funding_url']) || !empty($podcast['premium'])) {
-    $badges[] = ['icon' => 'heart', 'title' => __('pd_badge_funding', 'Funding Fidelity'), 'desc' => __('pd_badge_funding_desc', 'Acepta apoyo o financiación de oyentes'), 'value' => '★'];
+  if ($hasFunding) {
+    $badges[] = ['icon' => 'star', 'title' => __('pd_badge_funding', 'Funding Fidelity'), 'desc' => __('pd_badge_funding_desc', 'Acepta apoyo o financiación de oyentes'), 'value' => '★'];
   }
   if ($chaptersCount > 0) {
     $badges[] = ['icon' => 'layers', 'title' => __('pd_badge_chapters', 'Chapter Champion'), 'desc' => __('pd_badge_chapters_desc', 'Usa capítulos en episodios'), 'value' => (string)$chaptersCount];
@@ -204,24 +262,26 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     $badges[] = ['icon' => 'image', 'title' => __('pd_badge_covers', 'Cover Artist'), 'desc' => __('pd_badge_covers_desc', 'Usa portadas propias por episodio'), 'value' => (string)$epCoversCount];
   }
   if ($numberedCount > 0) {
-    $badges[] = ['icon' => 'hash', 'title' => __('pd_badge_numbered', 'Numbered Narrative'), 'desc' => __('pd_badge_numbered_desc', 'Numeración estructurada de temporadas/episodios'), 'value' => '#'];
+    $badges[] = ['icon' => 'archive', 'title' => __('pd_badge_numbered', 'Numbered Narrative'), 'desc' => __('pd_badge_numbered_desc', 'Numeración estructurada de temporadas/episodios'), 'value' => '#'];
   }
   if ($transcriptsCount > 0) {
-    $badges[] = ['icon' => 'file-text', 'title' => __('pd_badge_transcripts', 'Transcript Trailblazer'), 'desc' => __('pd_badge_transcripts_desc', 'Incluye transcripciones'), 'value' => (string)$transcriptsCount];
+    $badges[] = ['icon' => 'file', 'title' => __('pd_badge_transcripts', 'Transcript Trailblazer'), 'desc' => __('pd_badge_transcripts_desc', 'Incluye transcripciones'), 'value' => (string)$transcriptsCount];
   }
-  if ($locationsCount > 0) {
-    $badges[] = ['icon' => 'globe', 'title' => __('pd_badge_location', 'Location Scout'), 'desc' => __('pd_badge_location_desc', 'Incluye geolocalización Podcasting 2.0'), 'value' => (string)$locationsCount];
+  if ($locationsCount > 0 || !empty($podcast['location_name'])) {
+    $badges[] = ['icon' => 'mapPin', 'title' => __('pd_badge_location', 'Location Scout'), 'desc' => __('pd_badge_location_desc', 'Incluye geolocalización Podcasting 2.0'), 'value' => $locationsCount > 0 ? (string)$locationsCount : '✓'];
   }
 
+  $hasGuid = !empty($podcast['guid']);
+  $hasLocation = ($locationsCount > 0) || !empty($podcast['location_name']) || !empty($podcast['lat']);
   $p20Features = [
-    ['label' => 'podcast:guid',               'ok' => !empty($podcast['guid'])],
-    ['label' => 'podcast:funding',            'ok' => !empty($meta['funding_url']) || !empty($podcast['premium'])],
+    ['label' => 'podcast:guid',               'ok' => $hasGuid, 'detail' => $hasGuid ? substr((string)$podcast['guid'], 0, 8) . '…' : null],
+    ['label' => 'podcast:funding',            'ok' => $hasFunding],
     ['label' => 'podcast:chapters',           'ok' => $chaptersCount > 0,     'count' => $chaptersCount],
     ['label' => 'podcast:transcript',         'ok' => $transcriptsCount > 0,  'count' => $transcriptsCount],
     ['label' => 'podcast:person',             'ok' => $personsCount > 0,      'count' => $personsCount],
-    ['label' => 'podcast:location',           'ok' => $locationsCount > 0,    'count' => $locationsCount],
+    ['label' => 'podcast:location',           'ok' => $hasLocation,           'count' => $locationsCount ?: null],
     ['label' => 'podcast:season / episode',   'ok' => $numberedCount > 0,     'count' => $numberedCount],
-    ['label' => 'podcast:license',            'ok' => !empty($podcast['license'])],
+    ['label' => 'podcast:license',            'ok' => !empty($podcast['license']), 'detail' => !empty($podcast['license']) ? (string)$podcast['license'] : null],
     ['label' => __('pd_p20_ep_art', 'Artwork por episodio'), 'ok' => $epCoversCount > 0, 'count' => $epCoversCount],
     ['label' => __('pd_p20_fedi', 'Fediverso (ActivityPub)'), 'ok' => !empty($podcast['federate'])],
   ];
@@ -235,18 +295,17 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     'last_ts'         => $lastTs,
     'days_since_last' => $daysSinceLast,
     'years_active'    => $yearsActive,
-    'total_bytes'     => $totalBytes,
-    'avg_bytes'       => $avgBytes,
-    'min_bytes'       => $minBytes ?? 0,
-    'max_bytes'       => $maxBytes,
-    'avg_bitrate'     => $avgBitrate,
-    'bitrate_buckets' => $bitrateBuckets,
+    'size_buckets'    => $sizeBuckets,
+    'quality_buckets' => $qualityBuckets,
     'mime_counts'     => $mimeCounts,
+    'hosting_counts'  => $hostingCounts,
+    'prefix_counts'   => $prefixCounts,
     'type_counts'     => $typeCounts,
     'explicit_counts' => $explicitCounts,
     'weekday_counts'  => $weekdayCounts,
     'month_counts'    => $monthCounts,
     'season_stats'    => $seasonStats,
+    'year_counts'     => $yearCounts,
     'day_heatmap'     => $dayHeatmap,
     'word_cloud'      => $wordCloud,
     'badges'          => $badges,
@@ -278,6 +337,14 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     echo '</div>';
     return;
   }
+
+  // Cargar fila completa del podcast (analytics.php solo selecciona id, slug, title)
+  try {
+    $fullPod = kp_one("SELECT * FROM podcasts WHERE id = ?", [(int)$selectedPodcast['id']]);
+    if ($fullPod) {
+      $selectedPodcast = $fullPod;
+    }
+  } catch (Throwable $e) {}
 
   try {
     $allEpisodes = kp_q(
@@ -311,6 +378,12 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     : ($pd['days_since_last'] <= 120 ? __('pd_status_regular', 'Pausado') : __('pd_status_inactive', 'Inactivo'));
   $statusColor = $pd['days_since_last'] <= 35 ? '#10b981' : ($pd['days_since_last'] <= 120 ? '#f59e0b' : 'var(--text-3)');
 
+  $availableYears = !empty($pd['year_counts']) ? array_keys($pd['year_counts']) : [(int)date('Y')];
+  $maxYearCount = !empty($pd['year_counts']) ? max($pd['year_counts']) : 1;
+  $maxWeekday = !empty($pd['weekday_counts']) ? max($pd['weekday_counts']) : 1;
+  $maxMonth = !empty($pd['month_counts']) ? max($pd['month_counts']) : 1;
+  $maxSeason = !empty($pd['season_stats']) ? max(array_column($pd['season_stats'], 'count')) : 1;
+
   ?>
   <style>
     .pd-hero { display:flex; gap:20px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
@@ -322,18 +395,29 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     .pd-kpi-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:14px; margin-top:20px; }
     .pd-kpi-box { background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px 16px; display:flex; align-items:center; gap:12px; }
     .pd-kpi-pill { background:var(--accent); color:#fff; font-weight:800; font-size:15px; padding:6px 12px; border-radius:999px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-    .pd-heatmap { display:grid; grid-template-columns:repeat(53, minmax(0, 1fr)); gap:3px; margin-top:10px; }
+    .pd-years-strip { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; margin-bottom:14px; }
+    .pd-year-btn { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; border:1px solid var(--border); background:var(--surface-2); color:var(--text-2); font-size:12.5px; font-weight:600; cursor:pointer; transition:all .15s; }
+    .pd-year-btn:hover { border-color:var(--accent); color:var(--text-1); }
+    .pd-year-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .pd-year-btn .pd-ycnt { font-size:11px; opacity:.85; }
+    .pd-heatmap { display:grid; grid-template-columns:repeat(53, minmax(0, 1fr)); gap:3px; margin-top:8px; }
     .pd-hm-col { display:grid; grid-template-rows:repeat(7, 11px); gap:3px; }
     .pd-hm-cell { border-radius:2px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.03); }
     .pd-hm-l1 { background:rgba(124,92,255,0.38); }
     .pd-hm-l2 { background:rgba(124,92,255,0.68); }
     .pd-hm-l3 { background:var(--accent); }
+    .pd-3col { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:24px; }
+    .pd-pill-list { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+    .pd-pill-row { display:flex; align-items:center; gap:10px; font-size:13.5px; }
+    .pd-pill { min-width:56px; text-align:center; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; color:#fff; background:rgba(124,92,255,0.45); font-variant-numeric:tabular-nums; flex-shrink:0; }
+    .pd-pill.top { background:var(--accent); }
     .pd-wordcloud { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:baseline; line-height:1.35; padding:8px 0; }
     .pd-word { display:inline-block; color:var(--text-1); font-weight:700; transition:color .15s; }
     .pd-word:hover { color:var(--accent); }
     .pd-p20-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
     .pd-p20-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); font-size:12.5px; }
     .pd-p20-item.off { opacity:.55; }
+    @media (max-width:900px) { .pd-3col { grid-template-columns:1fr; } }
     @media (max-width:768px) { .pd-heatmap { overflow-x:auto; grid-template-columns:repeat(53, 10px); } }
   </style>
 
@@ -412,153 +496,249 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     </div>
   </div>
 
-  <!-- Calendario (Heatmap 52 semanas) -->
+  <!-- Calendario con selector y comparativa por años -->
   <div class="card card-lg" style="padding:24px;margin-bottom:20px">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
       <div>
         <div class="card-title"><?= __('pd_calendar_title', 'Calendario de publicación') ?></div>
-        <div class="help" style="margin-top:4px"><?= __('pd_calendar_sub', 'Actividad de los últimos 12 meses (52 semanas)') ?></div>
+        <div class="help" style="margin-top:4px"><?= __('pd_calendar_years_sub', 'Selecciona un año para comparar la frecuencia de publicación') ?></div>
       </div>
     </div>
-    <div class="pd-heatmap" aria-label="Activity heatmap">
-      <?php
-        $endMonday = strtotime('monday this week');
-        $startDay = strtotime('-52 weeks', $endMonday);
-        for ($w = 0; $w < 53; $w++) {
-          echo '<div class="pd-hm-col">';
-          for ($d = 0; $d < 7; $d++) {
-            $cellTs = strtotime("+$w weeks +$d days", $startDay);
-            $key = date('Y-m-d', $cellTs);
-            $cnt = $pd['day_heatmap'][$key] ?? 0;
-            $cls = $cnt >= 3 ? 'pd-hm-l3' : ($cnt === 2 ? 'pd-hm-l2' : ($cnt === 1 ? 'pd-hm-l1' : ''));
-            $tip = $key . ($cnt > 0 ? " · $cnt ep." : '');
-            echo '<div class="pd-hm-cell ' . $cls . '" title="' . e($tip) . '"></div>';
-          }
-          echo '</div>';
-        }
+
+    <div class="pd-years-strip" id="pd-year-tabs">
+      <?php foreach ($availableYears as $idx => $yr):
+        $yc = (int)($pd['year_counts'][$yr] ?? 0);
       ?>
+        <button type="button" class="pd-year-btn <?= $idx === 0 ? 'active' : '' ?>" data-pd-year="<?= (int)$yr ?>">
+          <span><?= (int)$yr ?></span>
+          <span class="pd-ycnt">(<?= $yc ?>)</span>
+        </button>
+      <?php endforeach; ?>
     </div>
+
+    <?php foreach ($availableYears as $idx => $yr):
+      $jan1 = strtotime("$yr-01-01");
+      $dowJan1 = (int)date('N', $jan1); // 1=Mon..7=Sun
+      $startMonday = strtotime('-' . ($dowJan1 - 1) . ' days', $jan1);
+    ?>
+      <div class="pd-heatmap-wrap" data-pd-heatmap-year="<?= (int)$yr ?>" style="<?= $idx === 0 ? '' : 'display:none;' ?>">
+        <div class="pd-heatmap" aria-label="Activity heatmap <?= (int)$yr ?>">
+          <?php
+            for ($w = 0; $w < 53; $w++) {
+              echo '<div class="pd-hm-col">';
+              for ($d = 0; $d < 7; $d++) {
+                $cellTs = strtotime("+$w weeks +$d days", $startMonday);
+                $cellYear = (int)date('Y', $cellTs);
+                if ($cellYear !== (int)$yr) {
+                  echo '<div class="pd-hm-cell" style="opacity:0.2"></div>';
+                  continue;
+                }
+                $key = date('Y-m-d', $cellTs);
+                $cnt = $pd['day_heatmap'][$key] ?? 0;
+                $cls = $cnt >= 3 ? 'pd-hm-l3' : ($cnt === 2 ? 'pd-hm-l2' : ($cnt === 1 ? 'pd-hm-l1' : ''));
+                $tip = $key . ($cnt > 0 ? " · $cnt ep." : '');
+                echo '<div class="pd-hm-cell ' . $cls . '" title="' . e($tip) . '"></div>';
+              }
+              echo '</div>';
+            }
+          ?>
+        </div>
+      </div>
+    <?php endforeach; ?>
+
+    <!-- Comparativa rápida por años -->
+    <?php if (count($pd['year_counts']) > 1): ?>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:10px 18px">
+        <?php foreach ($pd['year_counts'] as $yr => $yc): ?>
+          <div class="pd-pill-row">
+            <span class="pd-pill <?= $yc === $maxYearCount ? 'top' : '' ?>"><?= (int)$yr ?></span>
+            <span><?= (int)$yc ?> <?= __('pd_kpi_episodes', 'episodios') ?></span>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
   </div>
 
-  <!-- Día de la semana + Mes + Temporadas -->
-  <div class="stats-two-col" style="margin-bottom:20px">
-    <div class="stats-col">
-      <div class="card card-lg" style="padding:24px">
+  <!-- Día de la semana, Mes y Temporadas (3 columnas estilo PodcastDetails) -->
+  <div class="card card-lg" style="padding:24px;margin-bottom:20px">
+    <div class="pd-3col">
+      <div>
         <div class="card-title"><?= __('pd_weekday_title', 'Día de la semana') ?></div>
-        <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_weekday_sub', 'Distribución de publicaciones por día') ?></div>
-        <div class="col" style="gap:10px">
-          <?php foreach ($pd['weekday_counts'] as $dow => $cnt):
-            echo kp_stat_bar_row($weekdayNames[$dow], (int)$cnt, $epCount);
-          endforeach; ?>
+        <div class="pd-pill-list">
+          <?php foreach ($pd['weekday_counts'] as $dow => $cnt): ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= ($cnt > 0 && $cnt === $maxWeekday) ? 'top' : '' ?>"><?= e($weekdayNames[$dow]) ?></span>
+              <span><?= number_format((int)$cnt) ?> <?= __('pd_kpi_episodes', 'episodios') ?></span>
+            </div>
+          <?php endforeach; ?>
         </div>
       </div>
 
-      <div class="card card-lg" style="padding:24px">
-        <div class="card-title"><?= __('pd_seasons_title', 'Temporadas') ?></div>
-        <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_seasons_sub', 'Episodios y duración acumulada por temporada') ?></div>
-        <div class="col" style="gap:10px">
-          <?php foreach (array_slice($pd['season_stats'], 0, 10, true) as $sName => $sInfo):
-            echo kp_stat_bar_row((string)$sName, (int)$sInfo['count'], $epCount, null, null, kp_pd_format_duration((int)$sInfo['duration']));
-          endforeach; ?>
-        </div>
-      </div>
-    </div>
-
-    <div class="stats-col">
-      <div class="card card-lg" style="padding:24px">
+      <div>
         <div class="card-title"><?= __('pd_month_title', 'Mes del año') ?></div>
-        <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_month_sub', 'Estacionalidad histórica por mes') ?></div>
-        <div class="col" style="gap:10px">
-          <?php foreach ($pd['month_counts'] as $m => $cnt):
-            echo kp_stat_bar_row($monthNames[$m], (int)$cnt, $epCount);
-          endforeach; ?>
+        <div class="pd-pill-list">
+          <?php foreach ($pd['month_counts'] as $m => $cnt): ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= ($cnt > 0 && $cnt === $maxMonth) ? 'top' : '' ?>"><?= e($monthNames[$m]) ?></span>
+              <span><?= number_format((int)$cnt) ?> <?= __('pd_kpi_episodes', 'episodios') ?></span>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+
+      <div>
+        <div class="card-title"><?= __('pd_seasons_title', 'Temporadas') ?></div>
+        <div class="pd-pill-list">
+          <?php if (empty($pd['season_stats'])): ?>
+            <div class="muted" style="font-size:13px"><?= __('pd_no_season', 'Sin temporadas configuradas') ?></div>
+          <?php else: foreach ($pd['season_stats'] as $sInfo): ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= ($sInfo['count'] > 0 && $sInfo['count'] === $maxSeason) ? 'top' : '' ?>"><?= (int)$sInfo['count'] ?></span>
+              <span><?= e($sInfo['label']) ?></span>
+            </div>
+          <?php endforeach; endif; ?>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Nube de palabras + Tipos & Explícito -->
-  <div class="stats-two-col" style="margin-bottom:20px">
-    <div class="stats-col">
-      <div class="card card-lg" style="padding:24px">
-        <div class="card-title"><?= __('pd_wordcloud_title', 'Nube de palabras en títulos') ?></div>
-        <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_wordcloud_sub', 'Términos más repetidos en los títulos de episodios') ?></div>
-        <?php if (empty($pd['word_cloud'])): ?>
-          <div class="muted" style="padding:18px 0"><?= __('pd_no_words', 'Sin suficientes palabras para analizar.') ?></div>
-        <?php else:
-          $maxW = max($pd['word_cloud']);
-          $minW = min($pd['word_cloud']);
-          $span = max(1, $maxW - $minW);
+  <!-- Nube de palabras -->
+  <div class="card card-lg" style="padding:24px;margin-bottom:20px">
+    <div class="card-title"><?= __('pd_wordcloud_title', 'Nube de palabras en títulos') ?></div>
+    <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_wordcloud_sub', 'Términos más repetidos en los títulos de episodios') ?></div>
+    <?php if (empty($pd['word_cloud'])): ?>
+      <div class="muted" style="padding:18px 0"><?= __('pd_no_words', 'Sin suficientes palabras para analizar.') ?></div>
+    <?php else:
+      $maxW = max($pd['word_cloud']);
+      $minW = min($pd['word_cloud']);
+      $span = max(1, $maxW - $minW);
+    ?>
+      <div class="pd-wordcloud">
+        <?php foreach ($pd['word_cloud'] as $word => $cnt):
+          $scale = ($cnt - $minW) / $span;
+          $px = (int)round(13 + $scale * 17);
+          $opacity = round(0.65 + $scale * 0.35, 2);
         ?>
-          <div class="pd-wordcloud">
-            <?php foreach ($pd['word_cloud'] as $word => $cnt):
-              $scale = ($cnt - $minW) / $span;
-              $px = (int)round(13 + $scale * 17);
-              $opacity = round(0.65 + $scale * 0.35, 2);
+          <span class="pd-word" style="font-size:<?= $px ?>px;opacity:<?= $opacity ?>" title="<?= e($word . ': ' . $cnt) ?>"><?= e($word) ?></span>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </div>
+
+  <!-- Tipos, Explícito, Tamaño, Calidad, Formato, Hosting y Prefijos (estilo PodcastDetails) -->
+  <div class="card card-lg" style="padding:24px;margin-bottom:20px">
+    <div class="pd-3col">
+      <div>
+        <div class="card-title"><?= __('pd_types_only_title', 'Tipos') ?></div>
+        <div class="pd-pill-list">
+          <?php
+            $typeLabels = ['full' => 'Full', 'trailer' => 'Trailer', 'bonus' => 'Bonus'];
+            $maxType = max(1, max($pd['type_counts']));
+            foreach ($pd['type_counts'] as $t => $cnt):
+              if ($cnt <= 0 && $t !== 'full') continue;
+              $pct = round(100 * $cnt / $epCount, 1);
+          ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= $cnt === $maxType ? 'top' : '' ?>"><?= $pct ?>%</span>
+              <span><?= e($typeLabels[$t] ?? ucfirst($t)) ?></span>
+            </div>
+          <?php endforeach; ?>
+        </div>
+
+        <div class="card-title" style="margin-top:22px"><?= __('pd_audio_quality_only', 'Calidad de audio') ?></div>
+        <div class="pd-pill-list">
+          <?php
+            $qTotal = max(1, array_sum($pd['quality_buckets']));
+            $maxQ = !empty($pd['quality_buckets']) ? max($pd['quality_buckets']) : 0;
+            foreach ($pd['quality_buckets'] as $qLabel => $cnt):
+              $pct = round(100 * $cnt / $qTotal, 1);
+          ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= $cnt === $maxQ ? 'top' : '' ?>"><?= $pct ?>%</span>
+              <span><?= e($qLabel) ?></span>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+
+      <div>
+        <div class="card-title"><?= __('pd_explicit_only_title', 'Explícito') ?></div>
+        <div class="pd-pill-list">
+          <?php
+            $expLabels = ['clean' => __('pd_explicit_clean', 'Clean'), 'explicit' => __('pd_explicit_yes', 'Explicit')];
+            $maxExp = max(1, max($pd['explicit_counts']));
+            foreach ($pd['explicit_counts'] as $k => $cnt):
+              $pct = round(100 * $cnt / $epCount, 1);
+          ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= $cnt === $maxExp ? 'top' : '' ?>"><?= $pct ?>%</span>
+              <span><?= e($expLabels[$k]) ?></span>
+            </div>
+          <?php endforeach; ?>
+        </div>
+
+        <div class="card-title" style="margin-top:22px"><?= __('pd_audio_type_only', 'Tipo de audio') ?></div>
+        <div class="pd-pill-list">
+          <?php
+            $mTotal = max(1, array_sum($pd['mime_counts']));
+            $maxM = !empty($pd['mime_counts']) ? max($pd['mime_counts']) : 0;
+            foreach ($pd['mime_counts'] as $mime => $cnt):
+              $pct = round(100 * $cnt / $mTotal, 1);
+          ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= $cnt === $maxM ? 'top' : '' ?>"><?= $pct ?>%</span>
+              <span><?= e($mime) ?></span>
+            </div>
+          <?php endforeach; ?>
+        </div>
+
+        <?php if (!empty($pd['prefix_counts'])): ?>
+          <div class="card-title" style="margin-top:22px"><?= __('pd_prefixes_title', 'Prefijos') ?></div>
+          <div class="pd-pill-list">
+            <?php
+              $pTotal = max(1, array_sum($pd['prefix_counts']));
+              foreach ($pd['prefix_counts'] as $pref => $cnt):
+                $pct = round(100 * $cnt / $pTotal, 1);
             ?>
-              <span class="pd-word" style="font-size:<?= $px ?>px;opacity:<?= $opacity ?>" title="<?= e($word . ': ' . $cnt) ?>"><?= e($word) ?></span>
+              <div class="pd-pill-row">
+                <span class="pd-pill top"><?= $pct ?>%</span>
+                <span><?= e($pref) ?></span>
+              </div>
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
       </div>
-    </div>
 
-    <div class="stats-col">
-      <div class="card card-lg" style="padding:24px">
-        <div class="card-title"><?= __('pd_types_title', 'Tipos y clasificación') ?></div>
-        <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_types_sub', 'Formato editorial y etiqueta explícita') ?></div>
-        <div class="col" style="gap:10px;margin-bottom:18px">
-          <?php
-            $typeLabels = ['full' => __('pd_type_full', 'Completo (Full)'), 'trailer' => __('pd_type_trailer', 'Tráiler'), 'bonus' => __('pd_type_bonus', 'Extra (Bonus)')];
-            foreach ($pd['type_counts'] as $t => $cnt) {
-              if ($cnt > 0 || $t === 'full') echo kp_stat_bar_row($typeLabels[$t] ?? ucfirst($t), (int)$cnt, $epCount);
-            }
-          ?>
-        </div>
-        <div style="border-top:1px solid var(--border);padding-top:14px" class="col" style="gap:10px">
-          <?php
-            echo kp_stat_bar_row(__('pd_explicit_clean', 'Apto para todos (Clean)'), (int)$pd['explicit_counts']['clean'], $epCount);
-            echo kp_stat_bar_row(__('pd_explicit_yes', 'Explícito'), (int)$pd['explicit_counts']['explicit'], $epCount);
-          ?>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Audio: Tamaño, Calidad y Tipo -->
-  <div class="stats-two-col" style="margin-bottom:20px">
-    <div class="stats-col">
-      <div class="card card-lg" style="padding:24px">
+      <div>
         <div class="card-title"><?= __('pd_audio_size_title', 'Tamaño del audio') ?></div>
-        <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_audio_size_sub', 'Peso total y promedio de los archivos multimedia') ?></div>
-        <div class="stat-grid" style="grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">
-          <?= stat_card(__('pd_size_total', 'Total acumulado'), kp_pd_format_bytes($pd['total_bytes']), '') ?>
-          <?= stat_card(__('pd_size_avg', 'Promedio / episodio'), kp_pd_format_bytes($pd['avg_bytes']), '') ?>
-          <?= stat_card(__('pd_size_min', 'Más ligero'), kp_pd_format_bytes($pd['min_bytes']), '') ?>
-          <?= stat_card(__('pd_size_max', 'Más pesado'), kp_pd_format_bytes($pd['max_bytes']), '') ?>
-        </div>
-      </div>
-    </div>
-
-    <div class="stats-col">
-      <div class="card card-lg" style="padding:24px">
-        <div class="card-title"><?= __('pd_audio_quality_title', 'Calidad y formato de audio') ?></div>
-        <div class="help" style="margin-top:4px;margin-bottom:14px">
-          <?= __('pd_audio_quality_sub', 'Bitrate estimado promedio:') ?> <strong><?= $pd['avg_bitrate'] > 0 ? ($pd['avg_bitrate'] . ' kbps') : '—' ?></strong>
-        </div>
-        <div class="col" style="gap:10px;margin-bottom:16px">
+        <div class="pd-pill-list">
           <?php
-            $qTotal = max(1, array_sum($pd['bitrate_buckets']));
-            foreach ($pd['bitrate_buckets'] as $bLabel => $cnt) {
-              if ($cnt > 0) echo kp_stat_bar_row($bLabel, (int)$cnt, $qTotal);
-            }
+            $sTotal = max(1, array_sum($pd['size_buckets']));
+            $maxS = !empty($pd['size_buckets']) ? max($pd['size_buckets']) : 0;
+            foreach ($pd['size_buckets'] as $sb => $cnt):
+              $pct = round(100 * $cnt / $sTotal, 1);
           ?>
+            <div class="pd-pill-row">
+              <span class="pd-pill <?= $cnt === $maxS ? 'top' : '' ?>"><?= $pct ?>%</span>
+              <span><?= e($sb) ?></span>
+            </div>
+          <?php endforeach; ?>
         </div>
-        <?php if (!empty($pd['mime_counts'])): ?>
-          <div style="border-top:1px solid var(--border);padding-top:14px" class="col">
-            <?php foreach ($pd['mime_counts'] as $mime => $cnt):
-              echo kp_stat_bar_row($mime, (int)$cnt, $epCount);
-            endforeach; ?>
+
+        <?php if (!empty($pd['hosting_counts'])): ?>
+          <div class="card-title" style="margin-top:22px"><?= __('pd_hosting_title', 'Hosting') ?></div>
+          <div class="pd-pill-list">
+            <?php
+              $hTotal = max(1, array_sum($pd['hosting_counts']));
+              $maxH = max($pd['hosting_counts']);
+              foreach (array_slice($pd['hosting_counts'], 0, 5, true) as $host => $cnt):
+                $pct = round(100 * $cnt / $hTotal, 1);
+            ?>
+              <div class="pd-pill-row">
+                <span class="pd-pill <?= $cnt === $maxH ? 'top' : '' ?>"><?= $pct ?>%</span>
+                <span style="word-break:break-all"><?= e($host) ?></span>
+              </div>
+            <?php endforeach; ?>
           </div>
         <?php endif; ?>
       </div>
@@ -574,7 +754,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
         <div class="pd-p20-item <?= $f['ok'] ? '' : 'off' ?>">
           <span style="font-weight:600"><?= e($f['label']) ?></span>
           <?php if ($f['ok']): ?>
-            <span style="color:#10b981;font-weight:700"><?= isset($f['count']) ? ('✓ ' . (int)$f['count']) : '✓' ?></span>
+            <span style="color:#10b981;font-weight:700">✓<?= isset($f['count']) ? (' ' . (int)$f['count']) : (!empty($f['detail']) ? (' ' . e($f['detail'])) : '') ?></span>
           <?php else: ?>
             <span class="muted">—</span>
           <?php endif; ?>
@@ -583,6 +763,21 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     </div>
   </div>
 
+  <script>
+  (function() {
+    const btns = document.querySelectorAll('[data-pd-year]');
+    const wraps = document.querySelectorAll('[data-pd-heatmap-year]');
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const y = btn.getAttribute('data-pd-year');
+        btns.forEach(b => b.classList.toggle('active', b === btn));
+        wraps.forEach(w => {
+          w.style.display = (w.getAttribute('data-pd-heatmap-year') === y) ? '' : 'none';
+        });
+      });
+    });
+  })();
+  </script>
   <?php
   echo '</div>';
 }
