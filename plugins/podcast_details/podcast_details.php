@@ -279,13 +279,17 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     return;
   }
 
-  $episodes = kp_q(
-    "SELECT id, slug, title, season, number, ep_type, parental, audio_url, audio_bytes, audio_mime, duration_secs, cover, location_name, lat, transcript_url, chapters_url, persons_json, status, published_at, created_at
-       FROM episodes
-      WHERE podcast_id = ? AND COALESCE(status, 'published') = 'published'
-      ORDER BY COALESCE(published_at, created_at) DESC",
-    [(int)$selectedPodcast['id']]
-  );
+  try {
+    $allEpisodes = kp_q(
+      "SELECT * FROM episodes WHERE podcast_id = ? ORDER BY id DESC",
+      [(int)$selectedPodcast['id']]
+    );
+    $episodes = array_values(array_filter($allEpisodes, function ($ep) {
+      return ($ep['status'] ?? 'published') === 'published';
+    }));
+  } catch (Throwable $e) {
+    $episodes = [];
+  }
 
   $pd = kp_podcast_details_compute($selectedPodcast, $episodes);
   $epCount = max(1, $pd['ep_count']);
