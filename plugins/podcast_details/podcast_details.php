@@ -88,6 +88,20 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
   $dayHeatmap = [];
   $dayEpisodes = [];
   $wordCounts = [];
+  $castMap = [];
+
+  if (!empty($podcast['publisher'])) {
+    $pubName = trim((string)$podcast['publisher']);
+    $k = mb_strtolower($pubName, 'UTF-8');
+    $castMap[$k] = ['name' => $pubName, 'role' => 'publisher', 'avatar' => '', 'url' => '', 'count' => 0, 'channel' => true];
+  }
+  if (!empty($podcast['author'])) {
+    $authName = trim((string)$podcast['author']);
+    $k = mb_strtolower($authName, 'UTF-8');
+    if (!isset($castMap[$k])) {
+      $castMap[$k] = ['name' => $authName, 'role' => 'host', 'avatar' => '', 'url' => '', 'count' => 0, 'channel' => true];
+    }
+  }
 
   $firstTs = null;
   $lastTs = null;
@@ -211,7 +225,44 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     if (!empty($ep['transcript_url'])) $transcriptsCount++;
     if (!empty($ep['cover']) && $ep['cover'] !== ($podcast['cover'] ?? '')) $epCoversCount++;
     if (!empty($ep['season']) || !empty($ep['number'])) $numberedCount++;
-    if (!empty($ep['persons_json']) && $ep['persons_json'] !== '[]') $personsCount++;
+    if (!empty($ep['persons_json']) && $ep['persons_json'] !== '[]') {
+      $personsCount++;
+      $epPersons = json_decode((string)$ep['persons_json'], true);
+      if (is_array($epPersons)) {
+        $seenEp = [];
+        foreach ($epPersons as $pj) {
+          $pName = trim((string)($pj['name'] ?? ''));
+          if ($pName === '') continue;
+          $pk = mb_strtolower($pName, 'UTF-8');
+          if (isset($seenEp[$pk])) continue;
+          $seenEp[$pk] = true;
+          if (!isset($castMap[$pk])) {
+            $castMap[$pk] = [
+              'name' => $pName,
+              'role' => trim((string)($pj['role'] ?? 'guest')),
+              'avatar' => trim((string)($pj['avatar'] ?? '')),
+              'url' => trim((string)($pj['url'] ?? '')),
+              'count' => 0,
+              'channel' => false,
+            ];
+          } else {
+            if ($castMap[$pk]['avatar'] === '' && !empty($pj['avatar'])) $castMap[$pk]['avatar'] = trim((string)$pj['avatar']);
+            if ($castMap[$pk]['url'] === '' && !empty($pj['url'])) $castMap[$pk]['url'] = trim((string)$pj['url']);
+          }
+          $castMap[$pk]['count']++;
+        }
+      }
+    } elseif (!empty($ep['guest'])) {
+      $gName = trim((string)$ep['guest']);
+      if ($gName !== '') {
+        $personsCount++;
+        $gk = mb_strtolower($gName, 'UTF-8');
+        if (!isset($castMap[$gk])) {
+          $castMap[$gk] = ['name' => $gName, 'role' => 'guest', 'avatar' => '', 'url' => '', 'count' => 0, 'channel' => false];
+        }
+        $castMap[$gk]['count']++;
+      }
+    }
     if (!empty($ep['location_name']) || !empty($ep['lat'])) $locationsCount++;
 
     $titleClean = mb_strtolower((string)($ep['title'] ?? ''), 'UTF-8');
@@ -311,6 +362,7 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     'day_heatmap'     => $dayHeatmap,
     'day_episodes'    => $dayEpisodes,
     'word_cloud'      => $wordCloud,
+    'cast'            => array_values($castMap),
     'badges'          => $badges,
     'p20_features'    => $p20Features,
   ];
@@ -424,6 +476,10 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     .pd-p20-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
     .pd-p20-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); font-size:12.5px; }
     .pd-p20-item.off { opacity:.55; }
+    .pd-cast-grid { display:flex; flex-wrap:wrap; gap:26px 32px; align-items:flex-end; padding-top:6px; }
+    .pd-cast-item { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; min-width:84px; }
+    .pd-cast-avatar { border-radius:50%; border:2px solid var(--accent); object-fit:cover; background:var(--surface-2); display:flex; align-items:center; justify-content:center; overflow:hidden; color:var(--text-3); }
+    .pd-cast-name { font-size:13.5px; font-weight:700; color:var(--text-1); }
     @media (max-width:768px) { .pd-cal-row { overflow-x:auto; } .pd-heatmap { min-width:580px; } }
   </style>
 
@@ -759,6 +815,36 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     <?php endif; ?>
   </div>
 
+  <?php if (!empty($pd['cast'])): ?>
+  <!-- Cast / Personas participantes -->
+  <div class="card card-lg" style="padding:24px;margin-bottom:20px">
+    <div class="card-title"><?= __('pd_cast_title', 'Participantes (Cast)') ?></div>
+    <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_cast_sub', 'Presentadores, editores, autores e invitados detectados en el podcast') ?></div>
+    <div class="pd-cast-grid">
+      <?php foreach ($pd['cast'] as $person):
+        $isChannelOnly = !empty($person['channel']) && (int)$person['count'] === 0;
+        $pct = $isChannelOnly ? 100 : max(1, (int)round(100 * (int)$person['count'] / $epCount));
+        $badgeText = $isChannelOnly ? 'Full' : ($pct . '%');
+        $isTop = $pct >= 50 || $isChannelOnly;
+        $avatarSize = $pct >= 80 ? 84 : ($pct >= 30 ? 72 : 58);
+        $avatarSrc = $person['avatar'];
+      ?>
+        <div class="pd-cast-item" title="<?= e($person['name'] . ($person['role'] ? ' (' . $person['role'] . ')' : '')) ?>">
+          <div class="pd-cast-avatar" style="width:<?= $avatarSize ?>px;height:<?= $avatarSize ?>px;">
+            <?php if ($avatarSrc !== ''): ?>
+              <img src="<?= e($avatarSrc) ?>" alt="<?= e($person['name']) ?>" style="width:100%;height:100%;object-fit:cover;">
+            <?php else: ?>
+              <svg width="<?= (int)round($avatarSize * 0.55) ?>" height="<?= (int)round($avatarSize * 0.55) ?>" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+            <?php endif; ?>
+          </div>
+          <div class="pd-cast-name"><?= e($person['name']) ?></div>
+          <span class="pd-pill <?= $isTop ? 'top' : '' ?>"><?= e($badgeText) ?></span>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <!-- Funciones Podcasting 2.0 -->
   <div class="card card-lg" style="padding:24px">
     <div class="card-title"><?= __('pd_p20_title', 'Funciones Podcasting 2.0') ?></div>
@@ -768,7 +854,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
         <div class="pd-p20-item <?= $f['ok'] ? '' : 'off' ?>">
           <span style="font-weight:600"><?= e($f['label']) ?></span>
           <?php if ($f['ok']): ?>
-            <span style="color:#10b981;font-weight:700">✓<?= isset($f['count']) ? (' ' . (int)$f['count']) : (!empty($f['detail']) ? (' ' . e($f['detail'])) : '') ?></span>
+            <span style="color:#10b981;font-weight:700">✓</span>
           <?php else: ?>
             <span class="muted">—</span>
           <?php endif; ?>

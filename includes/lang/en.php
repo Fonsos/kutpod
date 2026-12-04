@@ -913,6 +913,8 @@ return [
     'pd_audio_type_only' => 'Audio Type',
     'pd_prefixes_title' => 'Prefixes',
     'pd_hosting_title' => 'Hosting',
+    'pd_cast_title' => 'Cast',
+    'pd_cast_sub' => 'Hosts, publishers, authors, and guests across episodes',
     'pd_audio_quality_sub' => 'Average estimated bitrate:',
     'pd_p20_title' => 'Podcasting 2.0 Features',
     'pd_p20_sub' => 'Modern tags and capabilities detected in feed and episodes',
