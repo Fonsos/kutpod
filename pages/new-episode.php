@@ -52,6 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = kp_db();
     $deletedTitle = $ep['title'];
     $pdo->prepare("DELETE FROM episodes WHERE id = ?")->execute([$ep['id']]);
+    kp_safe_delete_media_file($ep['cover'] ?? null, (int)$ep['id']);
+    kp_safe_delete_media_file($ep['transcript_url'] ?? null, (int)$ep['id']);
+    kp_safe_delete_media_file($ep['chapters_url'] ?? null, (int)$ep['id']);
     
     // Auto-renumber subsequent episodes in the same season
     $pdo->prepare("UPDATE episodes SET number = number - 1 WHERE podcast_id = ? AND season = ? AND number > ?")->execute([$ep['podcast_id'], $ep['season'], $ep['number']]);
@@ -119,6 +122,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $dest = __DIR__ . '/../media/chapters/' . $p['id'] . '/ep_' . $slug . '.json';
           @mkdir(dirname($dest), 0775, true);
           if (move_uploaded_file($_FILES['chapters']['tmp_name'], $dest)) {
+              $chapters_url = '/media/chapters/' . $p['id'] . '/ep_' . $slug . '.json';
+          }
+      }
+  } elseif (!empty($_POST['chapters_builder_present'])) {
+      $rawChaps = json_decode((string)($_POST['chapters_builder_json'] ?? '[]'), true);
+      if (is_array($rawChaps)) {
+          $validChaps = [];
+          foreach ($rawChaps as $rc) {
+              $cTitle = trim((string)($rc['title'] ?? ''));
+              if ($cTitle === '') continue;
+              $timeStr = trim((string)($rc['time'] ?? '0:00'));
+              $parts = array_map('intval', explode(':', $timeStr));
+              $secs = 0;
+              if (count($parts) === 3) $secs = $parts[0] * 3600 + $parts[1] * 60 + $parts[2];
+              elseif (count($parts) === 2) $secs = $parts[0] * 60 + $parts[1];
+              elseif (count($parts) === 1) $secs = max(0, $parts[0]);
+              $item = ['startTime' => max(0, $secs), 'title' => $cTitle];
+              $cUrl = trim((string)($rc['url'] ?? ''));
+              $cImg = trim((string)($rc['img'] ?? ''));
+              if ($cUrl !== '' && filter_var($cUrl, FILTER_VALIDATE_URL)) $item['url'] = $cUrl;
+              if ($cImg !== '' && (str_starts_with($cImg, '/') || filter_var($cImg, FILTER_VALIDATE_URL))) $item['img'] = $cImg;
+              $validChaps[] = $item;
+          }
+          if (!empty($validChaps)) {
+              usort($validChaps, fn($a, $b) => $a['startTime'] <=> $b['startTime']);
+              $chapDest = __DIR__ . '/../media/chapters/' . $p['id'] . '/ep_' . $slug . '.json';
+              @mkdir(dirname($chapDest), 0775, true);
+              file_put_contents($chapDest, json_encode(['version' => '1.2.0', 'chapters' => $validChaps], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
               $chapters_url = '/media/chapters/' . $p['id'] . '/ep_' . $slug . '.json';
           }
       }
@@ -527,6 +558,31 @@ $title = $p['title'] . ' · ' . $epHeading;
             <div class="help" style="margin-top:6px">Spec: <a href="https://podcasting2.org/podcast-namespace/tags/chapters" target="_blank" style="color:var(--accent);text-decoration:none">podcasting2.org</a></div>
           </div>
         </div>
+
+        <?php
+          $existingChaps = [];
+          if (!empty($ep['chapters_url'])) {
+              $chapPath = __DIR__ . '/..' . parse_url((string)$ep['chapters_url'], PHP_URL_PATH);
+              if (is_file($chapPath)) {
+                  $cJson = json_decode((string)@file_get_contents($chapPath), true);
+                  if (!empty($cJson['chapters']) && is_array($cJson['chapters'])) {
+                      $existingChaps = $cJson['chapters'];
+                  }
+              }
+          }
+        ?>
+        <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+            <div>
+              <strong style="font-size:13.5px"><?= __('ep_chapters_visual', 'Editor visual de capítulos') ?></strong>
+              <div class="help"><?= __('ep_chapters_visual_help', 'Crea o edita capítulos sin subir JSON manualmente (tiempo, título, enlace e imagen opcionales).') ?></div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="kpAddChapterRow()">+ <?= __('ep_add_chapter', 'Añadir capítulo') ?></button>
+          </div>
+          <input type="hidden" name="chapters_builder_present" value="1">
+          <input type="hidden" name="chapters_builder_json" id="chapters_builder_json" value="[]">
+          <div id="kp-chapters-rows" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
       </section>
 
       <!-- 2.5 Avanzados -->
@@ -563,6 +619,62 @@ $title = $p['title'] . ' · ' . $epHeading;
 
 <script>
 const hasFFmpegServer = <?= $has_ffmpeg ? 'true' : 'false' ?>;
+
+(function initChapterBuilder() {
+  const container = document.getElementById('kp-chapters-rows');
+  const hiddenInput = document.getElementById('chapters_builder_json');
+  if (!container || !hiddenInput) return;
+
+  function fmtSec(sec) {
+    sec = Math.max(0, parseInt(sec || 0, 10));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return h > 0
+      ? (h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'))
+      : (String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'));
+  }
+
+  function syncJson() {
+    const rows = Array.from(container.querySelectorAll('.kp-chap-row')).map(row => ({
+      time: row.querySelector('[data-f="time"]').value.trim(),
+      title: row.querySelector('[data-f="title"]').value.trim(),
+      url: row.querySelector('[data-f="url"]').value.trim(),
+      img: row.querySelector('[data-f="img"]').value.trim()
+    })).filter(r => r.title !== '');
+    hiddenInput.value = JSON.stringify(rows);
+  }
+
+  window.kpAddChapterRow = function(data = {}) {
+    const row = document.createElement('div');
+    row.className = 'kp-chap-row';
+    row.style.cssText = 'display:grid;grid-template-columns:95px 1.4fr 1fr 1fr auto;gap:8px;align-items:center';
+    row.innerHTML = `
+      <input type="text" class="input" data-f="time" placeholder="00:00" value="${(data.time || '00:00').replace(/"/g, '&quot;')}" style="font-family:ui-monospace,monospace">
+      <input type="text" class="input" data-f="title" placeholder="Título del capítulo" value="${(data.title || '').replace(/"/g, '&quot;')}">
+      <input type="url" class="input" data-f="url" placeholder="URL (opcional)" value="${(data.url || '').replace(/"/g, '&quot;')}">
+      <input type="text" class="input" data-f="img" placeholder="Imagen URL (opcional)" value="${(data.img || '').replace(/"/g, '&quot;')}">
+      <button type="button" class="btn btn-sm btn-ghost" title="Eliminar" onclick="this.closest('.kp-chap-row').remove();window.kpSyncChapters();">✕</button>
+    `;
+    row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', syncJson));
+    container.appendChild(row);
+    syncJson();
+  };
+  window.kpSyncChapters = syncJson;
+
+  const initialChaps = <?= json_encode($existingChaps ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+  if (Array.isArray(initialChaps) && initialChaps.length) {
+    initialChaps.forEach(c => window.kpAddChapterRow({
+      time: fmtSec(c.startTime || 0),
+      title: c.title || '',
+      url: c.url || '',
+      img: c.img || ''
+    }));
+  }
+
+  const form = container.closest('form');
+  if (form) form.addEventListener('submit', syncJson);
+})();
 
 // Slug en vivo para el permalink
 let manualSlug = <?= $ep ? 'true' : 'false' ?>;

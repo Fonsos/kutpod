@@ -23,6 +23,15 @@ require_once __DIR__ . '/includes/cache.php';
 
 kp_csrf_ensure_session();
 
+// Control de acceso por IP al panel admin (si está configurado)
+$adminIpAllowlist = trim((string)kp_setting('admin_ip_allowlist', ''));
+if ($adminIpAllowlist !== '' && !kp_ip_in_allowlist(kp_client_ip(), $adminIpAllowlist)) {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo '403 Forbidden · IP not authorized for admin panel.';
+    exit;
+}
+
 // Cambio explícito de idioma
 if (isset($_GET['lang']) && in_array($_GET['lang'], ['es', 'en'], true)) {
     kp_set_lang($_GET['lang']);

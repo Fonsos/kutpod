@@ -221,7 +221,14 @@ function kp_update_download(string $zipUrl): array {
     return ['error' => "Error al descargar el ZIP (HTTP $http). $err"];
   }
 
-  return ['path' => $destPath, 'size' => filesize($destPath)];
+  $sha256 = hash_file('sha256', $destPath) ?: '';
+  $expectedSha = strtolower(trim((string)kp_setting('update_expected_sha256', '')));
+  if ($expectedSha !== '' && $sha256 !== '' && !hash_equals($expectedSha, strtolower($sha256))) {
+    @unlink($destPath);
+    return ['error' => 'Verificación SHA-256 fallida: el paquete descargado no coincide con el checksum esperado.'];
+  }
+
+  return ['path' => $destPath, 'size' => filesize($destPath), 'sha256' => $sha256];
 }
 
 // ---------------------------------------------------------------------------
@@ -271,6 +278,14 @@ function kp_update_apply(string $zipPath, string $newVersion): array {
   if (!class_exists('ZipArchive')) return ['error' => 'La extensión ZipArchive de PHP no está instalada.'];
 
   $rootDir = realpath(__DIR__ . '/..');
+  $zipSha256 = hash_file('sha256', $zipPath) ?: '';
+
+  // Verificar que el archivo sea un ZIP íntegro antes de hacer backup/extraer
+  $probeZip = new ZipArchive();
+  if ($probeZip->open($zipPath, ZipArchive::CHECKCONS) !== true) {
+    return ['error' => 'El paquete ZIP está dañado o falló la comprobación de integridad.'];
+  }
+  $probeZip->close();
 
   // 1. Crear backup
   $backup = kp_update_backup();

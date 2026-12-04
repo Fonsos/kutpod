@@ -87,14 +87,11 @@ if (!isset($current['content_md']) && !empty($current['blocks'])) {
   </aside>
 
   <!-- Editor + Inspector -->
-  <div class="span-9 col" style="gap:24px">
-    <div class="card card-lg">
-      <div class="field-row">
-        <div class="field" style="flex:2"><label class="label"><?= __('pages_page_title', 'Título de la página') ?></label><input class="input" id="pg_title" value="<?= e($current['title']) ?>"></div>
-        <div class="field" style="flex:1"><label class="label">Slug (URL)</label>
-          <div class="input-affix"><span><?= e(kp_setting('instance_domain', $_SERVER['HTTP_HOST'] ?? '')) ?>/</span><input class="input" id="pg_slug" value="<?= e($current['slug']) ?>" pattern="[a-z0-9\-]+" style="font-family:ui-monospace,monospace"></div>
-        </div>
-        <div class="field" style="flex:0 0 170px">
+  <div class="span-9 col" style="gap:20px">
+    <div class="card card-lg" style="padding:20px">
+      <div style="display:grid;grid-template-columns:minmax(220px, 2fr) minmax(160px, 1fr) auto;gap:14px;align-items:end">
+        <div class="field" style="margin:0"><label class="label"><?= __('pages_page_title', 'Título de la página') ?></label><input class="input" id="pg_title" value="<?= e($current['title']) ?>"></div>
+        <div class="field" style="margin:0">
           <label class="label"><?= __('pages_appears_in', 'Aparece en') ?></label>
           <select class="input" id="pg_menu">
             <?php $cur = $current['menu'] ?? 'header'; foreach (['header'=>__('pages_menu_header', 'Header'),'footer'=>__('pages_menu_footer', 'Footer'),'legal'=>__('pages_menu_legal', 'Footer · Legal'),'none'=>__('pages_menu_none', 'Oculta del menú')] as $k=>$lb): ?>
@@ -102,8 +99,15 @@ if (!isset($current['content_md']) && !empty($current['blocks'])) {
             <?php endforeach; ?>
           </select>
         </div>
-        <div class="field" style="flex:0 0 150px;align-self:flex-end">
-          <label class="toggle-row" style="padding:10px 14px"><span style="font-size:13.5px"><strong><?= __('published', 'Publicada') ?></strong></span><label class="toggle"><input type="checkbox" id="pg_pub" <?= $current['published'] ? 'checked' : '' ?>><span class="toggle-track"></span></label></label>
+        <div class="field" style="margin:0">
+          <label class="toggle-row" style="padding:8px 14px;height:40px;box-sizing:border-box;gap:10px"><span style="font-size:13.5px"><strong><?= __('published', 'Publicada') ?></strong></span><label class="toggle"><input type="checkbox" id="pg_pub" <?= $current['published'] ? 'checked' : '' ?>><span class="toggle-track"></span></label></label>
+        </div>
+      </div>
+      <div class="field" style="margin:14px 0 0 0">
+        <label class="label">Slug (URL)</label>
+        <div class="input-affix" style="display:flex;align-items:center">
+          <span style="white-space:nowrap;flex-shrink:0"><?= e(kp_setting('instance_domain', $_SERVER['HTTP_HOST'] ?? '')) ?>/</span>
+          <input class="input" id="pg_slug" value="<?= e($current['slug']) ?>" pattern="[a-z0-9\-]+" style="font-family:ui-monospace,monospace;flex:1;min-width:140px">
         </div>
       </div>
     </div>

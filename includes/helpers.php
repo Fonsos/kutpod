@@ -1209,6 +1209,171 @@ function kp_is_safe_remote_url(string $url): bool {
   return true;
 }
 
+/**
+ * Resuelve la ruta local de una transcripción (/media/...) de forma segura.
+ */
+function kp_transcript_resolve_local(?string $transcriptUrl): ?string {
+  if (!$transcriptUrl) return null;
+  $path = (string)parse_url(trim($transcriptUrl), PHP_URL_PATH);
+  if ($path === '' || !str_starts_with($path, '/media/')) return null;
+  $baseDir = realpath(__DIR__ . '/../media');
+  $full = realpath(__DIR__ . '/..' . $path);
+  if (!$baseDir || !$full || !str_starts_with($full, $baseDir . DIRECTORY_SEPARATOR) || !is_file($full)) {
+    return null;
+  }
+  return $full;
+}
+
+/**
+ * Convierte un timestamp VTT/SRT ("00:01:23.450" o "01:23.450") a segundos.
+ */
+function kp_transcript_ts_to_secs(string $ts): int {
+  $ts = str_replace(',', '.', trim($ts));
+  $parts = explode(':', $ts);
+  if (count($parts) === 3) {
+    return ((int)$parts[0] * 3600) + ((int)$parts[1] * 60) + (int)floor((float)$parts[2]);
+  }
+  if (count($parts) === 2) {
+    return ((int)$parts[0] * 60) + (int)floor((float)$parts[1]);
+  }
+  return 0;
+}
+
+/**
+ * Parsea un archivo WebVTT o SRT local en una lista de cues con marca de tiempo.
+ */
+function kp_transcript_parse_cues(?string $transcriptUrl, int $maxCues = 500): array {
+  $file = kp_transcript_resolve_local($transcriptUrl);
+  if (!$file) return [];
+  $raw = @file_get_contents($file);
+  if (!$raw) return [];
+
+  $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+  if ($ext === 'json') {
+    $data = json_decode($raw, true);
+    $segs = $data['segments'] ?? [];
+    if (is_array($segs)) {
+      $cues = [];
+      foreach ($segs as $seg) {
+        $txt = trim(strip_tags((string)($seg['body'] ?? $seg['text'] ?? '')));
+        if ($txt === '') continue;
+        $sec = (int)($seg['startTime'] ?? $seg['start'] ?? 0);
+        $cues[] = ['start' => $sec, 'label' => sprintf('%d:%02d', intdiv($sec, 60), $sec % 60), 'text' => $txt];
+        if (count($cues) >= $maxCues) break;
+      }
+      return $cues;
+    }
+  }
+
+  $raw = preg_replace("/^\xEF\xBB\xBF/", '', $raw);
+  $lines = preg_split("/\r\n|\n|\r/", $raw);
+  $cues = [];
+  $i = 0;
+  $n = count($lines);
+  while ($i < $n && count($cues) < $maxCues) {
+    $line = trim($lines[$i]);
+    if (preg_match('/^(\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}\s*-->\s*(\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}/', $line, $m)) {
+      $startStr = trim(explode('-->', $line)[0]);
+      $sec = kp_transcript_ts_to_secs($startStr);
+      $i++;
+      $textLines = [];
+      while ($i < $n && trim($lines[$i]) !== '') {
+        $textLines[] = trim(strip_tags(preg_replace('/<v\s+[^>]*>/i', '', $lines[$i])));
+        $i++;
+      }
+      $txt = trim(implode(' ', array_filter($textLines)));
+      if ($txt !== '') {
+        $cues[] = [
+          'start' => $sec,
+          'label' => sprintf('%d:%02d', intdiv($sec, 60), $sec % 60),
+          'text'  => $txt,
+        ];
+      }
+    }
+    $i++;
+  }
+  return $cues;
+}
+
+/**
+ * Extrae texto plano de una transcripción local para búsqueda.
+ */
+function kp_transcript_read_text(?string $transcriptUrl): string {
+  $cues = kp_transcript_parse_cues($transcriptUrl, 1000);
+  if (!empty($cues)) {
+    return implode(' ', array_column($cues, 'text'));
+  }
+  $file = kp_transcript_resolve_local($transcriptUrl);
+  if (!$file) return '';
+  $raw = @file_get_contents($file);
+  if (!$raw) return '';
+  return trim(preg_replace('/\s+/', ' ', strip_tags($raw)));
+}
+
+/**
+ * Comprueba si una IP está autorizada según una lista de IPs / rangos CIDR.
+ */
+function kp_ip_in_allowlist(string $ip, string $allowlistRaw): bool {
+  $entries = preg_split('/[\s,;]+/', trim($allowlistRaw), -1, PREG_SPLIT_NO_EMPTY);
+  if (empty($entries)) return true;
+  $ipBin = @inet_pton($ip);
+  if ($ipBin === false) return false;
+
+  foreach ($entries as $entry) {
+    if ($entry === $ip) return true;
+    if (str_contains($entry, '/')) {
+      [$subnet, $bitsStr] = explode('/', $entry, 2);
+      $subBin = @inet_pton($subnet);
+      if ($subBin === false || strlen($subBin) !== strlen($ipBin)) continue;
+      $bits = (int)$bitsStr;
+      $maxBits = strlen($ipBin) * 8;
+      if ($bits < 0 || $bits > $maxBits) continue;
+      $fullBytes = intdiv($bits, 8);
+      $remBits = $bits % 8;
+      if ($fullBytes > 0 && substr($ipBin, 0, $fullBytes) !== substr($subBin, 0, $fullBytes)) continue;
+      if ($remBits > 0) {
+        $mask = (0xFF << (8 - $remBits)) & 0xFF;
+        if ((ord($ipBin[$fullBytes]) & $mask) !== (ord($subBin[$fullBytes]) & $mask)) continue;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Elimina un archivo local de /media/ solo si ningún otro podcast o episodio lo referencia.
+ */
+function kp_safe_delete_media_file(?string $mediaUrl, int $excludeEpisodeId = 0): bool {
+  if (!$mediaUrl) return false;
+  $path = (string)parse_url(trim($mediaUrl), PHP_URL_PATH);
+  if ($path === '' || !str_starts_with($path, '/media/')) return false;
+
+  $baseDir = realpath(__DIR__ . '/../media');
+  $full = realpath(__DIR__ . '/..' . $path);
+  if (!$baseDir || !$full || !str_starts_with($full, $baseDir . DIRECTORY_SEPARATOR) || !is_file($full)) {
+    return false;
+  }
+
+  try {
+    $epRef = kp_one(
+      "SELECT COUNT(*) AS c FROM episodes WHERE (cover = ? OR audio_url = ? OR transcript_url = ? OR chapters_url = ?) AND id != ?",
+      [$path, $path, $path, $path, $excludeEpisodeId]
+    );
+    if ((int)($epRef['c'] ?? 0) > 0) return false;
+
+    $podRef = kp_one(
+      "SELECT COUNT(*) AS c FROM podcasts WHERE cover = ? OR banner = ?",
+      [$path, $path]
+    );
+    if ((int)($podRef['c'] ?? 0) > 0) return false;
+  } catch (Throwable $e) {
+    return false;
+  }
+
+  return @unlink($full);
+}
+
 
 
 
