@@ -406,10 +406,10 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     .pd-hm-l1 { background:rgba(124,92,255,0.38); }
     .pd-hm-l2 { background:rgba(124,92,255,0.68); }
     .pd-hm-l3 { background:var(--accent); }
-    .pd-3col { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:24px; }
-    .pd-pill-list { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
-    .pd-pill-row { display:flex; align-items:center; gap:10px; font-size:13.5px; }
-    .pd-pill { min-width:56px; text-align:center; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; color:#fff; background:rgba(124,92,255,0.45); font-variant-numeric:tabular-nums; flex-shrink:0; }
+    .pd-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:22px 18px; align-items:start; }
+    .pd-pill-list { display:flex; flex-direction:column; gap:7px; margin-top:10px; }
+    .pd-pill-row { display:flex; align-items:center; gap:9px; font-size:13px; }
+    .pd-pill { min-width:52px; text-align:center; padding:3px 9px; border-radius:999px; font-size:11.5px; font-weight:700; color:#fff; background:rgba(124,92,255,0.45); font-variant-numeric:tabular-nums; flex-shrink:0; }
     .pd-pill.top { background:var(--accent); }
     .pd-wordcloud { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:baseline; line-height:1.35; padding:8px 0; }
     .pd-word { display:inline-block; color:var(--text-1); font-weight:700; transition:color .15s; }
@@ -417,7 +417,6 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     .pd-p20-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
     .pd-p20-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); font-size:12.5px; }
     .pd-p20-item.off { opacity:.55; }
-    @media (max-width:900px) { .pd-3col { grid-template-columns:1fr; } }
     @media (max-width:768px) { .pd-heatmap { overflow-x:auto; grid-template-columns:repeat(53, 10px); } }
   </style>
 
@@ -559,9 +558,9 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     <?php endif; ?>
   </div>
 
-  <!-- Día de la semana, Mes y Temporadas (3 columnas estilo PodcastDetails) -->
+  <!-- Día, Mes, Temporadas, Tipos, Explícito, Tamaño, Calidad, Formato, Hosting y Prefijos (grid fluido) -->
   <div class="card card-lg" style="padding:24px;margin-bottom:20px">
-    <div class="pd-3col">
+    <div class="pd-metrics-grid">
       <div>
         <div class="card-title"><?= __('pd_weekday_title', 'Día de la semana') ?></div>
         <div class="pd-pill-list">
@@ -599,40 +598,12 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
           <?php endforeach; endif; ?>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Nube de palabras -->
-  <div class="card card-lg" style="padding:24px;margin-bottom:20px">
-    <div class="card-title"><?= __('pd_wordcloud_title', 'Nube de palabras en títulos') ?></div>
-    <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_wordcloud_sub', 'Términos más repetidos en los títulos de episodios') ?></div>
-    <?php if (empty($pd['word_cloud'])): ?>
-      <div class="muted" style="padding:18px 0"><?= __('pd_no_words', 'Sin suficientes palabras para analizar.') ?></div>
-    <?php else:
-      $maxW = max($pd['word_cloud']);
-      $minW = min($pd['word_cloud']);
-      $span = max(1, $maxW - $minW);
-    ?>
-      <div class="pd-wordcloud">
-        <?php foreach ($pd['word_cloud'] as $word => $cnt):
-          $scale = ($cnt - $minW) / $span;
-          $px = (int)round(13 + $scale * 17);
-          $opacity = round(0.65 + $scale * 0.35, 2);
-        ?>
-          <span class="pd-word" style="font-size:<?= $px ?>px;opacity:<?= $opacity ?>" title="<?= e($word . ': ' . $cnt) ?>"><?= e($word) ?></span>
-        <?php endforeach; ?>
-      </div>
-    <?php endif; ?>
-  </div>
-
-  <!-- Tipos, Explícito, Tamaño, Calidad, Formato, Hosting y Prefijos (estilo PodcastDetails) -->
-  <div class="card card-lg" style="padding:24px;margin-bottom:20px">
-    <div class="pd-3col">
       <div>
         <div class="card-title"><?= __('pd_types_only_title', 'Tipos') ?></div>
         <div class="pd-pill-list">
           <?php
-            $typeLabels = ['full' => 'Full', 'trailer' => 'Trailer', 'bonus' => 'Bonus'];
+            $typeLabels = ['full' => __('pd_type_full', 'Completo'), 'trailer' => __('pd_type_trailer', 'Tráiler'), 'bonus' => __('pd_type_bonus', 'Extra')];
             $maxType = max(1, max($pd['type_counts']));
             foreach ($pd['type_counts'] as $t => $cnt):
               if ($cnt <= 0 && $t !== 'full') continue;
@@ -645,7 +616,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
           <?php endforeach; ?>
         </div>
 
-        <div class="card-title" style="margin-top:22px"><?= __('pd_audio_quality_only', 'Calidad de audio') ?></div>
+        <div class="card-title" style="margin-top:20px"><?= __('pd_audio_quality_only', 'Calidad de audio') ?></div>
         <div class="pd-pill-list">
           <?php
             $qTotal = max(1, array_sum($pd['quality_buckets']));
@@ -665,7 +636,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
         <div class="card-title"><?= __('pd_explicit_only_title', 'Explícito') ?></div>
         <div class="pd-pill-list">
           <?php
-            $expLabels = ['clean' => __('pd_explicit_clean', 'Clean'), 'explicit' => __('pd_explicit_yes', 'Explicit')];
+            $expLabels = ['clean' => __('pd_explicit_clean', 'Apto'), 'explicit' => __('pd_explicit_yes', 'Explícito')];
             $maxExp = max(1, max($pd['explicit_counts']));
             foreach ($pd['explicit_counts'] as $k => $cnt):
               $pct = round(100 * $cnt / $epCount, 1);
@@ -677,7 +648,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
           <?php endforeach; ?>
         </div>
 
-        <div class="card-title" style="margin-top:22px"><?= __('pd_audio_type_only', 'Tipo de audio') ?></div>
+        <div class="card-title" style="margin-top:20px"><?= __('pd_audio_type_only', 'Tipo de audio') ?></div>
         <div class="pd-pill-list">
           <?php
             $mTotal = max(1, array_sum($pd['mime_counts']));
@@ -693,7 +664,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
         </div>
 
         <?php if (!empty($pd['prefix_counts'])): ?>
-          <div class="card-title" style="margin-top:22px"><?= __('pd_prefixes_title', 'Prefijos') ?></div>
+          <div class="card-title" style="margin-top:20px"><?= __('pd_prefixes_title', 'Prefijos') ?></div>
           <div class="pd-pill-list">
             <?php
               $pTotal = max(1, array_sum($pd['prefix_counts']));
@@ -726,7 +697,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
         </div>
 
         <?php if (!empty($pd['hosting_counts'])): ?>
-          <div class="card-title" style="margin-top:22px"><?= __('pd_hosting_title', 'Hosting') ?></div>
+          <div class="card-title" style="margin-top:20px"><?= __('pd_hosting_title', 'Hosting') ?></div>
           <div class="pd-pill-list">
             <?php
               $hTotal = max(1, array_sum($pd['hosting_counts']));
@@ -743,6 +714,29 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
         <?php endif; ?>
       </div>
     </div>
+  </div>
+
+  <!-- Nube de palabras -->
+  <div class="card card-lg" style="padding:24px;margin-bottom:20px">
+    <div class="card-title"><?= __('pd_wordcloud_title', 'Nube de palabras en títulos') ?></div>
+    <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_wordcloud_sub', 'Términos más repetidos en los títulos de episodios') ?></div>
+    <?php if (empty($pd['word_cloud'])): ?>
+      <div class="muted" style="padding:18px 0"><?= __('pd_no_words', 'Sin suficientes palabras para analizar.') ?></div>
+    <?php else:
+      $maxW = max($pd['word_cloud']);
+      $minW = min($pd['word_cloud']);
+      $span = max(1, $maxW - $minW);
+    ?>
+      <div class="pd-wordcloud">
+        <?php foreach ($pd['word_cloud'] as $word => $cnt):
+          $scale = ($cnt - $minW) / $span;
+          $px = (int)round(13 + $scale * 17);
+          $opacity = round(0.65 + $scale * 0.35, 2);
+        ?>
+          <span class="pd-word" style="font-size:<?= $px ?>px;opacity:<?= $opacity ?>" title="<?= e($word . ': ' . $cnt) ?>"><?= e($word) ?></span>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
   </div>
 
   <!-- Funciones Podcasting 2.0 -->
