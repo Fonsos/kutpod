@@ -86,6 +86,7 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
   $seasonStats = [];
   $yearCounts = [];
   $dayHeatmap = [];
+  $dayEpisodes = [];
   $wordCounts = [];
 
   $firstTs = null;
@@ -193,6 +194,7 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
 
         $dayKey = date('Y-m-d', $ts);
         $dayHeatmap[$dayKey] = ($dayHeatmap[$dayKey] ?? 0) + 1;
+        $dayEpisodes[$dayKey][] = (string)($ep['title'] ?? '');
       }
     }
 
@@ -307,6 +309,7 @@ function kp_podcast_details_compute(array $podcast, array $episodes): array {
     'season_stats'    => $seasonStats,
     'year_counts'     => $yearCounts,
     'day_heatmap'     => $dayHeatmap,
+    'day_episodes'    => $dayEpisodes,
     'word_cloud'      => $wordCloud,
     'badges'          => $badges,
     'p20_features'    => $p20Features,
@@ -395,17 +398,19 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     .pd-kpi-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:14px; margin-top:20px; }
     .pd-kpi-box { background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px 16px; display:flex; align-items:center; gap:12px; }
     .pd-kpi-pill { background:var(--accent); color:#fff; font-weight:800; font-size:15px; padding:6px 12px; border-radius:999px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-    .pd-years-strip { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; margin-bottom:14px; }
-    .pd-year-btn { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; border:1px solid var(--border); background:var(--surface-2); color:var(--text-2); font-size:12.5px; font-weight:600; cursor:pointer; transition:all .15s; }
-    .pd-year-btn:hover { border-color:var(--accent); color:var(--text-1); }
-    .pd-year-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
-    .pd-year-btn .pd-ycnt { font-size:11px; opacity:.85; }
-    .pd-heatmap { display:grid; grid-template-columns:repeat(53, minmax(0, 1fr)); gap:3px; margin-top:8px; }
+    .pd-year-block { margin-top:18px; }
+    .pd-year-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+    .pd-year-title { font-size:15px; font-weight:800; color:var(--text-1); }
+    .pd-cal-row { display:flex; align-items:stretch; gap:8px; }
+    .pd-cal-days { display:grid; grid-template-rows:repeat(7, 11px); gap:3px; font-size:9.5px; line-height:11px; font-weight:700; color:var(--text-3); text-align:right; width:12px; flex-shrink:0; user-select:none; }
+    .pd-heatmap { flex:1; display:grid; grid-template-columns:repeat(53, minmax(0, 1fr)); gap:3px; min-width:0; }
     .pd-hm-col { display:grid; grid-template-rows:repeat(7, 11px); gap:3px; }
-    .pd-hm-cell { border-radius:2px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.03); }
-    .pd-hm-l1 { background:rgba(124,92,255,0.38); }
-    .pd-hm-l2 { background:rgba(124,92,255,0.68); }
+    .pd-hm-cell { border-radius:2px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.03); cursor:default; }
+    .pd-hm-cell.has-ep { cursor:pointer; }
+    .pd-hm-l1 { background:rgba(124,92,255,0.45); }
+    .pd-hm-l2 { background:rgba(124,92,255,0.72); }
     .pd-hm-l3 { background:var(--accent); }
+    .pd-cal-tooltip { position:fixed; z-index:9999; pointer-events:none; background:#14161f; color:#fff; border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:7px 11px; font-size:12px; font-weight:600; box-shadow:0 10px 28px rgba(0,0,0,0.45); max-width:340px; line-height:1.35; display:none; }
     .pd-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:22px 18px; align-items:start; }
     .pd-pill-list { display:flex; flex-direction:column; gap:7px; margin-top:10px; }
     .pd-pill-row { display:flex; align-items:center; gap:9px; font-size:13px; }
@@ -417,7 +422,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     .pd-p20-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
     .pd-p20-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); font-size:12.5px; }
     .pd-p20-item.off { opacity:.55; }
-    @media (max-width:768px) { .pd-heatmap { overflow-x:auto; grid-template-columns:repeat(53, 10px); } }
+    @media (max-width:768px) { .pd-cal-row { overflow-x:auto; } .pd-heatmap { min-width:580px; } }
   </style>
 
   <!-- Selector de podcast + Hero -->
@@ -495,68 +500,64 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
     </div>
   </div>
 
-  <!-- Calendario con selector y comparativa por años -->
+  <!-- Calendario comparativo por años con días de la semana y tooltip -->
   <div class="card card-lg" style="padding:24px;margin-bottom:20px">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
-      <div>
-        <div class="card-title"><?= __('pd_calendar_title', 'Calendario de publicación') ?></div>
-        <div class="help" style="margin-top:4px"><?= __('pd_calendar_years_sub', 'Selecciona un año para comparar la frecuencia de publicación') ?></div>
-      </div>
+    <div>
+      <div class="card-title"><?= __('pd_calendar_title', 'Calendario de publicación') ?></div>
+      <div class="help" style="margin-top:4px"><?= __('pd_calendar_years_sub', 'Comparativa anual de frecuencia de publicación') ?></div>
     </div>
 
-    <div class="pd-years-strip" id="pd-year-tabs">
-      <?php foreach ($availableYears as $idx => $yr):
+    <?php
+      $dayInitials = (function_exists('kp_detect_lang') && kp_detect_lang() === 'en')
+        ? ['M','T','W','T','F','S','S']
+        : ['L','M','X','J','V','S','D'];
+      foreach ($availableYears as $yr):
         $yc = (int)($pd['year_counts'][$yr] ?? 0);
-      ?>
-        <button type="button" class="pd-year-btn <?= $idx === 0 ? 'active' : '' ?>" data-pd-year="<?= (int)$yr ?>">
-          <span><?= (int)$yr ?></span>
-          <span class="pd-ycnt">(<?= $yc ?>)</span>
-        </button>
-      <?php endforeach; ?>
-    </div>
-
-    <?php foreach ($availableYears as $idx => $yr):
-      $jan1 = strtotime("$yr-01-01");
-      $dowJan1 = (int)date('N', $jan1); // 1=Mon..7=Sun
-      $startMonday = strtotime('-' . ($dowJan1 - 1) . ' days', $jan1);
+        $jan1 = strtotime("$yr-01-01");
+        $dowJan1 = (int)date('N', $jan1);
+        $startMonday = strtotime('-' . ($dowJan1 - 1) . ' days', $jan1);
     ?>
-      <div class="pd-heatmap-wrap" data-pd-heatmap-year="<?= (int)$yr ?>" style="<?= $idx === 0 ? '' : 'display:none;' ?>">
-        <div class="pd-heatmap" aria-label="Activity heatmap <?= (int)$yr ?>">
-          <?php
-            for ($w = 0; $w < 53; $w++) {
-              echo '<div class="pd-hm-col">';
-              for ($d = 0; $d < 7; $d++) {
-                $cellTs = strtotime("+$w weeks +$d days", $startMonday);
-                $cellYear = (int)date('Y', $cellTs);
-                if ($cellYear !== (int)$yr) {
-                  echo '<div class="pd-hm-cell" style="opacity:0.2"></div>';
-                  continue;
+      <div class="pd-year-block">
+        <div class="pd-year-head">
+          <span class="pd-year-title"><?= (int)$yr ?></span>
+          <span class="pd-pill <?= $yc === $maxYearCount ? 'top' : '' ?>"><?= $yc ?></span>
+        </div>
+        <div class="pd-cal-row">
+          <div class="pd-cal-days" aria-hidden="true">
+            <?php foreach ($dayInitials as $di): ?>
+              <span><?= $di ?></span>
+            <?php endforeach; ?>
+          </div>
+          <div class="pd-heatmap" aria-label="Activity heatmap <?= (int)$yr ?>">
+            <?php
+              for ($w = 0; $w < 53; $w++) {
+                echo '<div class="pd-hm-col">';
+                for ($d = 0; $d < 7; $d++) {
+                  $cellTs = strtotime("+$w weeks +$d days", $startMonday);
+                  $cellYear = (int)date('Y', $cellTs);
+                  if ($cellYear !== (int)$yr) {
+                    echo '<div class="pd-hm-cell" style="opacity:0.18"></div>';
+                    continue;
+                  }
+                  $key = date('Y-m-d', $cellTs);
+                  $cnt = $pd['day_heatmap'][$key] ?? 0;
+                  $cls = $cnt >= 3 ? 'pd-hm-l3 has-ep' : ($cnt === 2 ? 'pd-hm-l2 has-ep' : ($cnt === 1 ? 'pd-hm-l1 has-ep' : ''));
+                  $dateFmt = date('M j, Y', $cellTs);
+                  $epTitles = $pd['day_episodes'][$key] ?? [];
+                  $tip = !empty($epTitles)
+                    ? (implode(' · ', $epTitles) . " ($dateFmt)")
+                    : $dateFmt;
+                  echo '<div class="pd-hm-cell ' . $cls . '" data-pd-tip="' . e($tip) . '"></div>';
                 }
-                $key = date('Y-m-d', $cellTs);
-                $cnt = $pd['day_heatmap'][$key] ?? 0;
-                $cls = $cnt >= 3 ? 'pd-hm-l3' : ($cnt === 2 ? 'pd-hm-l2' : ($cnt === 1 ? 'pd-hm-l1' : ''));
-                $tip = $key . ($cnt > 0 ? " · $cnt ep." : '');
-                echo '<div class="pd-hm-cell ' . $cls . '" title="' . e($tip) . '"></div>';
+                echo '</div>';
               }
-              echo '</div>';
-            }
-          ?>
+            ?>
+          </div>
         </div>
       </div>
     <?php endforeach; ?>
-
-    <!-- Comparativa rápida por años -->
-    <?php if (count($pd['year_counts']) > 1): ?>
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:10px 18px">
-        <?php foreach ($pd['year_counts'] as $yr => $yc): ?>
-          <div class="pd-pill-row">
-            <span class="pd-pill <?= $yc === $maxYearCount ? 'top' : '' ?>"><?= (int)$yr ?></span>
-            <span><?= (int)$yc ?> <?= __('pd_kpi_episodes', 'episodios') ?></span>
-          </div>
-        <?php endforeach; ?>
-      </div>
-    <?php endif; ?>
   </div>
+  <div id="pd-cal-tooltip" class="pd-cal-tooltip" role="tooltip"></div>
 
   <!-- Día, Mes, Temporadas, Tipos, Explícito, Tamaño, Calidad, Formato, Hosting y Prefijos (grid fluido) -->
   <div class="card card-lg" style="padding:24px;margin-bottom:20px">
@@ -759,16 +760,36 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
 
   <script>
   (function() {
-    const btns = document.querySelectorAll('[data-pd-year]');
-    const wraps = document.querySelectorAll('[data-pd-heatmap-year]');
-    btns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const y = btn.getAttribute('data-pd-year');
-        btns.forEach(b => b.classList.toggle('active', b === btn));
-        wraps.forEach(w => {
-          w.style.display = (w.getAttribute('data-pd-heatmap-year') === y) ? '' : 'none';
-        });
-      });
+    const tip = document.getElementById('pd-cal-tooltip');
+    if (!tip) return;
+    const panel = document.getElementById('panel-details');
+    if (!panel) return;
+
+    panel.addEventListener('mouseover', (e) => {
+      const cell = e.target.closest('.pd-hm-cell[data-pd-tip]');
+      if (!cell) return;
+      tip.textContent = cell.getAttribute('data-pd-tip') || '';
+      tip.style.display = 'block';
+    });
+
+    panel.addEventListener('mousemove', (e) => {
+      if (tip.style.display !== 'block') return;
+      const pad = 12;
+      const w = tip.offsetWidth || 200;
+      const h = tip.offsetHeight || 32;
+      let left = e.clientX - w / 2;
+      if (left < pad) left = pad;
+      if (left + w > window.innerWidth - pad) left = window.innerWidth - w - pad;
+      let top = e.clientY + 16;
+      if (top + h > window.innerHeight - pad) top = e.clientY - h - 12;
+      tip.style.left = Math.round(left) + 'px';
+      tip.style.top = Math.round(top) + 'px';
+    });
+
+    panel.addEventListener('mouseout', (e) => {
+      if (e.target.closest('.pd-hm-cell[data-pd-tip]')) {
+        tip.style.display = 'none';
+      }
     });
   })();
   </script>
