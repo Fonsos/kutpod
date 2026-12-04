@@ -458,7 +458,7 @@ function kp_podcast_details_render_panel(array $podcasts, string $range, string 
         <div class="help" style="margin-top:4px;margin-bottom:14px"><?= __('pd_seasons_sub', 'Episodios y duración acumulada por temporada') ?></div>
         <div class="col" style="gap:10px">
           <?php foreach (array_slice($pd['season_stats'], 0, 10, true) as $sName => $sInfo):
-            echo kp_stat_bar_row((string)$sName, (int)$sInfo['count'], $epCount, ['sub' => kp_pd_format_duration((int)$sInfo['duration'])]);
+            echo kp_stat_bar_row((string)$sName, (int)$sInfo['count'], $epCount, null, null, kp_pd_format_duration((int)$sInfo['duration']));
           endforeach; ?>
         </div>
       </div>
