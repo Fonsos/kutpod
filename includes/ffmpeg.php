@@ -185,3 +185,88 @@ function kp_extract_audio_duration(string $filePath): int {
 
     return 0;
 }
+
+/**
+ * Escribe etiquetas ID3v2 (y portada opcional) en un archivo MP3 local sin recodificar (-c copy).
+ */
+function kp_write_mp3_id3_tags(string $mp3Path, array $meta): bool {
+    if (!is_file($mp3Path) || strtolower(pathinfo($mp3Path, PATHINFO_EXTENSION)) !== 'mp3') {
+        return false;
+    }
+    $ffmpeg = kp_get_ffmpeg_cmd('ffmpeg');
+    if (!$ffmpeg || !function_exists('exec')) {
+        return false;
+    }
+
+    $coverPath = '';
+    if (!empty($meta['cover'])) {
+        $cPath = (string)parse_url(trim((string)$meta['cover']), PHP_URL_PATH);
+        if ($cPath !== '' && str_starts_with($cPath, '/media/')) {
+            $cand = realpath(__DIR__ . '/..' . $cPath);
+            $mediaBase = realpath(__DIR__ . '/../media');
+            $cExt = strtolower(pathinfo((string)$cand, PATHINFO_EXTENSION));
+            if ($cand && $mediaBase && str_starts_with($cand, $mediaBase . DIRECTORY_SEPARATOR) && is_file($cand) && in_array($cExt, ['jpg', 'jpeg', 'png'], true)) {
+                $coverPath = $cand;
+            }
+        }
+    }
+
+    $tmpOut = $mp3Path . '.id3tmp.mp3';
+    $args = [$ffmpeg, '-y', '-i', escapeshellarg($mp3Path)];
+    if ($coverPath !== '') {
+        $args[] = '-i';
+        $args[] = escapeshellarg($coverPath);
+        $args[] = '-map';
+        $args[] = '0:a';
+        $args[] = '-map';
+        $args[] = '1:v';
+        $args[] = '-c:v';
+        $args[] = 'copy';
+        $args[] = '-disposition:v:0';
+        $args[] = 'attached_pic';
+    } else {
+        $args[] = '-map';
+        $args[] = '0:a';
+    }
+
+    $args[] = '-c:a';
+    $args[] = 'copy';
+    $args[] = '-id3v2_version';
+    $args[] = '3';
+    $args[] = '-write_id3v1';
+    $args[] = '1';
+
+    $mapMeta = [
+        'title'        => (string)($meta['title'] ?? ''),
+        'album'        => (string)($meta['album'] ?? ''),
+        'artist'       => (string)($meta['artist'] ?? ''),
+        'album_artist' => (string)($meta['artist'] ?? ''),
+        'track'        => !empty($meta['track']) ? (string)$meta['track'] : '',
+        'disc'         => !empty($meta['disc']) ? (string)$meta['disc'] : '',
+        'date'         => !empty($meta['year']) ? (string)$meta['year'] : date('Y'),
+        'genre'        => 'Podcast',
+    ];
+    foreach ($mapMeta as $k => $v) {
+        $v = trim($v);
+        if ($v !== '') {
+            $args[] = '-metadata';
+            $args[] = escapeshellarg($k . '=' . $v);
+        }
+    }
+
+    $args[] = escapeshellarg($tmpOut);
+    $cmd = implode(' ', $args) . ' 2>/dev/null';
+    $out = [];
+    $ret = 1;
+    @exec($cmd, $out, $ret);
+
+    if ($ret === 0 && is_file($tmpOut) && filesize($tmpOut) > 0) {
+        if (@rename($tmpOut, $mp3Path)) {
+            return true;
+        }
+    }
+    if (is_file($tmpOut)) {
+        @unlink($tmpOut);
+    }
+    return false;
+}

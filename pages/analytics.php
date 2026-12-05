@@ -138,7 +138,7 @@ $valid_ranges = ['7d'=>7, '30d'=>30, 'mtd'=>(int)date('j'), 'all'=>3650];
 $days = $valid_ranges[$range] ?? 30;
 
 $active_tab = $_GET['tab'] ?? 'downloads';
-if (!in_array($active_tab, ['downloads', 'performance', 'location', 'tech', 'youtube'], true)) {
+if (!in_array($active_tab, ['downloads', 'performance', 'location', 'tech', 'youtube', 'details'], true)) {
   $active_tab = 'downloads';
 }
 
@@ -311,6 +311,12 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
             <?php endif;
           } catch (Throwable $e) {}
         ?>
+      </button>
+    <?php endif; ?>
+    <?php if (kp_plugin_is_active('podcast_details')): ?>
+      <button type="button" class="stats-tab-btn <?= $active_tab === 'details' ? 'active' : '' ?>" data-tab="details" role="tab" aria-selected="<?= $active_tab === 'details' ? 'true' : 'false' ?>">
+        <?= icon('mic', 16) ?>
+        <span><?= __('analytics_tab_details', 'Detalles') ?></span>
       </button>
     <?php endif; ?>
   </div>
@@ -1025,6 +1031,10 @@ function rng_btn($k, $l, $cur, $tab = 'downloads', $page = 'analytics') {
     </div>
   </div>
   <?php endif; ?>
+
+  <?php if (kp_plugin_is_active('podcast_details') && function_exists('kp_podcast_details_render_panel')) {
+    kp_podcast_details_render_panel($podcasts, $range, $active_tab);
+  } ?>
 
   <!-- JSON con datos de países para el mapa interactivo -->
   <script type="application/json" id="map-country-data" data-total="<?= (int)$countries_total ?>"><?= json_encode($countries_agg) ?></script>

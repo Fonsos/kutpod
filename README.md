@@ -22,12 +22,14 @@
 
 * **Self-Contained & Ultra-Fast**: Runs on any standard Linux web server with PHP 8.1+ and SQLite. No Composer dependencies, no heavy database services (MySQL/PostgreSQL), and minimal memory footprint.
 * **Native Fediverse Integration (ActivityPub)**: KutPod functions as a fully federated instance. Fediverse users (Mastodon, Pleroma, Misskey, etc.) can discover, follow, and interact with your podcasts directly using handles like `@mypodcast@yourdomain.com`.
-* **Podcasting 2.0 Compliant**: Full support for Podcasting 2.0 tags including visual chapters, episode-specific art, transcript attachments, value-for-value elements, and location tags.
-* **Native OP3 Analytics**: Built-in privacy-respecting download and audience analytics via the Open Podcast Prefix Project (OP3) without relying on invasive third-party ad networks.
-* **Modern Public Frontend & Continuous Player**: Elegant public show directories, episode pages, and a persistent audio player that continues playing smoothly as visitors browse your site.
-* **Granular Permissions & Multi-Show Hosting**: Host unlimited podcast shows from a single installation with multi-user role management (Superadmin, Owner, Editor, Author).
+* **Podcasting 2.0 Compliant**: Full support for Podcasting 2.0 tags including a built-in **visual chapter editor** (timestamps, links, and per-chapter artwork), episode-specific art, **searchable & interactive WebVTT/SRT transcripts** with click-to-seek timestamps, funding/value elements, `podcast:person`, and location tags.
+* **Native OP3 Analytics & Podcast Details**: Built-in privacy-respecting download and audience analytics via OP3, normalized podcast app grouping, plus the **Podcast Details** plugin (yearly publishing calendar heatmap, gamification badges, title word cloud, cast participation, audio bitrate/size breakdown, and Podcasting 2.0 checklist).
+* **Optional Lossless MP3 ID3v2 Tagging**: Optionally embed ID3v2 metadata (title, show, author, season/episode, and cover art) into local MP3 files via `ffmpeg -c copy` from both the web editor and the **KutEditor** API.
+* **Modular Plugin Ecosystem**: Extend KutPod with built-in plugins: **Podcast Details**, **YouTube Statistics**, **Apple Reporter**, **Episode Sidebar**, **Premium Subscriptions** (Stripe/PayPal), **External Metrics**, **Flarum**, and **KutBlog**.
+* **Static Pages & Modern Public Frontend**: Markdown static pages manager (with live/split preview), customizable public show directories, episode pages, and a persistent audio player that continues playing smoothly as visitors browse your site.
+* **Granular Permissions, Security & Multi-Show Hosting**: Host unlimited podcast shows from a single installation with multi-user role management, 2FA TOTP, optional **Admin IP/CIDR allowlist**, and safe reference-checked media deletion.
 * **RESTful Client API**: High-performance API designed for seamless integration with desktop and mobile clients: **KutEditor**, **KutFast**, and **KutFast_Linux**.
-* **Automated Web Installer & Updater**: Web-based setup wizard and one-click in-app updater that upgrades files safely from GitHub releases.
+* **Automated Web Installer & Verified Updater**: Web-based setup wizard and one-click in-app updater with automatic backups, ZIP integrity checks, and **SHA-256** verification from GitHub releases.
 
 ### Project Structure
 
@@ -74,12 +76,14 @@ KutPod connects natively with:
 
 * **Independiente y Ultra-Ligero**: Funciona en cualquier servidor web estándar con PHP 8.1+ y SQLite. Sin necesidad de servicios pesados (MySQL/PostgreSQL) y con un consumo de recursos mínimo.
 * **Integración Nativa con el Fediverso (ActivityPub)**: KutPod actúa como una instancia federada completa. Los usuarios de Mastodon, Pleroma, Misskey y el resto del Fediverso pueden buscar, seguir e interactuar con tus podcasts directamente (ej. `@mipodcast@tudominio.com`).
-* **Soporte Podcasting 2.0**: Compatibilidad total con especificaciones de Podcasting 2.0: capítulos visuales, arte individual por episodio, transcripciones y enlaces de valor.
-* **Estadísticas Nativas con OP3**: Métricas de audiencia y descargas transparentes y respetuosas con la privacidad mediante la integración con Open Podcast Prefix Project.
-* **Frontend Moderno y Reproductor Global Continuo**: Portal público personalizable para cada podcast con un reproductor que no interrumpe la reproducción mientras se navega por el sitio.
-* **Gestión Multiusuario y Múltiples Podcasts**: Aloja múltiples programas en una misma instalación con roles diferenciados (Superadministrador, Dueño, Editor, Autor).
+* **Soporte Podcasting 2.0**: Compatibilidad total con especificaciones de Podcasting 2.0: **editor visual de capítulos** (tiempos, enlaces e imágenes por capítulo), arte individual por episodio, **transcripciones WebVTT/SRT buscables e interactivas** (clic para saltar al segundo exacto), `podcast:person`, enlaces de financiación y geolocalización.
+* **Estadísticas Nativas con OP3 y Detalles del Podcast**: Métricas de audiencia y descargas transparentes mediante OP3 con agrupación limpia de apps, más el plugin **Detalles del Podcast** (calendario anual de publicación con mapa de calor, medallas, nube de palabras, participantes/Cast, calidad/tamaño de audio y checklist Podcasting 2.0).
+* **Etiquetado ID3v2 Opcional sin Recodificar**: Opción para incrustar automáticamente título, podcast, autor, temporada/episodio y portada en MP3 locales mediante `ffmpeg -c copy`, tanto desde el panel web como desde la API de **KutEditor**.
+* **Sistema Modular de Plugins**: Amplía KutPod con plugins integrados: **Detalles del Podcast**, **Estadísticas de YouTube**, **Apple Reporter**, **Sidebar de Episodios**, **Suscripciones Premium** (Stripe/PayPal), **Métricas Externas**, **Flarum** y **KutBlog**.
+* **Páginas Estáticas, Frontend Moderno y Reproductor Continuo**: Editor Markdown con vista previa dividida para páginas públicas, portales personalizables y un reproductor global que no interrumpe el audio al navegar.
+* **Seguridad, Permisos y Múltiples Podcasts**: Aloja múltiples programas con roles diferenciados, 2FA TOTP, **control de acceso al panel admin por IP/CIDR**, y borrado seguro de archivos multimedia compartidos.
 * **API RESTful para Clientes**: Interfaz de API de alto rendimiento lista para conectar con los clientes de escritorio **KutEditor**, **KutFast** y **KutFast_Linux**.
-* **Instalador y Actualizador Web**: Asistente de configuración paso a paso y sistema de actualización automática con 1 clic desde GitHub Releases.
+* **Instalador y Actualizador Web Verificado**: Asistente de configuración paso a paso y actualización en 1 clic desde GitHub Releases con respaldo automático, comprobación ZIP y **verificación SHA-256**.
 
 ### Estructura del Proyecto
 

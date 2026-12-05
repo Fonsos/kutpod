@@ -42,7 +42,8 @@ if ($q !== '') {
             }
         }
         
-        $epSearchable = kp_unaccent(mb_strtolower($epTitle . ' ' . $epGuest . ' ' . $epNotes . ' ' . $podcastTitle . ' ' . $personsText, 'UTF-8'));
+        $transcriptText = !empty($ep['transcript_url']) ? kp_transcript_read_text($ep['transcript_url']) : '';
+        $epSearchable = kp_unaccent(mb_strtolower($epTitle . ' ' . $epGuest . ' ' . $epNotes . ' ' . $podcastTitle . ' ' . $personsText . ' ' . $transcriptText, 'UTF-8'));
         if (str_contains($epSearchable, $qLower)) {
             $ep['podcast_title'] = $podcastTitle;
             $episodes[] = $ep;

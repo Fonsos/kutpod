@@ -224,7 +224,9 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
         </button>
       </div>
 
-      <?php if (!empty($ep['transcript_url'])): ?>
+      <?php if (!empty($ep['transcript_url'])):
+        $transcriptCues = kp_transcript_parse_cues($ep['transcript_url']);
+      ?>
         <div style="margin-top:20px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--pub-surface);border:1px solid var(--pub-border);border-radius:10px;width:fit-content">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--pub-muted)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
           <div style="font-size:13px">
@@ -232,6 +234,30 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
             <a href="<?= e($ep['transcript_url']) ?>" target="_blank" style="color:<?= e($p['color']) ?>;text-decoration:none;margin-left:4px" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'"><?= __('pub_view_download_transcript', 'Ver o descargar') ?></a>
           </div>
         </div>
+        <?php if (!empty($transcriptCues)): ?>
+          <details style="margin-top:12px;background:var(--pub-surface);border:1px solid var(--pub-border);border-radius:12px;padding:12px 14px">
+            <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--pub-text);user-select:none">
+              <?= __('pub_interactive_transcript', 'Transcripción interactiva') ?> (<?= count($transcriptCues) ?>)
+            </summary>
+            <input type="search" placeholder="<?= e(__('pub_search_transcript', 'Buscar en la transcripción...')) ?>"
+                   oninput="const q=this.value.toLowerCase();this.nextElementSibling.querySelectorAll('[data-cue-text]').forEach(el=>{el.style.display=!q||el.getAttribute('data-cue-text').includes(q)?'':'none';});"
+                   style="width:100%;margin:10px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--pub-border);background:var(--pub-bg);color:var(--pub-text);font-size:13px">
+            <div style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
+              <?php foreach ($transcriptCues as $cue): ?>
+                <button type="button" class="pub-ep-chapter-row" data-time="<?= (int)$cue['start'] ?>"
+                        data-src="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3"
+                        data-title="<?= e($ep['title']) ?>" data-podcast="<?= e($p['title']) ?>"
+                        data-color="<?= e($p['color']) ?>" data-initial="<?= e($p['initial']) ?>"
+                        data-cover="<?= e($ep['cover'] ?: ($p['cover'] ?? '')) ?>"
+                        data-cue-text="<?= e(mb_strtolower($cue['text'], 'UTF-8')) ?>"
+                        style="text-align:left;align-items:flex-start">
+                  <span class="pub-ep-chapter-time"><?= e($cue['label']) ?></span>
+                  <span class="pub-ep-chapter-title" style="white-space:normal;line-height:1.45"><?= e($cue['text']) ?></span>
+                </button>
+              <?php endforeach; ?>
+            </div>
+          </details>
+        <?php endif; ?>
       <?php endif; ?>
     </div>
 
@@ -256,6 +282,11 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
                         aria-label="<?= e(__('pub_jump_to_minute', 'Saltar al minuto :time', ['time' => $fmt])) ?>">
                   <span class="pub-ep-chapter-time"><?= $fmt ?></span>
                   <span class="pub-ep-chapter-title"><?= e($ch['title']) ?></span>
+                  <?php if (!empty($ch['url'])): ?>
+                    <a href="<?= e($ch['url']) ?>" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="<?= e($ch['url']) ?>" style="color:var(--pub-muted);display:inline-flex;align-items:center;margin-left:auto;padding:2px 4px">
+                      <?= icon('externalLink', 13) ?>
+                    </a>
+                  <?php endif; ?>
                   <?php if (!empty($ch_img)): ?>
                     <img class="pub-ep-chapter-thumb" src="<?= e($ch_img) ?>" alt="">
                   <?php endif; ?>

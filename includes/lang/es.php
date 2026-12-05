@@ -865,6 +865,9 @@ return [
     'plugin_premium_desc' => 'Monetiza tus podcasts y episodios individuales con cobros mediante Stripe o PayPal, protegiendo tus archivos de audio y feeds RSS.',
     'plugin_youtube_stats_name' => 'Estadísticas de YouTube',
     'plugin_youtube_stats_desc' => 'Sincroniza automáticamente visualizaciones, me gusta y comentarios de tus episodios publicados en YouTube (mediante RSS ingestion) y los unifica con las métricas de KutPod.',
+    'plugin_podcast_details_name' => 'Detalles del Podcast',
+    'plugin_podcast_details_desc' => 'Añade una pestaña de Detalles en Estadísticas con métricas editoriales, medallas, calendario de publicación, nube de palabras, calidad de audio y funciones Podcasting 2.0.',
+    'analytics_tab_details' => 'Detalles',
 
     // Botones genéricos de plugins
     'btn_save_settings' => 'Guardar Configuración',

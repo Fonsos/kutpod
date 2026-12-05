@@ -14,8 +14,9 @@ if ($isJsonRequest) {
         $notesLower = mb_strtolower($ep['notes_md'] ?? '', 'UTF-8');
         $tagsLower = mb_strtolower(($ep['custom_tags'] ?? '') . ',' . ($p['custom_tags'] ?? ''), 'UTF-8');
         $catLower = mb_strtolower(($p['category'] ?? '') . ' ' . ($p['subcategory'] ?? ''), 'UTF-8');
+        $transLower = ($q !== '' && !empty($ep['transcript_url'])) ? mb_strtolower(kp_transcript_read_text($ep['transcript_url']), 'UTF-8') : '';
 
-        if ($q !== '' && !str_contains($titleLower, $q) && !str_contains($notesLower, $q) && !str_contains($tagsLower, $q) && !str_contains($catLower, $q)) {
+        if ($q !== '' && !str_contains($titleLower, $q) && !str_contains($notesLower, $q) && !str_contains($tagsLower, $q) && !str_contains($catLower, $q) && !str_contains($transLower, $q)) {
             continue;
         }
         if ($tag !== '' && !str_contains($tagsLower, $tag)) {

@@ -124,6 +124,20 @@ if (!empty($_FILES['cover']) && ($_FILES['cover']['error'] ?? 99) === UPLOAD_ERR
     }
 }
 
+// Opcional: escribir etiquetas ID3v2 en el MP3 si está habilitado en Preferencias o en la petición
+$apiWriteId3 = (kp_setting('auto_id3_tags', '0') === '1') || (($_POST['write_id3'] ?? '') === '1');
+if ($apiWriteId3 && isset($audioAbs) && is_file($audioAbs)) {
+    kp_write_mp3_id3_tags($audioAbs, [
+        'title'  => $title,
+        'album'  => $podcast['title'] ?? '',
+        'artist' => $podcast['author'] ?: ($podcast['publisher'] ?? ''),
+        'track'  => $number,
+        'disc'   => $season,
+        'cover'  => $coverRel ? ('/' . ltrim($coverRel, '/')) : ($podcast['cover'] ?? ''),
+        'year'   => date('Y'),
+    ]);
+}
+
 // ── 6) Transcripción (opcional) ────────────────────────────────────
 $transcriptRel = '';
 if (!empty($_FILES['transcript']) && ($_FILES['transcript']['error'] ?? 99) === UPLOAD_ERR_OK) {

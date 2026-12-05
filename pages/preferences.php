@@ -60,6 +60,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'instan
 }
 
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'ffmpeg_id3') {
+  $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $set->execute(['auto_id3_tags', !empty($_POST['auto_id3_tags']) ? '1' : '0']);
+  setcookie('kp_flash', __('pref_id3_saved', 'Preferencia de etiquetas ID3 guardada'), time() + 30, '/');
+  header('Location: /admin/preferences#ffmpeg'); exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'security_ip') {
+  $rawIps = trim((string)($_POST['admin_ip_allowlist'] ?? ''));
+  if ($rawIps !== '' && !kp_ip_in_allowlist(kp_client_ip(), $rawIps)) {
+    setcookie('kp_flash', __('pref_ip_self_lock_err', 'Tu IP actual debe estar incluida para evitar bloquearte'), time() + 30, '/');
+    header('Location: /admin/preferences#seguridad'); exit;
+  }
+  $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $set->execute(['admin_ip_allowlist', $rawIps]);
+  setcookie('kp_flash', __('pref_ip_saved', 'Control de acceso por IP actualizado'), time() + 30, '/');
+  header('Location: /admin/preferences#seguridad'); exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'smtp') {
   $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
   foreach (['smtp_host','smtp_port','smtp_user','smtp_pass','smtp_crypto','from_email'] as $k) {
@@ -382,6 +401,22 @@ $inst = kp_instance();
       </button>
       <div id="ffmpeg-status" style="font-size:12.5px;color:var(--text-3);align-self:center"></div>
     </div>
+
+    <form method="POST" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+      <?= kp_csrf_field() ?>
+      <input type="hidden" name="_form" value="ffmpeg_id3">
+      <label class="toggle-row" style="margin-bottom:10px">
+        <span>
+          <strong><?= __('pref_id3_title', 'Escribir etiquetas ID3v2 automáticamente en MP3') ?></strong><br>
+          <span class="help"><?= __('pref_id3_desc', 'Opcional. Al subir o publicar un MP3 local (desde KutPod o KutEditor), incrusta título, podcast, autor, número de episodio y portada usando ffmpeg -c copy sin recodificar el audio.') ?></span>
+        </span>
+        <label class="toggle">
+          <input type="checkbox" name="auto_id3_tags" value="1" <?= kp_setting('auto_id3_tags', '0') === '1' ? 'checked' : '' ?> <?= $has_ffmpeg ? '' : 'disabled' ?>>
+          <span class="toggle-track"></span>
+        </label>
+      </label>
+      <button type="submit" class="btn btn-sm" <?= $has_ffmpeg ? '' : 'disabled' ?>><?= __('save_changes', 'Guardar cambios') ?></button>
+    </form>
   </div>
 
 
@@ -511,6 +546,22 @@ $inst = kp_instance();
       <strong style="color:var(--text-2)"><?= __('pref_rw_not_touched', 'No se toca:') ?></strong> <?= __('pref_rw_not_touched_desc', 'contraseñas, tokens, contadores ni datos de OP3 (los hashes son irreversibles). Recomendado: <em>simular</em> primero para ver qué cambia.') ?>
     </div>
   </div>
+
+  <!-- Control de acceso por IP al panel admin -->
+  <form id="seguridad" class="card span-12" method="POST">
+    <?= kp_csrf_field() ?>
+    <input type="hidden" name="_form" value="security_ip">
+    <div class="card-title" style="margin-bottom:8px"><?= __('pref_ip_title', 'Control de acceso por IP (Panel Admin)') ?></div>
+    <div style="font-size:12.5px;color:var(--text-3);margin-bottom:12px">
+      <?= __('pref_ip_desc', 'Opcional. Lista de IPs o rangos CIDR permitidos (uno por línea o separados por comas). Déjalo vacío para permitir acceso desde cualquier IP.') ?>
+      · <?= __('pref_ip_yours', 'Tu IP actual:') ?> <code id="kp-my-ip"><?= e(kp_client_ip()) ?></code>
+    </div>
+    <textarea class="textarea" id="admin_ip_allowlist" name="admin_ip_allowlist" rows="3" placeholder="203.0.113.10&#10;192.168.1.0/24" style="font-family:ui-monospace,monospace;font-size:12.5px"><?= e(kp_setting('admin_ip_allowlist', '')) ?></textarea>
+    <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="btn" onclick="const ta=document.getElementById('admin_ip_allowlist');const ip=document.getElementById('kp-my-ip').textContent.trim();if(ip && !ta.value.includes(ip)){ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+ip;}">+ <?= __('pref_ip_add_mine', 'Añadir mi IP actual') ?></button>
+      <button type="submit" class="btn btn-primary"><?= icon('shield',13) ?> <?= __('save_changes', 'Guardar cambios') ?></button>
+    </div>
+  </form>
   </div>
 </div>
 
