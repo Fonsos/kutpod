@@ -31,6 +31,12 @@ require_once __DIR__ . '/../../includes/helpers.php';
 $pdo = kp_db();
 
 // ── 1) Validación de inputs ────────────────────────────────────────
+$contentLen = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+if ($contentLen > 0 && empty($_POST) && empty($_FILES)) {
+    $maxPost = ini_get('post_max_size') ?: '8M';
+    api_error(413, 'payload_too_large', "El archivo excede post_max_size ({$maxPost}) en PHP");
+}
+
 $title = trim((string)($_POST['title'] ?? ''));
 if ($title === '') {
     api_error(400, 'bad_request', 'Falta el campo title');
