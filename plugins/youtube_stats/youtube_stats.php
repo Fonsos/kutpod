@@ -153,7 +153,7 @@ function kp_yt_http_get(string $url): ?array {
         ]);
         $body = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        unset($ch);
 
         if ($code === 200 && $body) {
             $response = json_decode($body, true);
