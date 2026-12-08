@@ -420,7 +420,7 @@ function kp_ap_inbox(string $slug): void {
 
       if ($a['type'] === 'Like' && $episodeId) {
         try {
-          kp_exec("INSERT OR REPLACE INTO ap_likes (podcast_id, episode_id, actor_url, actor_name, actor_handle, actor_avatar, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+          kp_exec("INSERT INTO ap_likes (podcast_id, episode_id, actor_url, actor_name, actor_handle, actor_avatar, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now')) ON CONFLICT(episode_id, actor_url) DO UPDATE SET actor_name=excluded.actor_name, actor_handle=excluded.actor_handle, actor_avatar=excluded.actor_avatar, created_at=datetime('now')",
             [$p['id'], $episodeId, $actor, $name, $handle, $avatar]);
           
           if (file_exists(__DIR__ . '/includes/cache.php')) {

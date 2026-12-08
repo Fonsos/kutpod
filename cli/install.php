@@ -120,6 +120,19 @@ if (!$cli && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     <label><?= htmlspecialchars($t['your_name']) ?></label><input name="name" required>
     <label><?= htmlspecialchars($t['admin_email']) ?></label><input name="email" type="email" required>
     <label><?= htmlspecialchars($t['password']) ?> <small>(<?= htmlspecialchars($t['min_8']) ?>)</small></label><input name="password" type="password" minlength="8" required>
+    <label>Base de datos / Database</label>
+    <select name="db_driver" id="kp-db-driver" style="width:100%;padding:9px 11px;border:1px solid #d5d5d7;border-radius:8px;font-size:14px;background:white" onchange="document.getElementById('kp-db-net').style.display=(this.value==='sqlite'?'none':'block')">
+      <option value="sqlite" selected>SQLite (local)</option>
+      <option value="pgsql">PostgreSQL</option>
+      <option value="mysql">MariaDB / MySQL</option>
+    </select>
+    <div id="kp-db-net" style="display:none;margin-top:8px;padding:10px 12px;border:1px solid #e5e5ea;border-radius:8px;background:#fafafa">
+      <label style="margin-top:4px">DB Host</label><input name="db_host" value="127.0.0.1">
+      <label>DB Port</label><input name="db_port" value="5432">
+      <label>DB Name</label><input name="db_name" value="kutpod">
+      <label>DB User</label><input name="db_user" value="kutpod">
+      <label>DB Password</label><input name="db_pass" type="password">
+    </div>
     <!-- Sin podcast demo: el instalador deja la BD lista para datos reales. -->
     <button type="submit"><?= htmlspecialchars($t['install_btn']) ?></button>
   </form></body></html>
@@ -134,9 +147,27 @@ if (!$cli) echo "<!doctype html><body style='background:#fafafa;padding:40px;fon
 
 if (file_exists($LOCK)) { out('Ya instalado. Borra storage/install.lock para reinstalar.', 'err'); exit(1); }
 
-// Validar entorno
-if (!extension_loaded('pdo_sqlite')) { out('Falta extensión php-sqlite3 / pdo_sqlite', 'err'); exit(1); }
-out('PHP ' . PHP_VERSION . ' · pdo_sqlite OK', 'ok');
+require_once $ROOT . '/includes/db.php';
+
+// Parse CLI flags if provided
+$cliArgs = [];
+if ($cli) {
+  foreach (array_slice($argv ?? [], 1) as $arg) {
+    if (str_starts_with($arg, '--') && str_contains($arg, '=')) {
+      [$ak, $av] = explode('=', substr($arg, 2), 2);
+      $cliArgs[$ak] = $av;
+    }
+  }
+}
+
+$dbDriver = $cli
+  ? kp_normalize_db_driver((string)($cliArgs['db-driver'] ?? 'sqlite'))
+  : kp_normalize_db_driver((string)($_POST['db_driver'] ?? 'sqlite'));
+
+$extMap = ['sqlite' => 'pdo_sqlite', 'pgsql' => 'pdo_pgsql', 'mysql' => 'pdo_mysql'];
+$reqExt = $extMap[$dbDriver] ?? 'pdo_sqlite';
+if (!extension_loaded($reqExt)) { out("Falta extensión PHP {$reqExt} para {$dbDriver}", 'err'); exit(1); }
+out('PHP ' . PHP_VERSION . " · {$reqExt} OK", 'ok');
 
 foreach (['storage', 'storage/uploads', 'storage/pages', 'storage/geoip', 'storage/backups', 'media', 'media/audio', 'media/covers'] as $d) {
   $p = $ROOT . '/' . $d;
@@ -145,28 +176,39 @@ foreach (['storage', 'storage/uploads', 'storage/pages', 'storage/geoip', 'stora
 }
 
 // Datos
-$instance = $cli ? ask('Nombre de la instancia', 'KutPod') : ($_POST['instance'] ?? 'KutPod');
-$domain   = $cli ? ask('Dominio', 'www.tupodcast.com')               : ($_POST['domain']   ?? 'www.tupodcast.com');
-$name     = $cli ? ask('Tu nombre')                          : ($_POST['name']     ?? '');
-$email    = $cli ? ask('Email de admin')                     : ($_POST['email']    ?? '');
-$password = $cli ? ask('Contraseña (mín. 8)')                : ($_POST['password'] ?? '');
+$instance = $cli ? ($cliArgs['instance'] ?? ask('Nombre de la instancia', 'KutPod')) : ($_POST['instance'] ?? 'KutPod');
+$domain   = $cli ? ($cliArgs['domain']   ?? ask('Dominio', 'www.tupodcast.com'))      : ($_POST['domain']   ?? 'www.tupodcast.com');
+$name     = $cli ? ($cliArgs['name']     ?? ask('Tu nombre'))                         : ($_POST['name']     ?? '');
+$email    = $cli ? ($cliArgs['email']    ?? ask('Email de admin'))                    : ($_POST['email']    ?? '');
+$password = $cli ? ($cliArgs['password'] ?? ask('Contraseña (mín. 8)'))               : ($_POST['password'] ?? '');
 if (!$name || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
   out($t['invalid_data'], 'err'); exit(1);
 }
 
-// BD
-try {
-  $pdo = new PDO('sqlite:' . $DB);
-  $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-  $pdo->exec('PRAGMA foreign_keys = ON');
-  $pdo->exec('PRAGMA journal_mode = WAL');
-  out("BD creada en $DB", 'ok');
-} catch (Throwable $e) { out('No se pudo abrir SQLite: ' . $e->getMessage(), 'err'); exit(1); }
+$dbCfg = [
+  'driver' => $dbDriver,
+  'host'   => $cli ? ($cliArgs['db-host'] ?? '127.0.0.1') : ($_POST['db_host'] ?? '127.0.0.1'),
+  'port'   => $cli ? ($cliArgs['db-port'] ?? ($dbDriver === 'mysql' ? '3306' : '5432')) : ($_POST['db_port'] ?? ($dbDriver === 'mysql' ? '3306' : '5432')),
+  'name'   => $cli ? ($cliArgs['db-name'] ?? 'kutpod') : ($_POST['db_name'] ?? 'kutpod'),
+  'user'   => $cli ? ($cliArgs['db-user'] ?? 'kutpod') : ($_POST['db_user'] ?? 'kutpod'),
+  'pass'   => $cli ? ($cliArgs['db-pass'] ?? '') : ($_POST['db_pass'] ?? ''),
+  'path'   => $cli ? ($cliArgs['db-path'] ?? $DB) : $DB,
+];
 
-// Schema base
-$schema = file_get_contents($ROOT . '/storage/schema.sql');
-$pdo->exec($schema);
-out('Esquema base aplicado · ' . substr_count($schema, 'CREATE TABLE') . ' tablas', 'ok');
+// Guardar storage/db.php antes de llamar a kp_db()
+$dbPhp = "<?php\nreturn " . var_export($dbCfg, true) . ";\n";
+file_put_contents($ROOT . '/storage/db.php', $dbPhp);
+@chmod($ROOT . '/storage/db.php', 0600);
+
+// BD + esquema base + migraciones
+try {
+  $pdo = kp_db();
+  out("BD conectada y esquema aplicado ({$dbDriver})", 'ok');
+} catch (Throwable $e) {
+  @unlink($ROOT . '/storage/db.php');
+  out("No se pudo conectar a {$dbDriver}: " . $e->getMessage(), 'err');
+  exit(1);
+}
 
 // Schema OP3 (idempotente, lo hace el tracker)
 require_once $ROOT . '/includes/op3-tracker.php';

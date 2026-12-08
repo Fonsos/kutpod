@@ -21,8 +21,8 @@ function kp_op3_podcast_totals(int $podcastId, int $days = 7): array {
     "SELECT COALESCE(sum(downloads),0) downloads,
             COALESCE(sum(unique_listeners),0) listeners,
             COALESCE(sum(bot_downloads),0) bots
-     FROM op3_stats_daily WHERE podcast_id = ? AND date >= date('now', ?)",
-    [$podcastId, '-' . $days . ' day']
+     FROM op3_stats_daily WHERE podcast_id = ? AND date >= ?",
+    [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day'))]
   );
   return $r ?: $zero;
 }
@@ -31,8 +31,8 @@ function kp_op3_podcast_series(int $podcastId, int $days = 30): array {
   if (!kp_op3_tables_exist()) return [];
   return kp_q(
     "SELECT date, sum(downloads) downloads FROM op3_stats_daily
-     WHERE podcast_id = ? AND date >= date('now', ?) GROUP BY date ORDER BY date",
-    [$podcastId, '-' . $days . ' day']
+     WHERE podcast_id = ? AND date >= ? GROUP BY date ORDER BY date",
+    [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day'))]
   );
 }
 
@@ -40,8 +40,8 @@ function kp_op3_all_podcasts_series(int $days = 30): array {
   if (!kp_op3_tables_exist()) return [];
   return kp_q(
     "SELECT podcast_id, date, sum(downloads) downloads FROM op3_stats_daily
-     WHERE date >= date('now', ?) GROUP BY podcast_id, date ORDER BY date",
-    ['-' . $days . ' day']
+     WHERE date >= ? GROUP BY podcast_id, date ORDER BY date",
+    [gmdate('Y-m-d', strtotime('-' . $days . ' day'))]
   );
 }
 
@@ -108,10 +108,10 @@ function kp_op3_top_apps(int $podcastId, int $days = 30, int $limit = 8): array 
   $rows = kp_q(
     "SELECT a.app_name, sum(a.downloads) as downloads FROM op3_apps_daily a
      JOIN episodes e ON e.id = a.episode_id
-     WHERE e.podcast_id = ? AND a.date >= date('now', ?)
+     WHERE e.podcast_id = ? AND a.date >= ?
        AND a.app_name NOT IN ('Chrome', 'Safari', 'Firefox', 'Edge', 'Opera', 'curl', 'wget', 'python-requests', 'libwww-perl', 'Go-http-client', 'Java/', 'axios', 'node-fetch')
      GROUP BY a.app_name",
-    [$podcastId, '-' . $days . ' day']
+    [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day'))]
   );
 
   $grouped = [];
@@ -139,9 +139,9 @@ function kp_op3_top_countries(int $podcastId, int $days = 30, int $limit = 10): 
   return kp_q(
     "SELECT g.country, sum(g.downloads) as downloads FROM op3_geo_daily g
      JOIN episodes e ON e.id = g.episode_id
-     WHERE e.podcast_id = ? AND g.date >= date('now', ?) AND g.country != ''
+     WHERE e.podcast_id = ? AND g.date >= ? AND g.country != ''
      GROUP BY g.country ORDER BY downloads DESC LIMIT ?",
-    [$podcastId, '-' . $days . ' day', $limit]
+    [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day')), $limit]
   );
 }
 
@@ -149,9 +149,9 @@ function kp_op3_top_metros(int $podcastId, int $days = 30, int $limit = 10): arr
   if (!kp_op3_tables_exist()) return [];
   $rows = kp_q(
     "SELECT metro_code, count(*) as downloads FROM op3_downloads
-     WHERE podcast_id = ? AND date >= date('now', ?) AND country = 'US' AND metro_code != '' AND bot_type IS NULL
+     WHERE podcast_id = ? AND date >= ? AND country = 'US' AND metro_code != '' AND bot_type IS NULL
      GROUP BY metro_code ORDER BY downloads DESC LIMIT ?",
-    [$podcastId, '-' . $days . ' day', $limit]
+    [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day')), $limit]
   );
   $total = array_sum(array_column($rows, 'downloads'));
   foreach ($rows as &$r) $r['pct'] = $total ? round(100 * $r['downloads'] / $total, 1) : 0;
@@ -163,16 +163,16 @@ function kp_op3_top_regions(int $podcastId, string $continent, int $days = 30, i
   if ($continent === 'SA') {
     $rows = kp_q(
       "SELECT region_name, count(*) as downloads FROM op3_downloads
-       WHERE podcast_id = ? AND date >= date('now', ?) AND (continent = 'SA' OR country IN ('MX','GT','BZ','SV','HN','NI','CR','PA','CU','DO','PR')) AND region_name != '' AND bot_type IS NULL
+       WHERE podcast_id = ? AND date >= ? AND (continent = 'SA' OR country IN ('MX','GT','BZ','SV','HN','NI','CR','PA','CU','DO','PR')) AND region_name != '' AND bot_type IS NULL
        GROUP BY region_name ORDER BY downloads DESC LIMIT ?",
-      [$podcastId, '-' . $days . ' day', $limit]
+      [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day')), $limit]
     );
   } else {
     $rows = kp_q(
       "SELECT region_name, count(*) as downloads FROM op3_downloads
-       WHERE podcast_id = ? AND date >= date('now', ?) AND continent = ? AND region_name != '' AND bot_type IS NULL
+       WHERE podcast_id = ? AND date >= ? AND continent = ? AND region_name != '' AND bot_type IS NULL
        GROUP BY region_name ORDER BY downloads DESC LIMIT ?",
-      [$podcastId, '-' . $days . ' day', $continent, $limit]
+      [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day')), $continent, $limit]
     );
   }
   $total = array_sum(array_column($rows, 'downloads'));
@@ -184,9 +184,9 @@ function kp_op3_top_browsers(int $podcastId, int $days = 30, int $limit = 10): a
   if (!kp_op3_tables_exist()) return [];
   $rows = kp_q(
     "SELECT agent_name as name, count(*) as downloads FROM op3_downloads
-     WHERE podcast_id = ? AND date >= date('now', ?) AND agent_type = 'browser' AND bot_type IS NULL
+     WHERE podcast_id = ? AND date >= ? AND agent_type = 'browser' AND bot_type IS NULL
      GROUP BY name ORDER BY downloads DESC LIMIT ?",
-    [$podcastId, '-' . $days . ' day', $limit]
+    [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day')), $limit]
   );
   $total = array_sum(array_column($rows, 'downloads'));
   foreach ($rows as &$r) $r['pct'] = $total ? round(100 * $r['downloads'] / $total, 1) : 0;
@@ -197,9 +197,9 @@ function kp_op3_top_devices(int $podcastId, int $days = 30, int $limit = 10): ar
   if (!kp_op3_tables_exist()) return [];
   $rows = kp_q(
     "SELECT device_name as name, count(*) as downloads FROM op3_downloads
-     WHERE podcast_id = ? AND date >= date('now', ?) AND device_name != '' AND bot_type IS NULL
+     WHERE podcast_id = ? AND date >= ? AND device_name != '' AND bot_type IS NULL
      GROUP BY name ORDER BY downloads DESC LIMIT ?",
-    [$podcastId, '-' . $days . ' day', $limit]
+    [$podcastId, gmdate('Y-m-d', strtotime('-' . $days . ' day')), $limit]
   );
   $total = array_sum(array_column($rows, 'downloads'));
   foreach ($rows as &$r) $r['pct'] = $total ? round(100 * $r['downloads'] / $total, 1) : 0;
@@ -358,8 +358,8 @@ function kp_op3_episode_playback_stats(int $episodeId, int $days = 30): array {
              COALESCE(SUM(unique_listeners), 0) as ul,
              COALESCE(SUM(bot_downloads), 0) as bd
       FROM op3_stats_daily
-      WHERE episode_id = ? AND date >= date('now', ?)
-    ", [$episodeId, '-' . $days . ' day']);
+      WHERE episode_id = ? AND date >= ?
+    ", [$episodeId, gmdate('Y-m-d', strtotime('-' . $days . ' day'))]);
     if ($stats) {
       $dl = (int)$stats['dl'];
       $ul = (int)$stats['ul'];
@@ -375,8 +375,8 @@ function kp_op3_episode_playback_stats(int $episodeId, int $days = 30): array {
              COALESCE(SUM(completed_count), 0) as completed,
              COALESCE(SUM(total_secs), 0) as secs
       FROM op3_playback_daily
-      WHERE episode_id = ? AND date >= date('now', ?)
-    ", [$episodeId, '-' . $days . ' day']);
+      WHERE episode_id = ? AND date >= ?
+    ", [$episodeId, gmdate('Y-m-d', strtotime('-' . $days . ' day'))]);
     if ($pb) {
       $plays = (int)$pb['plays'];
       $completed = (int)$pb['completed'];
@@ -612,7 +612,7 @@ function kp_op3_all_podcasts_playback_totals(int $days = 30): array {
     'total_time_fmt'             => '—'
   ];
 
-  $dateArg = '-' . $days . ' day';
+  $dateArg = gmdate('Y-m-d', strtotime('-' . $days . ' day'));
   $hasOp3 = kp_op3_tables_exist();
 
   $op3Sql = $hasOp3
@@ -622,7 +622,7 @@ function kp_op3_all_podcasts_playback_totals(int $days = 30): array {
                 SUM(unique_listeners) AS ul,
                 SUM(bot_downloads) AS bd
          FROM op3_stats_daily
-         WHERE date >= date('now', ?)
+         WHERE date >= ?
          GROUP BY episode_id
        ) s ON s.episode_id = e.id"
     : "";
@@ -646,7 +646,7 @@ function kp_op3_all_podcasts_playback_totals(int $days = 30): array {
              SUM(play_count) AS plays,
              SUM(total_secs) AS secs
       FROM op3_playback_daily
-      WHERE date >= date('now', ?)
+      WHERE date >= ?
       GROUP BY episode_id
     ) pb ON pb.episode_id = e.id
     WHERE p.hidden = 0 AND e.hidden = 0
