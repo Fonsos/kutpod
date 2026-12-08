@@ -866,6 +866,13 @@ if (recordBtn) {
       return;
     }
 
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert(document.documentElement.lang === 'en'
+        ? 'The browser only allows microphone access over HTTPS (or localhost). Open KutPod with https:// to record.'
+        : 'El navegador solo permite usar el micrófono con HTTPS (o en localhost). Abre KutPod con https:// para poder grabar.');
+      return;
+    }
+
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioContext = new (window.AudioContext || window.webkitAudioContext)();
