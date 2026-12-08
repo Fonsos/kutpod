@@ -211,47 +211,63 @@ try {
 }
 
 // Schema OP3 (idempotente, lo hace el tracker)
-require_once $ROOT . '/includes/op3-tracker.php';
-kp_op3_ensure_schema();
-out('Tablas OP3 listas (hits, downloads, stats_daily, geo, apps, botip_rules)', 'ok');
+try {
+  require_once $ROOT . '/includes/op3-tracker.php';
+  kp_op3_ensure_schema();
+  out('Tablas OP3 listas (hits, downloads, stats_daily, geo, apps, botip_rules)', 'ok');
 
-// Usuario owner
-$hash = password_hash($password, PASSWORD_BCRYPT);
-$pdo->prepare("INSERT INTO users (email,name,password_hash,role) VALUES (?,?,?,'owner')")
-    ->execute([$email, $name, $hash]);
-$uid = (int)$pdo->lastInsertId();
-out("Usuario owner #$uid creado · $email", 'ok');
+  // Usuario owner (idempotente por si hubo un intento parcial previo)
+  $hash = password_hash($password, PASSWORD_BCRYPT);
+  $stCheck = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+  $stCheck->execute([$email]);
+  $existingUid = $stCheck->fetchColumn();
+  if ($existingUid) {
+    $pdo->prepare("UPDATE users SET name = ?, password_hash = ?, role = 'owner' WHERE id = ?")
+        ->execute([$name, $hash, $existingUid]);
+    $uid = (int)$existingUid;
+  } else {
+    $pdo->prepare("INSERT INTO users (email,name,password_hash,role) VALUES (?,?,?,'owner')")
+        ->execute([$email, $name, $hash]);
+    $uid = (int)$pdo->lastInsertId();
+  }
+  out("Usuario owner #$uid creado · $email", 'ok');
 
-// .env con APP_KEY + dominio + instancia
-$appKey = bin2hex(random_bytes(32));
-$env = "APP_NAME=\"$instance\"\nAPP_DOMAIN=$domain\nAPP_KEY=$appKey\nAPP_DB=storage/kutpod.db\nAPP_ENV=production\n";
-file_put_contents($ENV, $env);
-@chmod($ENV, 0600);
-out('.env escrito · APP_KEY generada (32 bytes)', 'ok');
+  // .env con APP_KEY + dominio + instancia
+  $appKey = bin2hex(random_bytes(32));
+  $env = "APP_NAME=\"$instance\"\nAPP_DOMAIN=$domain\nAPP_KEY=$appKey\nAPP_DB=storage/kutpod.db\nAPP_ENV=production\n";
+  if (@file_put_contents($ENV, $env) === false) {
+    throw new RuntimeException("No se pudo escribir $ENV (revisa permisos de escritura)");
+  }
+  @chmod($ENV, 0600);
+  out('.env escrito · APP_KEY generada (32 bytes)', 'ok');
 
-// settings · nombre/dominio en BD para que Preferencias los lea
-$pdo->exec("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT, updated_at TEXT DEFAULT (datetime('now')))");
-$set = $pdo->prepare("INSERT INTO settings (k,v) VALUES (?,?)
-                      ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
-$set->execute(['instance_name', $instance]);
-$set->execute(['instance_domain', $domain]);
-$set->execute(['owner_name', $name]);
-$set->execute(['owner_email', $email]);
-$set->execute(['site_language', $lang]);
-$set->execute(['installed_at', date('c')]);
-$set->execute(['enable_cache', '1']);
-out('settings cargadas', 'ok');
+  // settings · nombre/dominio en BD para que Preferencias los lea
+  $pdo->exec("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT, updated_at TEXT DEFAULT (datetime('now')))");
+  $set = $pdo->prepare("INSERT INTO settings (k,v) VALUES (?,?)
+                        ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $set->execute(['instance_name', $instance]);
+  $set->execute(['instance_domain', $domain]);
+  $set->execute(['owner_name', $name]);
+  $set->execute(['owner_email', $email]);
+  $set->execute(['site_language', $lang]);
+  $set->execute(['installed_at', date('c')]);
+  $set->execute(['enable_cache', '1']);
+  out('settings cargadas', 'ok');
 
-// Seed bot rules (offline, ~5 patrones). Después sincroniza desde el panel.
-$count = (int)$pdo->query("SELECT count(*) FROM op3_botip_rules")->fetchColumn();
-out("Reglas anti-bot: $count cargadas · sincroniza desde Preferencias para la lista completa", 'ok');
+  // Seed bot rules (offline, ~5 patrones). Después sincroniza desde el panel.
+  $count = (int)$pdo->query("SELECT count(*) FROM op3_botip_rules")->fetchColumn();
+  out("Reglas anti-bot: $count cargadas · sincroniza desde Preferencias para la lista completa", 'ok');
 
-// Sin páginas ni podcasts demo · BD queda lista para datos reales
-
-// Lock
-file_put_contents($LOCK, date('c') . " · instalado por $email\n");
-@chmod($LOCK, 0644);
-out('install.lock escrito · instalador desactivado', 'ok');
+  // Lock
+  if (@file_put_contents($LOCK, date('c') . " · instalado por $email\n") === false) {
+    throw new RuntimeException("No se pudo escribir $LOCK (revisa permisos de escritura en storage/)");
+  }
+  @chmod($LOCK, 0644);
+  out('install.lock escrito · instalador desactivado', 'ok');
+} catch (Throwable $e) {
+  out('Error durante la instalación: ' . $e->getMessage(), 'err');
+  exit(1);
+}
 
 // Resumen final
 if (!$cli) {
