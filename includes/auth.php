@@ -15,7 +15,11 @@ function kp_login(string $email, string $password): ?array {
     return null;
   }
 
-  $u = kp_one("SELECT * FROM users WHERE email = ?", [strtolower(trim($email))]);
+  $loginId = trim($email);
+  $u = kp_one(
+    "SELECT * FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(name) = LOWER(?) ORDER BY CASE WHEN LOWER(email) = LOWER(?) THEN 0 ELSE 1 END, id ASC LIMIT 1",
+    [$loginId, $loginId, $loginId]
+  );
   if (!$u || !password_verify($password, $u['password_hash'])) {
     kp_login_record_failure($ip);
     kp_alert('security', 'Login fallido', "Intento de acceso con email '$email' desde $ip.", '', ['actor_name' => $email]);
