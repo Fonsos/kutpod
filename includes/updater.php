@@ -22,6 +22,126 @@ function kp_update_dir(): string {
   return $dir;
 }
 
+/**
+ * Realiza una petición HTTP GET usando cURL o, si no está disponible, streams PHP.
+ * Evita curl_close() (deprecado en PHP 8.5).
+ */
+function kp_updater_http_get(string $url, array $headers = [], int $timeout = 15): array {
+  $ua = 'KutPod/' . KUTPOD_VERSION;
+  if (function_exists('curl_init')) {
+    $ch = curl_init($url);
+    $opts = [
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_USERAGENT => $ua,
+      CURLOPT_FOLLOWLOCATION => true,
+      CURLOPT_MAXREDIRS => 5,
+      CURLOPT_TIMEOUT => $timeout,
+    ];
+    if (!empty($headers)) {
+      $opts[CURLOPT_HTTPHEADER] = $headers;
+    }
+    curl_setopt_array($ch, $opts);
+    $resp = curl_exec($ch);
+    $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    unset($ch);
+    return ['http' => $http, 'body' => is_string($resp) ? $resp : '', 'error' => $err];
+  }
+
+  if (!ini_get('allow_url_fopen')) {
+    return ['http' => 0, 'body' => '', 'error' => 'Ni la extensión php-curl ni allow_url_fopen están habilitados.'];
+  }
+
+  $hdrLines = array_merge(["User-Agent: $ua"], $headers);
+  $ctx = stream_context_create([
+    'http' => [
+      'method' => 'GET',
+      'header' => implode("\r\n", $hdrLines) . "\r\n",
+      'timeout' => $timeout,
+      'follow_location' => 1,
+      'max_redirects' => 5,
+      'ignore_errors' => true,
+    ],
+  ]);
+  $resp = @file_get_contents($url, false, $ctx);
+  $http = 0;
+  $respHeaders = function_exists('http_get_last_response_headers')
+    ? (http_get_last_response_headers() ?: [])
+    : ($http_response_header ?? []);
+  foreach ($respHeaders as $h) {
+    if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $h, $m)) {
+      $http = (int)$m[1];
+    }
+  }
+  $err = ($resp === false) ? 'Error en file_get_contents()' : '';
+  return ['http' => $http, 'body' => is_string($resp) ? $resp : '', 'error' => $err];
+}
+
+/**
+ * Descarga un archivo remoto a $destPath usando cURL o streams PHP.
+ */
+function kp_updater_download_file(string $url, string $destPath, array $headers = [], int $timeout = 300): array {
+  $ua = 'KutPod/' . KUTPOD_VERSION;
+  if (function_exists('curl_init')) {
+    $fp = @fopen($destPath, 'w');
+    if (!$fp) return ['http' => 0, 'error' => 'No se puede escribir en ' . dirname($destPath)];
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+      CURLOPT_FILE => $fp,
+      CURLOPT_HTTPHEADER => $headers,
+      CURLOPT_USERAGENT => $ua,
+      CURLOPT_FOLLOWLOCATION => true,
+      CURLOPT_MAXREDIRS => 5,
+      CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+      CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+      CURLOPT_TIMEOUT => $timeout,
+    ]);
+    curl_exec($ch);
+    $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    unset($ch);
+    fclose($fp);
+    return ['http' => $http, 'error' => $err];
+  }
+
+  if (!ini_get('allow_url_fopen')) {
+    return ['http' => 0, 'error' => 'Ni la extensión php-curl ni allow_url_fopen están habilitados.'];
+  }
+
+  $ctx = stream_context_create([
+    'http' => [
+      'method' => 'GET',
+      'header' => implode("\r\n", $headers) . "\r\n",
+      'timeout' => $timeout,
+      'follow_location' => 1,
+      'max_redirects' => 5,
+      'ignore_errors' => true,
+    ],
+  ]);
+  $in = @fopen($url, 'rb', false, $ctx);
+  if (!$in) return ['http' => 0, 'error' => 'No se pudo abrir la URL remota.'];
+
+  $http = 0;
+  $respHeaders = function_exists('http_get_last_response_headers')
+    ? (http_get_last_response_headers() ?: [])
+    : ($http_response_header ?? []);
+  foreach ($respHeaders as $h) {
+    if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $h, $m)) {
+      $http = (int)$m[1];
+    }
+  }
+  $out = @fopen($destPath, 'wb');
+  if (!$out) {
+    fclose($in);
+    return ['http' => $http, 'error' => 'No se puede escribir en ' . dirname($destPath)];
+  }
+  stream_copy_to_stream($in, $out);
+  fclose($in);
+  fclose($out);
+  return ['http' => $http, 'error' => ''];
+}
+
 // ---------------------------------------------------------------------------
 // Comprobar actualización disponible
 // ---------------------------------------------------------------------------
@@ -32,21 +152,14 @@ function kp_update_check(): ?array {
   // 1. Modo Desarrollo / Directo: Si el usuario configuró un token de GitHub explícito
   if (!empty($token)) {
     $url = 'https://api.github.com/repos/' . KUTPOD_UPDATE_REPO . '/releases/latest';
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-      CURLOPT_RETURNTRANSFER => true,
-      CURLOPT_HTTPHEADER => [
-        "Authorization: Bearer $token",
-        'Accept: application/vnd.github+json',
-        'X-GitHub-Api-Version: 2022-11-28',
-      ],
-      CURLOPT_USERAGENT => 'KutPod/' . KUTPOD_VERSION,
-      CURLOPT_TIMEOUT => 15,
-    ]);
-    $resp = curl_exec($ch);
-    $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err = curl_error($ch);
-    curl_close($ch);
+    $res = kp_updater_http_get($url, [
+      "Authorization: Bearer $token",
+      'Accept: application/vnd.github+json',
+      'X-GitHub-Api-Version: 2022-11-28',
+    ], 15);
+    $resp = $res['body'];
+    $http = $res['http'];
+    $err  = $res['error'];
 
     if ($http === 401 || $http === 403) {
       return ['error' => 'Token de GitHub de desarrollo inválido o sin permisos. HTTP ' . $http];
@@ -113,17 +226,10 @@ function kp_update_check(): ?array {
   $server = rtrim(defined('KUTPOD_UPDATE_SERVER') ? KUTPOD_UPDATE_SERVER : 'https://kutstudio.com/updates/', '/');
   $url = $server . '/?app=kutpod&action=check&version=' . rawurlencode($localVersion) . '&nocache=1';
 
-  $ch = curl_init($url);
-  curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_USERAGENT => 'KutPod/' . KUTPOD_VERSION,
-    CURLOPT_FOLLOWLOCATION => true,
-    CURLOPT_TIMEOUT => 15,
-  ]);
-  $resp = curl_exec($ch);
-  $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-  $err = curl_error($ch);
-  curl_close($ch);
+  $res = kp_updater_http_get($url, [], 15);
+  $resp = $res['body'];
+  $http = $res['http'];
+  $err  = $res['error'];
 
   if ($http !== 200 || !$resp) {
     return ['error' => 'No se pudo conectar con el servidor de actualizaciones KutStudio. ' . ($err ?: "HTTP $http")];
@@ -178,9 +284,6 @@ function kp_update_download(string $zipUrl): array {
   $destDir = kp_update_dir();
   $destPath = $destDir . '/update-' . date('Ymd_His') . '.zip';
 
-  $fp = fopen($destPath, 'w');
-  if (!$fp) return ['error' => 'No se puede escribir en ' . $destDir];
-
   $headers = [
     'User-Agent: KutPod/' . KUTPOD_VERSION,
   ];
@@ -190,8 +293,6 @@ function kp_update_download(string $zipUrl): array {
   if ($isGitHubApi) {
     $token = kp_setting('update_github_token', '');
     if (!$token) {
-      fclose($fp);
-      @unlink($destPath);
       return ['error' => 'Se requiere token de GitHub para descargar directamente desde la API privada de GitHub.'];
     }
     $headers[] = "Authorization: Bearer $token";
@@ -199,22 +300,9 @@ function kp_update_download(string $zipUrl): array {
     $headers[] = 'X-GitHub-Api-Version: 2022-11-28';
   }
 
-  $ch = curl_init($zipUrl);
-  curl_setopt_array($ch, [
-    CURLOPT_FILE => $fp,
-    CURLOPT_HTTPHEADER => $headers,
-    CURLOPT_USERAGENT => 'KutPod/' . KUTPOD_VERSION,
-    CURLOPT_FOLLOWLOCATION => true,
-    CURLOPT_MAXREDIRS => 5,
-    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-    CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-    CURLOPT_TIMEOUT => 300,
-  ]);
-  curl_exec($ch);
-  $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-  $err = curl_error($ch);
-  curl_close($ch);
-  fclose($fp);
+  $dl = kp_updater_download_file($zipUrl, $destPath, $headers, 300);
+  $http = $dl['http'];
+  $err  = $dl['error'];
 
   if ($http >= 400 || !file_exists($destPath) || filesize($destPath) < 1024) {
     @unlink($destPath);

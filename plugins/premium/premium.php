@@ -595,7 +595,7 @@ function kp_premium_get_stripe_customer_email(string $customerId): string {
     curl_setopt($ch, CURLOPT_USERPWD, $secret . ':');
     curl_setopt($ch, CURLOPT_TIMEOUT, 10);
     $res = curl_exec($ch);
-    curl_close($ch);
+    unset($ch);
     $data = json_decode($res, true);
     return $data['email'] ?? '';
 }
@@ -1127,7 +1127,7 @@ function kp_premium_process_paypal_webhook(): void {
     ]);
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     if ($http_code !== 200) {
         http_response_code(500);
@@ -1180,7 +1180,7 @@ function kp_premium_process_paypal_webhook(): void {
     ]);
     $verify_response = curl_exec($ch);
     $verify_http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     if ($verify_http_code !== 200) {
         http_response_code(400);
@@ -1366,7 +1366,7 @@ function kp_premium_create_stripe_checkout(): void {
     curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post_fields));
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     if ($http_code !== 200) {
         $err = json_decode($response, true);
@@ -1459,7 +1459,7 @@ function kp_premium_create_paypal_checkout(): void {
     curl_setopt($ch, CURLOPT_POSTFIELDS, 'grant_type=client_credentials');
     $res = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     if ($http_code !== 200) {
         exit('Error de autenticación con PayPal');
@@ -1497,7 +1497,7 @@ function kp_premium_create_paypal_checkout(): void {
     ]);
     $res = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     if ($http_code !== 201) {
         $err = json_decode($res, true);

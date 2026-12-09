@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p class="page-sub" style="margin-top:6px;font-size:12.5px"><?= __('auth_login_subtitle') ?></p>
     </div>
     <?php if ($error): ?><div class="error" style="margin-bottom:14px;padding:10px 12px;background:rgba(248,113,113,.1);border-radius:8px"><?= e($error) ?></div><?php endif; ?>
-    <div class="field"><label class="label"><?= __('email', 'Email') ?></label><input class="input" type="email" name="email" required autofocus></div>
+    <div class="field"><label class="label"><?= __('auth_user_or_email', 'Usuario o email') ?></label><input class="input" type="text" name="email" autocomplete="username" required autofocus></div>
     <div class="field" style="margin-top:14px"><label class="label"><?= __('password', 'Contraseña') ?></label><input class="input" type="password" name="password" required></div>
     <button class="btn btn-primary" type="submit" style="width:100%;margin-top:20px;justify-content:center"><?= __('auth_login_btn', 'Entrar') ?></button>
     <div style="text-align:center;margin-top:16px;font-size:13px"><a href="/" style="color:var(--text);font-weight:500;text-decoration:none"><?= __('auth_back_to_public') ?></a></div>

@@ -27,6 +27,7 @@ return [
     'username' => 'Usuario',
     'password' => 'Contraseña',
     'email' => 'Correo electrónico',
+    'auth_user_or_email' => 'Usuario o Correo Electrónico',
     'name' => 'Nombre',
     'role' => 'Rol',
     'status' => 'Estado',

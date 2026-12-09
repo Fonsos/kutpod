@@ -508,7 +508,7 @@ function kp_http_download(string $url, string $dest, int $retries = KP_IMPORT_RE
         $ok = curl_exec($ch);
         $err = curl_error($ch);
         $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch); fclose($fp);
+        unset($ch); fclose($fp);
 
         if ($ok && $http >= 300 && $http < 400 && $redirectUrl) {
           @unlink($dest);

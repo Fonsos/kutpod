@@ -27,6 +27,7 @@ return [
     'username' => 'Username',
     'password' => 'Password',
     'email' => 'Email',
+    'auth_user_or_email' => 'Username or Email',
     'name' => 'Name',
     'role' => 'Role',
     'status' => 'Status',

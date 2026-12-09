@@ -120,6 +120,19 @@ if (!$cli && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     <label><?= htmlspecialchars($t['your_name']) ?></label><input name="name" required>
     <label><?= htmlspecialchars($t['admin_email']) ?></label><input name="email" type="email" required>
     <label><?= htmlspecialchars($t['password']) ?> <small>(<?= htmlspecialchars($t['min_8']) ?>)</small></label><input name="password" type="password" minlength="8" required>
+    <label>Base de datos / Database</label>
+    <select name="db_driver" id="kp-db-driver" style="width:100%;padding:9px 11px;border:1px solid #d5d5d7;border-radius:8px;font-size:14px;background:white" onchange="document.getElementById('kp-db-net').style.display=(this.value==='sqlite'?'none':'block')">
+      <option value="sqlite" selected>SQLite (local)</option>
+      <option value="pgsql">PostgreSQL</option>
+      <option value="mysql">MariaDB / MySQL</option>
+    </select>
+    <div id="kp-db-net" style="display:none;margin-top:8px;padding:10px 12px;border:1px solid #e5e5ea;border-radius:8px;background:#fafafa">
+      <label style="margin-top:4px">DB Host</label><input name="db_host" value="127.0.0.1">
+      <label>DB Port</label><input name="db_port" value="5432">
+      <label>DB Name</label><input name="db_name" value="kutpod">
+      <label>DB User</label><input name="db_user" value="kutpod">
+      <label>DB Password</label><input name="db_pass" type="password">
+    </div>
     <!-- Sin podcast demo: el instalador deja la BD lista para datos reales. -->
     <button type="submit"><?= htmlspecialchars($t['install_btn']) ?></button>
   </form></body></html>
@@ -134,9 +147,27 @@ if (!$cli) echo "<!doctype html><body style='background:#fafafa;padding:40px;fon
 
 if (file_exists($LOCK)) { out('Ya instalado. Borra storage/install.lock para reinstalar.', 'err'); exit(1); }
 
-// Validar entorno
-if (!extension_loaded('pdo_sqlite')) { out('Falta extensión php-sqlite3 / pdo_sqlite', 'err'); exit(1); }
-out('PHP ' . PHP_VERSION . ' · pdo_sqlite OK', 'ok');
+require_once $ROOT . '/includes/db.php';
+
+// Parse CLI flags if provided
+$cliArgs = [];
+if ($cli) {
+  foreach (array_slice($argv ?? [], 1) as $arg) {
+    if (str_starts_with($arg, '--') && str_contains($arg, '=')) {
+      [$ak, $av] = explode('=', substr($arg, 2), 2);
+      $cliArgs[$ak] = $av;
+    }
+  }
+}
+
+$dbDriver = $cli
+  ? kp_normalize_db_driver((string)($cliArgs['db-driver'] ?? 'sqlite'))
+  : kp_normalize_db_driver((string)($_POST['db_driver'] ?? 'sqlite'));
+
+$extMap = ['sqlite' => 'pdo_sqlite', 'pgsql' => 'pdo_pgsql', 'mysql' => 'pdo_mysql'];
+$reqExt = $extMap[$dbDriver] ?? 'pdo_sqlite';
+if (!extension_loaded($reqExt)) { out("Falta extensión PHP {$reqExt} para {$dbDriver}", 'err'); exit(1); }
+out('PHP ' . PHP_VERSION . " · {$reqExt} OK", 'ok');
 
 foreach (['storage', 'storage/uploads', 'storage/pages', 'storage/geoip', 'storage/backups', 'media', 'media/audio', 'media/covers'] as $d) {
   $p = $ROOT . '/' . $d;
@@ -145,86 +176,101 @@ foreach (['storage', 'storage/uploads', 'storage/pages', 'storage/geoip', 'stora
 }
 
 // Datos
-$instance = $cli ? ask('Nombre de la instancia', 'KutPod') : ($_POST['instance'] ?? 'KutPod');
-$domain   = $cli ? ask('Dominio', 'www.tupodcast.com')               : ($_POST['domain']   ?? 'www.tupodcast.com');
+$instance = $cli ? ($cliArgs['instance'] ?? ask('Nombre de la instancia', 'KutPod')) : ($_POST['instance'] ?? 'KutPod');
+$domain   = $cli ? ($cliArgs['domain']   ?? ask('Dominio', 'www.tupodcast.com'))      : ($_POST['domain']   ?? 'www.tupodcast.com');
 // Se guarda limpio: sin esquema (https://), sin ruta ni barras finales (se usa para construir URLs)
 $domain   = strtolower(trim(preg_split('~[/?#]~', preg_replace('~^[a-z][a-z0-9+.\-]*://~i', '', trim($domain)), 2)[0] ?? ''));
 if ($domain === '') $domain = 'www.tupodcast.com';
-$name     = $cli ? ask('Tu nombre')                          : ($_POST['name']     ?? '');
-$email    = $cli ? ask('Email de admin')                     : ($_POST['email']    ?? '');
-$password = $cli ? ask('Contraseña (mín. 8)')                : ($_POST['password'] ?? '');
+$name     = $cli ? ($cliArgs['name']     ?? ask('Tu nombre'))                         : ($_POST['name']     ?? '');
+$email    = $cli ? ($cliArgs['email']    ?? ask('Email de admin'))                    : ($_POST['email']    ?? '');
+$password = $cli ? ($cliArgs['password'] ?? ask('Contraseña (mín. 8)'))               : ($_POST['password'] ?? '');
 if (!$name || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
   out($t['invalid_data'], 'err'); exit(1);
 }
 
-// BD
-try {
-  $pdo = new PDO('sqlite:' . $DB);
-  $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-  $pdo->exec('PRAGMA foreign_keys = ON');
-  $pdo->exec('PRAGMA journal_mode = WAL');
-  out("BD creada en $DB", 'ok');
-} catch (Throwable $e) { out('No se pudo abrir SQLite: ' . $e->getMessage(), 'err'); exit(1); }
+$dbCfg = [
+  'driver' => $dbDriver,
+  'host'   => $cli ? ($cliArgs['db-host'] ?? '127.0.0.1') : ($_POST['db_host'] ?? '127.0.0.1'),
+  'port'   => $cli ? ($cliArgs['db-port'] ?? ($dbDriver === 'mysql' ? '3306' : '5432')) : ($_POST['db_port'] ?? ($dbDriver === 'mysql' ? '3306' : '5432')),
+  'name'   => $cli ? ($cliArgs['db-name'] ?? 'kutpod') : ($_POST['db_name'] ?? 'kutpod'),
+  'user'   => $cli ? ($cliArgs['db-user'] ?? 'kutpod') : ($_POST['db_user'] ?? 'kutpod'),
+  'pass'   => $cli ? ($cliArgs['db-pass'] ?? '') : ($_POST['db_pass'] ?? ''),
+  'path'   => $cli ? ($cliArgs['db-path'] ?? $DB) : $DB,
+];
 
-// Schema base
-$schema = file_get_contents($ROOT . '/storage/schema.sql');
-// Sentencia a sentencia: schema.sql incluye índices sobre tablas OP3 que solo crea kp_op3_ensure_schema()
-// (más abajo); con un único exec() la instalación se detenía en el primero. Los que fallan se reintentan después.
-$pendientes = [];
-foreach (preg_split('/;[ \t]*\r?\n/', $schema) as $stmt) {
-  $stmt = trim($stmt);
-  if ($stmt === '') continue;
-  try { $pdo->exec($stmt); } catch (Throwable $e) { $pendientes[] = $stmt; }
+// Guardar storage/db.php antes de llamar a kp_db()
+$dbPhp = "<?php\nreturn " . var_export($dbCfg, true) . ";\n";
+file_put_contents($ROOT . '/storage/db.php', $dbPhp);
+@chmod($ROOT . '/storage/db.php', 0600);
+
+// BD + esquema base + migraciones
+try {
+  $pdo = kp_db();
+  out("BD conectada y esquema aplicado ({$dbDriver})", 'ok');
+} catch (Throwable $e) {
+  @unlink($ROOT . '/storage/db.php');
+  out("No se pudo conectar a {$dbDriver}: " . $e->getMessage(), 'err');
+  exit(1);
 }
-out('Esquema base aplicado · ' . substr_count($schema, 'CREATE TABLE') . ' tablas', 'ok');
 
 // Schema OP3 (idempotente, lo hace el tracker)
-require_once $ROOT . '/includes/op3-tracker.php';
-kp_op3_ensure_schema();
-out('Tablas OP3 listas (hits, downloads, stats_daily, geo, apps, botip_rules)', 'ok');
+try {
+  require_once $ROOT . '/includes/op3-tracker.php';
+  kp_op3_ensure_schema();
+  out('Tablas OP3 listas (hits, downloads, stats_daily, geo, apps, botip_rules)', 'ok');
 
-foreach ($pendientes as $stmt) {
-  try { $pdo->exec($stmt); }
-  catch (Throwable $e) { out('No se pudo aplicar una sentencia del esquema: ' . $e->getMessage(), 'err'); exit(1); }
+  // Usuario owner (idempotente por si hubo un intento parcial previo)
+  $hash = password_hash($password, PASSWORD_BCRYPT);
+  $stCheck = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+  $stCheck->execute([$email]);
+  $existingUid = $stCheck->fetchColumn();
+  if ($existingUid) {
+    $pdo->prepare("UPDATE users SET name = ?, password_hash = ?, role = 'owner' WHERE id = ?")
+        ->execute([$name, $hash, $existingUid]);
+    $uid = (int)$existingUid;
+  } else {
+    $pdo->prepare("INSERT INTO users (email,name,password_hash,role) VALUES (?,?,?,'owner')")
+        ->execute([$email, $name, $hash]);
+    $uid = (int)$pdo->lastInsertId();
+  }
+  out("Usuario owner #$uid creado · $email", 'ok');
+
+  // .env con APP_KEY + dominio + instancia
+  $appKey = bin2hex(random_bytes(32));
+  $env = "APP_NAME=\"$instance\"\nAPP_DOMAIN=$domain\nAPP_KEY=$appKey\nAPP_DB=storage/kutpod.db\nAPP_ENV=production\n";
+  if (@file_put_contents($ENV, $env) === false) {
+    throw new RuntimeException("No se pudo escribir $ENV (revisa permisos de escritura)");
+  }
+  @chmod($ENV, 0600);
+  out('.env escrito · APP_KEY generada (32 bytes)', 'ok');
+
+  // settings · nombre/dominio en BD para que Preferencias los lea
+  $pdo->exec("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT, updated_at TEXT DEFAULT (datetime('now')))");
+  $set = $pdo->prepare("INSERT INTO settings (k,v) VALUES (?,?)
+                        ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $set->execute(['instance_name', $instance]);
+  $set->execute(['instance_domain', $domain]);
+  $set->execute(['owner_name', $name]);
+  $set->execute(['owner_email', $email]);
+  $set->execute(['site_language', $lang]);
+  $set->execute(['installed_at', date('c')]);
+  $set->execute(['enable_cache', '1']);
+  out('settings cargadas', 'ok');
+
+  // Seed bot rules (offline, ~5 patrones). Después sincroniza desde el panel.
+  $count = (int)$pdo->query("SELECT count(*) FROM op3_botip_rules")->fetchColumn();
+  out("Reglas anti-bot: $count cargadas · sincroniza desde Preferencias para la lista completa", 'ok');
+
+  // Lock
+  if (@file_put_contents($LOCK, date('c') . " · instalado por $email\n") === false) {
+    throw new RuntimeException("No se pudo escribir $LOCK (revisa permisos de escritura en storage/)");
+  }
+  @chmod($LOCK, 0644);
+  out('install.lock escrito · instalador desactivado', 'ok');
+} catch (Throwable $e) {
+  out('Error durante la instalación: ' . $e->getMessage(), 'err');
+  exit(1);
 }
-
-// Usuario owner
-$hash = password_hash($password, PASSWORD_BCRYPT);
-$pdo->prepare("INSERT INTO users (email,name,password_hash,role) VALUES (?,?,?,'owner')")
-    ->execute([$email, $name, $hash]);
-$uid = (int)$pdo->lastInsertId();
-out("Usuario owner #$uid creado · $email", 'ok');
-
-// .env con APP_KEY + dominio + instancia
-$appKey = bin2hex(random_bytes(32));
-$env = "APP_NAME=\"$instance\"\nAPP_DOMAIN=$domain\nAPP_KEY=$appKey\nAPP_DB=storage/kutpod.db\nAPP_ENV=production\n";
-file_put_contents($ENV, $env);
-@chmod($ENV, 0600);
-out('.env escrito · APP_KEY generada (32 bytes)', 'ok');
-
-// settings · nombre/dominio en BD para que Preferencias los lea
-$pdo->exec("CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT, updated_at TEXT DEFAULT (datetime('now')))");
-$set = $pdo->prepare("INSERT INTO settings (k,v) VALUES (?,?)
-                      ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
-$set->execute(['instance_name', $instance]);
-$set->execute(['instance_domain', $domain]);
-$set->execute(['owner_name', $name]);
-$set->execute(['owner_email', $email]);
-$set->execute(['site_language', $lang]);
-$set->execute(['installed_at', date('c')]);
-$set->execute(['enable_cache', '1']);
-out('settings cargadas', 'ok');
-
-// Seed bot rules (offline, ~5 patrones). Después sincroniza desde el panel.
-$count = (int)$pdo->query("SELECT count(*) FROM op3_botip_rules")->fetchColumn();
-out("Reglas anti-bot: $count cargadas · sincroniza desde Preferencias para la lista completa", 'ok');
-
-// Sin páginas ni podcasts demo · BD queda lista para datos reales
-
-// Lock
-file_put_contents($LOCK, date('c') . " · instalado por $email\n");
-@chmod($LOCK, 0644);
-out('install.lock escrito · instalador desactivado', 'ok');
 
 // Resumen final
 if (!$cli) {

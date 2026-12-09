@@ -419,7 +419,7 @@ function kp_ap_inbox(string $slug): void {
 
       if ($a['type'] === 'Like' && $episodeId) {
         try {
-          kp_exec("INSERT OR REPLACE INTO ap_likes (podcast_id, episode_id, actor_url, actor_name, actor_handle, actor_avatar, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+          kp_exec("INSERT INTO ap_likes (podcast_id, episode_id, actor_url, actor_name, actor_handle, actor_avatar, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now')) ON CONFLICT(episode_id, actor_url) DO UPDATE SET actor_name=excluded.actor_name, actor_handle=excluded.actor_handle, actor_avatar=excluded.actor_avatar, created_at=datetime('now')",
             [$p['id'], $episodeId, $actor, $name, $handle, $avatar]);
           
           if (file_exists(__DIR__ . '/includes/cache.php')) {
@@ -839,7 +839,7 @@ function kp_ap_deliver_pending(int $batch = 50): int {
         $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
         curl_multi_remove_handle($mh, $ch);
-        curl_close($ch);
+        unset($ch);
 
         if ($http >= 400 || $resp === false || $err !== '') {
           $errDetail = $err ? "curl error: $err" : "HTTP $http " . substr((string)$resp, 0, 150);
@@ -854,7 +854,7 @@ function kp_ap_deliver_pending(int $batch = 50): int {
       }
     }
 
-    curl_multi_close($mh);
+    unset($mh);
   }
 
   return $sent;
@@ -924,7 +924,7 @@ function kp_ap_post_signed(string $url, string $body, int $podcastId): void {
   $resp = curl_exec($ch);
   $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
   $err = curl_error($ch);
-  curl_close($ch);
+  unset($ch);
   if ($http >= 400 || $resp === false) {
     $errDetail = $err ? "curl error: $err" : "HTTP $http " . substr((string)$resp, 0, 150);
     kp_ap_log("Entrega fallida a $url: $errDetail");
@@ -1093,7 +1093,7 @@ function kp_ap_fetch_actor(string $url): ?array {
     CURLOPT_USERAGENT => 'KutPod/1.0 (+' . kp_ap_base() . ')',
     CURLOPT_TIMEOUT => 10,
   ]);
-  $r = curl_exec($ch); curl_close($ch);
+  $r = curl_exec($ch); unset($ch);
   $actor = $r ? json_decode($r, true) : null;
   if (is_array($actor)) {
     kp_cache_set($cacheKey, $actor, 3600);
@@ -1119,7 +1119,7 @@ function kp_ap_resolve_webfinger(string $acct): ?array {
     CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     CURLOPT_TIMEOUT => 10,
   ]);
-  $r = curl_exec($ch); curl_close($ch);
+  $r = curl_exec($ch); unset($ch);
   $res = $r ? json_decode($r, true) : null;
   
   if (!$res || empty($res['links'])) return null;

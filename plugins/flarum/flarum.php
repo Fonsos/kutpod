@@ -153,7 +153,7 @@ function kp_flarum_plugin_resolve_tag(string $slug): ?int {
 
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     if ($httpCode >= 400 || !$response) return null;
 
@@ -231,7 +231,7 @@ function kp_flarum_plugin_post_to_forum(string $title, string $content, string $
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $error    = curl_error($ch);
-    curl_close($ch);
+    unset($ch);
 
     if ($error || $httpCode >= 400) {
         $detail = $error ?: "HTTP $httpCode";
@@ -290,7 +290,7 @@ function kp_flarum_plugin_delete_from_forum(string $discussionId): bool {
 
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     return $httpCode === 200 || $httpCode === 204;
 }

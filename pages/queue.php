@@ -53,10 +53,11 @@ $queue = [];
 try {
     $queue = kp_q("
         SELECT d.id, d.inbox, d.status, d.attempts, d.last_error, d.next_try, d.delivered_at,
-               o.type as activity_type, p.title as podcast_title
+               COALESCE(o.type, 'Note') as activity_type,
+               COALESCE(p.title, '(Podcast eliminado)') as podcast_title
         FROM ap_delivery d
-        JOIN ap_outbox o ON d.outbox_id = o.id
-        JOIN podcasts p ON o.podcast_id = p.id
+        LEFT JOIN ap_outbox o ON d.outbox_id = o.id
+        LEFT JOIN podcasts p ON o.podcast_id = p.id
         ORDER BY d.id DESC LIMIT 100
     ");
 } catch (Throwable $e) {}
@@ -184,11 +185,23 @@ $status_colors = [
 <?php
 $log_lines = [];
 $log_file = __DIR__ . '/../storage/activitypub.log';
-if (file_exists($log_file)) {
-    $lines = file($log_file);
-    if ($lines) {
-        $log_lines = array_slice($lines, -35);
-        $log_lines = array_reverse($log_lines);
+if (is_file($log_file) && is_readable($log_file)) {
+    $fp = @fopen($log_file, 'rb');
+    if ($fp) {
+        $size = filesize($log_file);
+        $chunk = 65536;
+        if ($size > $chunk) {
+            fseek($fp, -$chunk, SEEK_END);
+            fgets($fp); // descartar primera línea parcial
+        }
+        $tail = stream_get_contents($fp);
+        fclose($fp);
+        if (is_string($tail) && $tail !== '') {
+            $lines = preg_split("/\r\n|\n|\r/", rtrim($tail, "\r\n"));
+            if ($lines) {
+                $log_lines = array_reverse(array_slice($lines, -35));
+            }
+        }
     }
 }
 ?>
@@ -201,7 +214,7 @@ if (file_exists($log_file)) {
   <?php else: ?>
     <div style="background:#0f172a; color:#f8fafc; font-family:monospace; font-size:11px; padding:16px; border-radius:6px; max-height:350px; overflow-y:auto; white-space:pre-wrap; line-height:1.5;">
       <?php foreach ($log_lines as $line): ?>
-        <?= htmlspecialchars($line) ?>
+        <?= htmlspecialchars((string)$line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n" ?>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>

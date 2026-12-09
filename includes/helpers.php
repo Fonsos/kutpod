@@ -1330,6 +1330,21 @@ function kp_transcript_read_text(?string $transcriptUrl): string {
 }
 
 /**
+ * Devuelve la IP del cliente actual (respetando proxies/Cloudflare si existen).
+ */
+function kp_client_ip(): string {
+  foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $hdr) {
+    if (empty($_SERVER[$hdr])) continue;
+    $raw = (string)$_SERVER[$hdr];
+    $first = trim(explode(',', $raw)[0]);
+    if (filter_var($first, FILTER_VALIDATE_IP)) {
+      return $first;
+    }
+  }
+  return '0.0.0.0';
+}
+
+/**
  * Comprueba si una IP está autorizada según una lista de IPs / rangos CIDR.
  */
 function kp_ip_in_allowlist(string $ip, string $allowlistRaw): bool {

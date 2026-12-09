@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (isset($_POST['action']) && $_POST['action'] === 'block_domain') {
     $d = trim($_POST['domain'] ?? '');
     if ($d) {
-      kp_q("INSERT OR REPLACE INTO fediverse_blocks (domain, reason, kind) VALUES (?, '', 'manual')", [$d]);
+      kp_q("INSERT INTO fediverse_blocks (domain, reason, kind) VALUES (?, '', 'manual') ON CONFLICT(domain) DO UPDATE SET reason=excluded.reason, kind=excluded.kind", [$d]);
       // Eliminar seguidores de este dominio y cancelar entregas pendientes
       kp_q("DELETE FROM ap_followers WHERE LOWER(inbox) LIKE ? OR LOWER(actor_url) LIKE ?", ["%://$d/%", "%://$d/%"]);
       kp_q("UPDATE ap_delivery SET status='failed', last_error='Dominio bloqueado' WHERE status='pending' AND LOWER(inbox) LIKE ?", ["%://$d/%"]);

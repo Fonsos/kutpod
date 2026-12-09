@@ -53,7 +53,7 @@ foreach ($urls as $url) {
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch, CURLOPT_USERAGENT, 'KutPod/1.0 (PHP cURL)');
         curl_exec($ch);
-        curl_close($ch);
+        unset($ch);
         fclose($fp);
         $downloaded = filesize($zipFile) > 0;
     }
