@@ -456,7 +456,10 @@ function kp_ap_inbox(string $slug): void {
       kp_alert('fediverse', "Nuevo $actionName", $alertBody, $targetLink, [
         'actor_url' => $actor, 'action_type' => $a['type'], 'actor_avatar' => $avatar, 'actor_name' => $name
       ]);
-      kp_ap_dm_admin($p, $targetLink, $handle, $alertBody, $a['type'] === 'Like' ? 'Ver episodio' : 'Ver episodio');
+      $dmPrefKey = ($a['type'] === 'Like') ? 'fedi_dm_likes' : 'fedi_dm_boosts';
+      if (kp_setting($dmPrefKey, '1') === '1') {
+        kp_ap_dm_admin($p, $targetLink, $handle, $alertBody, 'Ver episodio');
+      }
       break;
     case 'Create':
       if (($a['object']['type'] ?? '') === 'Note') {
@@ -485,7 +488,9 @@ function kp_ap_inbox(string $slug): void {
         kp_alert('fediverse', 'Nuevo Comentario', $replyBody, $objUrl, [
           'actor_url' => $actor, 'action_type' => 'Reply', 'actor_avatar' => $avatar, 'actor_name' => $name
         ]);
-        kp_ap_dm_admin($p, $objUrl, $handle);
+        if (kp_setting('fedi_dm_comments', '1') === '1') {
+          kp_ap_dm_admin($p, $objUrl, $handle);
+        }
       }
       break;
     case 'Delete':
