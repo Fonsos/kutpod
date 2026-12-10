@@ -456,6 +456,7 @@ function kp_ap_inbox(string $slug): void {
       kp_alert('fediverse', "Nuevo $actionName", $alertBody, $targetLink, [
         'actor_url' => $actor, 'action_type' => $a['type'], 'actor_avatar' => $avatar, 'actor_name' => $name
       ]);
+      kp_ap_dm_admin($p, $targetLink, $handle, $alertBody, $a['type'] === 'Like' ? 'Ver episodio' : 'Ver episodio');
       break;
     case 'Create':
       if (($a['object']['type'] ?? '') === 'Note') {
@@ -1170,7 +1171,7 @@ function kp_ap_send_accept(array $p, array $follow): void {
   }
 }
 
-function kp_ap_dm_admin(array $p, string $commentUrl, string $authorHandle): void {
+function kp_ap_dm_admin(array $p, string $targetUrl, string $authorHandle, string $customMessage = '', string $linkLabel = 'Ver comentario original'): void {
   require_once __DIR__ . '/includes/helpers.php';
   $adminActor = kp_setting('admin_mastodon_actor');
   $adminInbox = kp_setting('admin_mastodon_inbox');
@@ -1187,13 +1188,20 @@ function kp_ap_dm_admin(array $p, string $commentUrl, string $authorHandle): voi
     $adminUsername = $admM[1];
   }
 
+  $bodyText = $customMessage !== ''
+    ? htmlspecialchars($customMessage, ENT_QUOTES, 'UTF-8')
+    : "Tienes un nuevo comentario de <strong>@" . htmlspecialchars($authorHandle, ENT_QUOTES, 'UTF-8') . "</strong> en tu podcast.";
+  $linkHtml = $targetUrl !== ''
+    ? "<p><a href=\"" . htmlspecialchars($targetUrl, ENT_QUOTES, 'UTF-8') . "\">" . htmlspecialchars($linkLabel, ENT_QUOTES, 'UTF-8') . "</a></p>"
+    : "";
+
   $note = [
     'id' => $noteId, 'type' => 'Note',
     'attributedTo' => $actor,
     'to' => [$adminActor], // Direct message (Solo al admin)
     'cc' => [],
     'published' => gmdate('c'),
-    'content' => "<p><span class=\"h-card\" translate=\"no\"><a href=\"" . htmlspecialchars($adminActor, ENT_QUOTES, 'UTF-8') . "\" class=\"u-url mention\">@<span>" . htmlspecialchars($adminUsername, ENT_QUOTES, 'UTF-8') . "</span></a></span> Tienes un nuevo comentario de <strong>@" . htmlspecialchars($authorHandle, ENT_QUOTES, 'UTF-8') . "</strong> en tu podcast.</p><p><a href=\"" . htmlspecialchars($commentUrl, ENT_QUOTES, 'UTF-8') . "\">Ver comentario original</a></p>",
+    'content' => "<p><span class=\"h-card\" translate=\"no\"><a href=\"" . htmlspecialchars($adminActor, ENT_QUOTES, 'UTF-8') . "\" class=\"u-url mention\">@<span>" . htmlspecialchars($adminUsername, ENT_QUOTES, 'UTF-8') . "</span></a></span> " . $bodyText . "</p>" . $linkHtml,
     'tag' => [
       [
         'type' => 'Mention',
