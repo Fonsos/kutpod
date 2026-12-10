@@ -202,8 +202,8 @@ function kp_ap_update_actor(int $podcastId): void {
 function kp_ap_outbox(string $slug): void {
   $p = kp_one("SELECT * FROM podcasts WHERE slug = ?", [$slug]);
   if (!$p) { http_response_code(404); exit; }
-  $items = kp_q("SELECT * FROM ap_outbox WHERE podcast_id = ? ORDER BY id DESC LIMIT 40", [$p['id']]);
-  $total = (int)(kp_one("SELECT count(*) c FROM ap_outbox WHERE podcast_id = ?", [$p['id']])['c'] ?? 0);
+  $items = kp_q("SELECT * FROM ap_outbox WHERE podcast_id = ? AND type = 'Create' AND activity_id NOT LIKE '%/activities/dm_%' ORDER BY id DESC LIMIT 40", [$p['id']]);
+  $total = (int)(kp_one("SELECT count(*) c FROM ap_outbox WHERE podcast_id = ? AND type = 'Create' AND activity_id NOT LIKE '%/activities/dm_%'", [$p['id']])['c'] ?? 0);
   $url = kp_ap_base() . "/users/$slug/outbox";
   kp_ap_json([
     '@context' => 'https://www.w3.org/ns/activitystreams',
