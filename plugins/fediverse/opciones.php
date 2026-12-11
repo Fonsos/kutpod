@@ -25,6 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         kp_update_setting('admin_mastodon_url', $url);
+        kp_update_setting('fedi_dm_comments', isset($_POST['fedi_dm_comments']) ? '1' : '0');
+        kp_update_setting('fedi_dm_likes', isset($_POST['fedi_dm_likes']) ? '1' : '0');
+        kp_update_setting('fedi_dm_boosts', isset($_POST['fedi_dm_boosts']) ? '1' : '0');
 
         if ($handle) {
             $actor = kp_ap_resolve_webfinger($handle);
@@ -63,6 +66,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $admin_mastodon_handle = kp_setting('admin_mastodon_handle', '');
 $admin_mastodon_url = kp_setting('admin_mastodon_url', '');
+$fedi_dm_comments = kp_setting('fedi_dm_comments', '1') === '1';
+$fedi_dm_likes = kp_setting('fedi_dm_likes', '1') === '1';
+$fedi_dm_boosts = kp_setting('fedi_dm_boosts', '1') === '1';
 ?>
 
 <div class="col" style="gap:24px; max-width:800px; margin:0 auto">
@@ -77,6 +83,7 @@ $admin_mastodon_url = kp_setting('admin_mastodon_url', '');
     </div>
     
     <form method="POST">
+      <?= kp_csrf_field() ?>
       <input type="hidden" name="_form" value="fediverse_settings">
       
       <div class="field">
@@ -91,7 +98,25 @@ $admin_mastodon_url = kp_setting('admin_mastodon_url', '');
         <label class="label"><?= __('fedi_masto_url', 'URL de tu Perfil de Mastodon') ?></label>
         <input class="input" name="admin_mastodon_url" value="<?= e($admin_mastodon_url) ?>" placeholder="https://mastodon.social/@nombre_usuario">
         <div class="help" style="margin-top:4px">
-          <?= __('fedi_masto_url_help', 'Sirve para añadir la etiqueta invisible :tag en la cabecera pública de KutPod, logrando la verificación verde de tu sitio en Mastodon.', ['tag' => '<code>rel="me"</code>']) ?>
+          <?= __raw('fedi_masto_url_help', 'Sirve para añadir la etiqueta invisible :tag en la cabecera pública de KutPod, logrando la verificación verde de tu sitio en Mastodon.', ['tag' => '<code>rel="me"</code>']) ?>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label class="label"><?= __('fedi_dm_prefs_label', 'Notificaciones por Mensaje Privado (DM)') ?></label>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:6px">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13.5px">
+            <input type="checkbox" name="fedi_dm_comments" value="1" <?= $fedi_dm_comments ? 'checked' : '' ?>>
+            <span><?= __('fedi_dm_opt_comments', 'Recibir mensaje privado cuando alguien comente un episodio') ?></span>
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13.5px">
+            <input type="checkbox" name="fedi_dm_likes" value="1" <?= $fedi_dm_likes ? 'checked' : '' ?>>
+            <span><?= __('fedi_dm_opt_likes', 'Recibir mensaje privado cuando alguien dé Me gusta (Like)') ?></span>
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13.5px">
+            <input type="checkbox" name="fedi_dm_boosts" value="1" <?= $fedi_dm_boosts ? 'checked' : '' ?>>
+            <span><?= __('fedi_dm_opt_boosts', 'Recibir mensaje privado cuando alguien haga re-toot (Boost)') ?></span>
+          </label>
         </div>
       </div>
       
@@ -117,10 +142,11 @@ $admin_mastodon_url = kp_setting('admin_mastodon_url', '');
     </div>
     
     <p style="font-size:12.5px; color:var(--text-2); line-height:1.5; margin-bottom:16px">
-      <?= __('fedi_danger_list', "Si reinicias el Fediverso:\n<br>• Se eliminarán permanentemente todos tus seguidores actuales en otras instancias.\n<br>• Se borrará el historial de envíos de la bandeja de salida.\n<br>• Se regenerarán las claves criptográficas RSA para todos los podcasts.") ?>
+      <?= __raw('fedi_danger_list', "Si reinicias el Fediverso:\n<br>• Se eliminarán permanentemente todos tus seguidores actuales en otras instancias.\n<br>• Se borrará el historial de envíos de la bandeja de salida.\n<br>• Se regenerarán las claves criptográficas RSA para todos los podcasts.") ?>
     </p>
 
     <form method="POST" onsubmit="return confirm(<?= json_encode(__('fedi_danger_confirm', '¡PELIGRO! ¿Seguro que deseas reiniciar el Fediverso? Esta acción no se puede deshacer y perderás la conexión con tus seguidores reales.')) ?>);">
+      <?= kp_csrf_field() ?>
       <input type="hidden" name="_form" value="fediverse_reset">
       <button class="btn btn-danger" type="submit" style="font-weight:600">
         <?= icon('shield', 13) ?> <?= __('fedi_btn_reset_full', 'Resetear Fediverso Completo') ?>

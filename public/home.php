@@ -42,7 +42,8 @@ $latest = array_slice($episodes, 0, 6);
 
 function pub_play_btn(array $ep, array $p, int $size = 14): string {
   $src = '/r/' . urlencode($p['id']) . '/' . urlencode($ep['id']) . '/audio.mp3';
-  return '<button class="pub-ep-play" data-kp-play data-src="'.e($src).'" data-title="'.e($ep['title']).'" data-podcast="'.e($p['title']).'" data-color="'.e($p['color']).'" data-initial="'.e($p['initial']).'" data-cover="'.e($ep['cover'] ?: ($p['cover'] ?? '')).'">'.icon('play',$size).'</button>';
+  $epUrl = '/@' . urlencode($p['id']) . '/' . urlencode($ep['id']);
+  return '<button class="pub-ep-play" data-kp-play data-src="'.e($src).'" data-url="'.e($epUrl).'" data-title="'.e($ep['title']).'" data-podcast="'.e($p['title']).'" data-color="'.e($p['color']).'" data-initial="'.e($p['initial']).'" data-cover="'.e($ep['cover'] ?: ($p['cover'] ?? '')).'">'.icon('play',$size).'</button>';
 }
 
 if (!$featured || !$featuredEp): ?>
@@ -96,7 +97,7 @@ if (kp_plugin_is_active('premium')) {
               $play_src .= "?token=" . urlencode($tokenStr);
             }
           ?>
-          <button class="pub-btn pub-btn-primary" style="background: <?= e($featured['color']) ?>; border-color: <?= e($featured['color']) ?>; color: #fff;" data-kp-play data-src="<?= e($play_src) ?>" data-title="<?= e($featuredEp['title']) ?>" data-podcast="<?= e($featured['title']) ?>" data-color="<?= e($featured['color']) ?>" data-initial="<?= e($featured['initial']) ?>" data-cover="<?= e($featuredEp['cover'] ?: ($featured['cover'] ?? '')) ?>">
+          <button class="pub-btn pub-btn-primary" style="background: <?= e($featured['color']) ?>; border-color: <?= e($featured['color']) ?>; color: #fff;" data-kp-play data-src="<?= e($play_src) ?>" data-url="/@<?= urlencode($featured['id']) ?>/<?= urlencode($featuredEp['id']) ?><?= !empty($tokenStr) ? '?token=' . urlencode($tokenStr) : '' ?>" data-title="<?= e($featuredEp['title']) ?>" data-podcast="<?= e($featured['title']) ?>" data-color="<?= e($featured['color']) ?>" data-initial="<?= e($featured['initial']) ?>" data-cover="<?= e($featuredEp['cover'] ?: ($featured['cover'] ?? '')) ?>">
             <?= icon('play',13) ?> <?= __('pub_play', 'Reproducir') ?> · <?= e($featuredEp['duration']) ?>
           </button>
         <?php endif; ?>

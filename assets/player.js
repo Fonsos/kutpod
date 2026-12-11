@@ -83,8 +83,8 @@
     el.className = 'pub-player';
     el.innerHTML = `<div class="pub-player-inner">
       <div class="pub-player-meta">
-        <div class="pub-player-cover" id="kpCover"></div>
-        <div style="min-width:0"><div class="pub-player-title" id="kpTitle"></div><div class="pub-player-sub" id="kpSub"></div></div>
+        <a class="pub-player-cover pub-player-link" id="kpCover" href="#" title="Ver notas del episodio" aria-label="Ver notas del episodio"></a>
+        <div style="min-width:0"><a class="pub-player-title pub-player-link" id="kpTitle" href="#" title="Ver notas del episodio"></a><div class="pub-player-sub" id="kpSub"></div></div>
       </div>
       <div class="pub-player-controls">
         <div class="row" style="gap:16px;justify-content:center;margin-bottom:8px">
@@ -284,7 +284,15 @@
       audio.src = targetSrc;
       $('#kpTitle').textContent = dataEl.dataset.title || '';
       $('#kpSub').textContent = dataEl.dataset.podcast || '';
+      const epUrl = dataEl.dataset.url || ((newPod && newEp) ? `/@${encodeURIComponent(newPod)}/${encodeURIComponent(newEp)}` : '#');
+      const isEn = (document.documentElement.lang || '').toLowerCase().startsWith('en');
+      const linkTip = isEn ? 'View episode notes' : 'Ver notas del episodio';
+      $('#kpTitle').href = epUrl;
+      $('#kpTitle').title = linkTip;
       const c = $('#kpCover');
+      c.href = epUrl;
+      c.title = linkTip;
+      c.setAttribute('aria-label', linkTip);
       if (dataEl.dataset.cover) {
         c.style.backgroundImage = `url("${dataEl.dataset.cover}")`;
         c.style.backgroundSize = 'cover';

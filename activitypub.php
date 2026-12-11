@@ -62,6 +62,17 @@ function kp_ap_ensure_schema(): void {
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(episode_id, actor_url)
   )");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS ap_replies (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    podcast_id  INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+    episode_id  INTEGER,
+    in_reply_to TEXT NOT NULL,
+    object_id   TEXT NOT NULL UNIQUE,
+    actor_url   TEXT NOT NULL,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apr_episode ON ap_replies(episode_id, id)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apr_in_reply ON ap_replies(in_reply_to)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apd_status_next ON ap_delivery(status, next_try)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apd_inbox_status ON ap_delivery(inbox, status)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apo_podcast_id ON ap_outbox(podcast_id, id)");
@@ -190,8 +201,8 @@ function kp_ap_update_actor(int $podcastId): void {
 function kp_ap_outbox(string $slug): void {
   $p = kp_one("SELECT * FROM podcasts WHERE slug = ?", [$slug]);
   if (!$p) { http_response_code(404); exit; }
-  $items = kp_q("SELECT * FROM ap_outbox WHERE podcast_id = ? ORDER BY id DESC LIMIT 40", [$p['id']]);
-  $total = (int)(kp_one("SELECT count(*) c FROM ap_outbox WHERE podcast_id = ?", [$p['id']])['c'] ?? 0);
+  $items = kp_q("SELECT * FROM ap_outbox WHERE podcast_id = ? AND type = 'Create' AND activity_id NOT LIKE '%/activities/dm_%' ORDER BY id DESC LIMIT 40", [$p['id']]);
+  $total = (int)(kp_one("SELECT count(*) c FROM ap_outbox WHERE podcast_id = ? AND type = 'Create' AND activity_id NOT LIKE '%/activities/dm_%'", [$p['id']])['c'] ?? 0);
   $url = kp_ap_base() . "/users/$slug/outbox";
   kp_ap_json([
     '@context' => 'https://www.w3.org/ns/activitystreams',
@@ -444,6 +455,10 @@ function kp_ap_inbox(string $slug): void {
       kp_alert('fediverse', "Nuevo $actionName", $alertBody, $targetLink, [
         'actor_url' => $actor, 'action_type' => $a['type'], 'actor_avatar' => $avatar, 'actor_name' => $name
       ]);
+      $dmPrefKey = ($a['type'] === 'Like') ? 'fedi_dm_likes' : 'fedi_dm_boosts';
+      if (kp_setting($dmPrefKey, '1') === '1') {
+        kp_ap_dm_admin($p, $targetLink, $handle, $alertBody, 'Ver episodio');
+      }
       break;
     case 'Create':
       if (($a['object']['type'] ?? '') === 'Note') {
@@ -456,13 +471,25 @@ function kp_ap_inbox(string $slug): void {
         $objUrl = $a['object']['id'] ?? $a['object']['url'] ?? '';
         $inReplyTo = is_string($a['object']['inReplyTo'] ?? null) ? $a['object']['inReplyTo'] : '';
         $replyEp = $inReplyTo ? kp_ap_resolve_episode($p, $inReplyTo) : null;
+        if ($objUrl !== '' && $inReplyTo !== '') {
+          try {
+            kp_db()->prepare("INSERT OR IGNORE INTO ap_replies (podcast_id, episode_id, in_reply_to, object_id, actor_url) VALUES (?, ?, ?, ?, ?)")
+              ->execute([(int)$p['id'], $replyEp ? (int)$replyEp['id'] : null, $inReplyTo, $objUrl, $actor]);
+            require_once __DIR__ . '/includes/cache.php';
+            if ($cdb = kp_cache_db()) {
+              $cdb->exec("DELETE FROM cache WHERE key LIKE 'ap_note_%'");
+            }
+          } catch (Throwable $e) {}
+        }
         $replyBody = $replyEp
           ? "@{$handle} ha comentado en el episodio '{$replyEp['title']}' de '{$p['title']}'."
           : "@{$handle} ha comentado en tu podcast '{$p['title']}'.";
         kp_alert('fediverse', 'Nuevo Comentario', $replyBody, $objUrl, [
           'actor_url' => $actor, 'action_type' => 'Reply', 'actor_avatar' => $avatar, 'actor_name' => $name
         ]);
-        kp_ap_dm_admin($p, $objUrl, $handle);
+        if (kp_setting('fedi_dm_comments', '1') === '1') {
+          kp_ap_dm_admin($p, $objUrl, $handle);
+        }
       }
       break;
     case 'Delete':
@@ -1148,7 +1175,7 @@ function kp_ap_send_accept(array $p, array $follow): void {
   }
 }
 
-function kp_ap_dm_admin(array $p, string $commentUrl, string $authorHandle): void {
+function kp_ap_dm_admin(array $p, string $targetUrl, string $authorHandle, string $customMessage = '', string $linkLabel = 'Ver comentario original'): void {
   require_once __DIR__ . '/includes/helpers.php';
   $adminActor = kp_setting('admin_mastodon_actor');
   $adminInbox = kp_setting('admin_mastodon_inbox');
@@ -1159,18 +1186,31 @@ function kp_ap_dm_admin(array $p, string $commentUrl, string $authorHandle): voi
   $noteId = "$actor/notes/dm_" . bin2hex(random_bytes(8));
   $actId = "$actor/activities/dm_" . bin2hex(random_bytes(8));
 
+  $adminUsername = 'admin';
+  $adminPath = parse_url($adminActor, PHP_URL_PATH) ?: '';
+  if (preg_match('/\/(?:users|@|u)\/([^\/]+)\/?$/i', $adminPath, $admM)) {
+    $adminUsername = $admM[1];
+  }
+
+  $bodyText = $customMessage !== ''
+    ? htmlspecialchars($customMessage, ENT_QUOTES, 'UTF-8')
+    : "Tienes un nuevo comentario de <strong>@" . htmlspecialchars($authorHandle, ENT_QUOTES, 'UTF-8') . "</strong> en tu podcast.";
+  $linkHtml = $targetUrl !== ''
+    ? "<p><a href=\"" . htmlspecialchars($targetUrl, ENT_QUOTES, 'UTF-8') . "\">" . htmlspecialchars($linkLabel, ENT_QUOTES, 'UTF-8') . "</a></p>"
+    : "";
+
   $note = [
     'id' => $noteId, 'type' => 'Note',
     'attributedTo' => $actor,
     'to' => [$adminActor], // Direct message (Solo al admin)
     'cc' => [],
     'published' => gmdate('c'),
-    'content' => "<p><span class=\"h-card\" translate=\"no\"><a href=\"" . htmlspecialchars($adminActor, ENT_QUOTES, 'UTF-8') . "\" class=\"u-url mention\">@<span>admin</span></a></span> Tienes un nuevo comentario de <strong>@" . htmlspecialchars($authorHandle, ENT_QUOTES, 'UTF-8') . "</strong> en tu podcast.</p><p><a href=\"" . htmlspecialchars($commentUrl, ENT_QUOTES, 'UTF-8') . "\">Ver comentario original</a></p>",
+    'content' => "<p><span class=\"h-card\" translate=\"no\"><a href=\"" . htmlspecialchars($adminActor, ENT_QUOTES, 'UTF-8') . "\" class=\"u-url mention\">@<span>" . htmlspecialchars($adminUsername, ENT_QUOTES, 'UTF-8') . "</span></a></span> " . $bodyText . "</p>" . $linkHtml,
     'tag' => [
       [
         'type' => 'Mention',
         'href' => $adminActor,
-        'name' => '@admin' // Mastodon looks for this to correctly link the mention
+        'name' => '@' . $adminUsername // Mastodon looks for this to correctly link the mention
       ]
     ]
   ];
@@ -1188,6 +1228,7 @@ function kp_ap_dm_admin(array $p, string $commentUrl, string $authorHandle): voi
     [$p['id'], $actId, 'Create', json_encode($activity, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
     
   kp_db()->prepare("INSERT INTO ap_delivery (outbox_id, inbox) VALUES (?, ?)")->execute([$oid, $adminInbox]);
+  kp_ap_trigger_delivery();
 }
 
 // ---------------------------------------------------------------------------
@@ -1220,6 +1261,12 @@ function kp_ap_note(string $slug, string $epSlug): void {
   }
   $notes_html = kp_md_to_html($truncated_md);
 
+  $replyRows = kp_q(
+    "SELECT object_id FROM ap_replies WHERE podcast_id = ? AND (episode_id = ? OR in_reply_to = ?) ORDER BY id ASC",
+    [(int)$p['id'], (int)$e['id'], $noteId]
+  ) ?: [];
+  $replyUris = array_values(array_unique(array_column($replyRows, 'object_id')));
+
   $note = [
     '@context' => 'https://www.w3.org/ns/activitystreams',
     'id' => $noteId, 'type' => 'Note',
@@ -1237,8 +1284,51 @@ function kp_ap_note(string $slug, string $epSlug): void {
       'url' => $base . $e['audio_url'],
       'name' => $e['title'],
     ]] : [],
+    'replies' => [
+      'id' => "$noteId/replies",
+      'type' => 'Collection',
+      'totalItems' => count($replyUris),
+      'first' => [
+        'type' => 'CollectionPage',
+        'partOf' => "$noteId/replies",
+        'items' => $replyUris,
+      ],
+    ],
   ];
   kp_ap_json($note);
+}
+
+function kp_ap_note_replies(string $slug, string $epSlug): void {
+  $p = kp_one("SELECT * FROM podcasts WHERE slug = ?", [$slug]);
+  if (!$p) { http_response_code(404); exit; }
+
+  $e = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND (LOWER(slug) = LOWER(?) OR id = ?)", [$p['id'] ?? 0, $epSlug, is_numeric($epSlug) ? (int)$epSlug : -1]);
+  if (!$e) {
+    $cleanSlug = preg_replace('/-\d{9,11}$/', '', $epSlug);
+    $e = kp_one("SELECT * FROM episodes WHERE podcast_id = ? AND (LOWER(slug) = LOWER(?) OR id = ?)", [$p['id'] ?? 0, $cleanSlug, is_numeric($cleanSlug) ? (int)$cleanSlug : -1]);
+  }
+  if (!$e) { http_response_code(404); exit; }
+
+  $base = kp_ap_base();
+  $actor = "$base/users/{$p['slug']}";
+  $noteId = "$actor/notes/{$epSlug}";
+  $replyRows = kp_q(
+    "SELECT object_id FROM ap_replies WHERE podcast_id = ? AND (episode_id = ? OR in_reply_to = ?) ORDER BY id ASC",
+    [(int)$p['id'], (int)$e['id'], $noteId]
+  ) ?: [];
+  $replyUris = array_values(array_unique(array_column($replyRows, 'object_id')));
+
+  kp_ap_json([
+    '@context' => 'https://www.w3.org/ns/activitystreams',
+    'id' => "$noteId/replies",
+    'type' => 'Collection',
+    'totalItems' => count($replyUris),
+    'first' => [
+      'type' => 'CollectionPage',
+      'partOf' => "$noteId/replies",
+      'items' => $replyUris,
+    ],
+  ]);
 }
 
 // ---------------------------------------------------------------------------
@@ -1450,8 +1540,14 @@ if ((isset($_SERVER['SCRIPT_FILENAME']) && realpath(__FILE__) === realpath($_SER
   $slug = strtolower($_GET['slug'] ?? '');
   
   if (strpos($ap, 'notes/') === 0) {
-    $_GET['ep'] = substr($ap, 6);
-    $ap = 'note';
+    $noteSub = substr($ap, 6);
+    if (str_ends_with($noteSub, '/replies')) {
+      $_GET['ep'] = substr($noteSub, 0, -8);
+      $ap = 'note_replies';
+    } else {
+      $_GET['ep'] = $noteSub;
+      $ap = 'note';
+    }
   }
   
   $is_get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
@@ -1493,7 +1589,8 @@ if ((isset($_SERVER['SCRIPT_FILENAME']) && realpath(__FILE__) === realpath($_SER
     case 'outbox':    kp_ap_outbox($slug); break;
     case 'inbox':     kp_ap_inbox($slug); break;
     case 'followers': kp_ap_followers($slug); break;
-    case 'note':      kp_ap_note($slug, $_GET['ep'] ?? ''); break;
+    case 'note':         kp_ap_note($slug, $_GET['ep'] ?? ''); break;
+    case 'note_replies': kp_ap_note_replies($slug, $_GET['ep'] ?? ''); break;
     default: http_response_code(404); exit('AP endpoint desconocido');
   }
 

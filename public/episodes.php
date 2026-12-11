@@ -54,7 +54,8 @@ $epsPage = kp_episodes(false, null, $perPage, ($pageEp - 1) * $perPage);
 
 function pub_play_btn(array $ep, array $p, int $size = 14): string {
   $src = '/r/' . urlencode($p['id']) . '/' . urlencode($ep['id']) . '/audio.mp3';
-  return '<button class="pub-ep-play" data-kp-play data-src="'.e($src).'" data-title="'.e($ep['title']).'" data-podcast="'.e($p['title']).'" data-color="'.e($p['color']).'" data-initial="'.e($p['initial']).'" data-cover="'.e($ep['cover'] ?: ($p['cover'] ?? '')).'">'.icon('play',$size).'</button>';
+  $epUrl = '/@' . urlencode($p['id']) . '/' . urlencode($ep['id']);
+  return '<button class="pub-ep-play" data-kp-play data-src="'.e($src).'" data-url="'.e($epUrl).'" data-title="'.e($ep['title']).'" data-podcast="'.e($p['title']).'" data-color="'.e($p['color']).'" data-initial="'.e($p['initial']).'" data-cover="'.e($ep['cover'] ?: ($p['cover'] ?? '')).'">'.icon('play',$size).'</button>';
 }
 ?>
 <section class="pub-section"><div class="pub-container">

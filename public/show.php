@@ -259,6 +259,7 @@ if ($is_premium_show) {
             $play_label = __('pub_play', 'Reproducir') . (!empty($ep['duration']) ? ' · ' . e($ep['duration']) : '');
             $play_btn = '<button class="pub-ep-play-pill" style="background:'.e($p['color']).';color:#fff" aria-label="' . e(__('pub_play_episode', 'Reproducir :title', ['title' => $ep['title']])) . '"
                     data-kp-play data-src="/r/'.urlencode($p['id']).'/'.urlencode($ep['id']).'/audio.mp3"
+                    data-url="/@'.urlencode($p['id']).'/'.urlencode($ep['id']).'"
                     data-title="'.e($ep['title']).'" data-podcast="'.e($p['title']).'"
                     data-color="'.e($p['color']).'" data-initial="'.e($p['initial']).'"
                     data-cover="'.e($ep['cover'] ?: ($p['cover'] ?? '')).'">

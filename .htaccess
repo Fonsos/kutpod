@@ -64,7 +64,7 @@ RewriteRule ^api/(.*)$  /api/index.php?route=$1  [QSA,L]
 # ----------------------------------------------------------------------------
 RewriteRule ^\.well-known/webfinger$  /activitypub.php?ap=webfinger  [QSA,L]
 RewriteRule ^users/([a-zA-Z0-9\-]+)/?$  /activitypub.php?ap=actor&slug=$1 [QSA,L]
-RewriteRule ^users/([a-zA-Z0-9\-]+)/(inbox|outbox|followers|notes/[^/]+)/?$  /activitypub.php?ap=$2&slug=$1 [QSA,L]
+RewriteRule ^users/([a-zA-Z0-9\-]+)/(inbox|outbox|followers|notes/[^/]+(?:/replies)?)/?$  /activitypub.php?ap=$2&slug=$1 [QSA,L]
 
 # ----------------------------------------------------------------------------
 # 6) Panel admin · /admin  /admin/{page}
