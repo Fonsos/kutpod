@@ -111,6 +111,23 @@ if (!move_uploaded_file($_FILES['audio']['tmp_name'], $audioAbs)) {
 
 require_once __DIR__ . '/../../includes/ffmpeg.php';
 
+$enhanceAudio = ($_POST['enhance_audio'] ?? '') === '1';
+if ($enhanceAudio && kp_has_ffmpeg()) {
+    $mp3Rel = 'media/audio/' . $podcast['id'] . "/$slug.mp3";
+    $mp3Abs = $audioDir . "/$slug.mp3";
+    $targetMp3 = ($audioExt === 'mp3') ? ($audioAbs . '.enhanced.mp3') : $mp3Abs;
+    if (kp_enhance_voice_audio($audioAbs, $targetMp3)) {
+        if ($audioExt === 'mp3') {
+            @rename($targetMp3, $audioAbs);
+        } else {
+            @unlink($audioAbs);
+            $audioAbs = $mp3Abs;
+            $audioRel = $mp3Rel;
+            $audioExt = 'mp3';
+        }
+    }
+}
+
 $duration_secs = (int)($_POST['duration_secs'] ?? $_POST['duration'] ?? $_POST['client_duration'] ?? 0);
 if ($duration_secs <= 0) {
     $duration_secs = kp_extract_audio_duration($audioAbs);
