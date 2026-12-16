@@ -61,10 +61,14 @@ if (!$is_valid) {
 
 if (!empty($row['totp_secret'])) {
     $totpCode = trim((string)($body['totp_code'] ?? ''));
-    if ($totpCode === '' || !kp_totp_verify($row['totp_secret'], $totpCode)) {
-        kp_login_record_failure($ip);
-        kp_alert('security', 'Login API 2FA fallido', "Código TOTP inválido o faltante en acceso API para '$user' desde $ip.", '', ['actor_name' => $user]);
+    if ($totpCode === '') {
+        // Primer paso (handshake 2FA): no cuenta como intento fallido
         api_error(401, 'totp_required', 'Se requiere un código 2FA (totp_code) válido');
+    }
+    if (!kp_totp_verify($row['totp_secret'], $totpCode)) {
+        kp_login_record_failure($ip);
+        kp_alert('security', 'Login API 2FA fallido', "Código TOTP inválido en acceso API para '$user' desde $ip.", '', ['actor_name' => $user]);
+        api_error(401, 'totp_required', 'Código 2FA (totp_code) incorrecto o expirado');
     }
 }
 
