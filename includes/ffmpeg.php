@@ -270,3 +270,70 @@ function kp_write_mp3_id3_tags(string $mp3Path, array $meta): bool {
     }
     return false;
 }
+
+/**
+ * Mejora y normaliza audio de voz (highpass 80Hz + loudnorm EBU R128 2 pasadas a -16 LUFS)
+ * y lo codifica a MP3 128 kbps (44.1 kHz).
+ */
+function kp_enhance_voice_audio(string $inputPath, string $outputMp3Path): bool {
+    if (!is_file($inputPath)) {
+        return false;
+    }
+    $ffmpeg = kp_get_ffmpeg_cmd('ffmpeg');
+    if (!$ffmpeg || !function_exists('exec')) {
+        return false;
+    }
+
+    $measureFilter = 'highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json';
+    $cmd1 = $ffmpeg
+        . ' -y -i ' . escapeshellarg($inputPath)
+        . ' -vn -af ' . escapeshellarg($measureFilter)
+        . ' -f null - 2>&1';
+    $out1 = [];
+    $ret1 = 1;
+    @exec($cmd1, $out1, $ret1);
+    $raw1 = implode("\n", $out1);
+
+    $filter = 'highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11';
+    if ($ret1 === 0 && preg_match('/\{[^{}]*"input_i"[^{}]*\}/s', $raw1, $m)) {
+        $stats = json_decode($m[0], true);
+        if (
+            is_array($stats) &&
+            isset($stats['input_i'], $stats['input_tp'], $stats['input_lra'], $stats['input_thresh'], $stats['target_offset']) &&
+            is_numeric($stats['input_i']) &&
+            is_numeric($stats['input_tp']) &&
+            is_numeric($stats['input_lra']) &&
+            is_numeric($stats['input_thresh']) &&
+            is_numeric($stats['target_offset'])
+        ) {
+            $filter = sprintf(
+                'highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s:linear=true',
+                $stats['input_i'],
+                $stats['input_tp'],
+                $stats['input_lra'],
+                $stats['input_thresh'],
+                $stats['target_offset']
+            );
+        }
+    }
+
+    $tmpOut = $outputMp3Path . '.enhtmp.mp3';
+    $cmd2 = $ffmpeg
+        . ' -y -i ' . escapeshellarg($inputPath)
+        . ' -vn -af ' . escapeshellarg($filter)
+        . ' -c:a libmp3lame -b:a 128k -ar 44100 '
+        . escapeshellarg($tmpOut) . ' 2>/dev/null';
+    $out2 = [];
+    $ret2 = 1;
+    @exec($cmd2, $out2, $ret2);
+
+    if ($ret2 === 0 && is_file($tmpOut) && filesize($tmpOut) > 0) {
+        if (@rename($tmpOut, $outputMp3Path)) {
+            return true;
+        }
+    }
+    if (is_file($tmpOut)) {
+        @unlink($tmpOut);
+    }
+    return false;
+}
