@@ -568,6 +568,14 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
         </div>
       </div>
       <?php endif; ?>
+
+      <!-- Plugin Voicemail: Mensajes de voz de oyentes -->
+      <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail') && !empty($ep['db_id'])): ?>
+        <?php
+          require_once __DIR__ . '/../plugins/voicemail/voicemail.php';
+          echo vm_render_widget((int)$ep['db_id']);
+        ?>
+      <?php endif; ?>
     </div>
 
     <!-- Fila 3 - Ancho Completo: Participantes (solo si NO se están mostrando ya en la barra lateral) -->
