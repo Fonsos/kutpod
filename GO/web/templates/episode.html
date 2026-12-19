@@ -98,10 +98,12 @@
 
     function renderNode(m, depth){
       var pad = depth ? 'margin-left:24px;border-left:2px solid rgba(129,140,248,0.3);padding-left:14px;' : '';
+      var author = (m.author_name && String(m.author_name).trim()) ? String(m.author_name).trim() : 'Oyente';
+      var prefix = depth ? '↳ ' : '';
       var h = '<div style="'+pad+'background:rgba(30,41,59,0.5);border-radius:12px;padding:12px">';
-      h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>'+esc(m.author_name)+'</strong><span style="font-size:12px;color:#94a3b8">'+fmt(m.duration_secs||0)+'</span></div>';
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>'+prefix+esc(author)+'</strong><span style="font-size:12px;color:#94a3b8">'+fmt(m.duration_secs||0)+'</span></div>';
       h += '<audio controls preload="none" src="'+esc(m.audio_url)+'" style="width:100%;height:34px"></audio>';
-      h += '<button type="button" data-reply="'+m.id+'" data-author="'+esc(m.author_name)+'" style="margin-top:6px;background:none;border:0;color:#818cf8;cursor:pointer;font-size:12px;padding:0">Responder</button>';
+      h += '<button type="button" data-reply="'+m.id+'" data-author="'+esc(author)+'" style="margin-top:6px;background:none;border:0;color:#818cf8;cursor:pointer;font-size:12px;padding:0">Responder</button>';
       if (m.replies && m.replies.length) {
         h += '<div style="margin-top:10px;display:grid;gap:8px">' + m.replies.map(function(c){ return renderNode(c, depth+1); }).join('') + '</div>';
       }

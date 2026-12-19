@@ -164,7 +164,7 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
       .kp-vm-section {
         margin-top: 28px;
         padding-top: 22px;
-        border-top: 1px solid var(--border, #e5e7eb);
+        border-top: 1px solid var(--pub-border, #e5e7eb);
       }
       .kp-vm-head {
         display: flex;
@@ -178,18 +178,18 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        color: var(--text-1, var(--text, #111827));
+        color: var(--pub-text, #14131a);
       }
       .kp-vm-title {
         margin: 0 !important;
       }
       .kp-vm-sub {
         font-size: 13px;
-        color: var(--text-3, #6b7280);
+        color: var(--pub-muted, #7b7984);
       }
       .kp-vm-card {
-        background: var(--surface, var(--card, #ffffff));
-        border: 1px solid var(--border, #e5e7eb);
+        background: var(--pub-surface, #ffffff);
+        border: 1px solid var(--pub-border, #e5e7eb);
         border-radius: 12px;
         padding: 16px;
         display: flex;
@@ -210,7 +210,7 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
       .kp-vm-link-btn {
         background: none;
         border: 0;
-        color: inherit;
+        color: var(--pub-text-2, #3d3c47);
         text-decoration: underline;
         cursor: pointer;
         font-size: 13px;
@@ -221,9 +221,9 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
         box-sizing: border-box;
         padding: 9px 12px;
         border-radius: 8px;
-        border: 1px solid var(--border, #d1d5db);
-        background: var(--bg, #f9fafb);
-        color: var(--text-1, var(--text, #111827));
+        border: 1px solid var(--pub-border, #d1d5db);
+        background: var(--pub-bg, #faf8f4);
+        color: var(--pub-text, #14131a);
         font-size: 14px;
       }
       .kp-vm-input:focus {
@@ -263,8 +263,8 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
       }
       .kp-vm-btn-secondary {
         background: transparent;
-        color: var(--text-1, var(--text, #111827));
-        border-color: var(--border, #d1d5db);
+        color: var(--pub-text, #14131a);
+        border-color: var(--pub-border, #d1d5db);
       }
       .kp-vm-btn-send {
         background: var(--accent, #ea580c);
@@ -283,7 +283,7 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
       }
       .kp-vm-status {
         font-size: 13px;
-        color: var(--text-3, #6b7280);
+        color: var(--pub-muted, #7b7984);
       }
       .kp-vm-status.is-error { color: #dc2626; }
       .kp-vm-status.is-ok { color: #16a34a; }
@@ -295,12 +295,12 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
       }
       .kp-vm-empty {
         font-size: 13px;
-        color: var(--text-3, #6b7280);
+        color: var(--pub-muted, #7b7984);
         margin: 4px 0 0;
       }
       .kp-vm-item {
-        background: var(--surface, var(--card, #ffffff));
-        border: 1px solid var(--border, #e5e7eb);
+        background: var(--pub-surface, #ffffff);
+        border: 1px solid var(--pub-border, #e5e7eb);
         border-radius: 10px;
         padding: 12px 14px;
       }
@@ -314,10 +314,10 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
       }
       .kp-vm-item-author {
         font-weight: 600;
-        color: var(--text-1, var(--text, #111827));
+        color: var(--pub-text, #14131a);
       }
       .kp-vm-item-meta {
-        color: var(--text-3, #6b7280);
+        color: var(--pub-muted, #7b7984);
         font-size: 12px;
       }
       .kp-vm-item audio {
@@ -332,7 +332,7 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
       .kp-vm-replies {
         margin-top: 10px;
         padding-left: 16px;
-        border-left: 2px solid var(--border, #e5e7eb);
+        border-left: 2px solid var(--pub-border, #e5e7eb);
         display: flex;
         flex-direction: column;
         gap: 8px;

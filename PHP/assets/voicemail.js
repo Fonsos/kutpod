@@ -63,6 +63,16 @@
 
     if (!recBtn || !fileEl || !sendBtn || !previewEl || !statusEl || !listEl) return;
 
+    if (authorEl) {
+      try {
+        const savedAuthor = localStorage.getItem('kp_vm_author') || '';
+        if (savedAuthor && !authorEl.value) authorEl.value = savedAuthor;
+        authorEl.addEventListener('input', function () {
+          try { localStorage.setItem('kp_vm_author', authorEl.value.trim()); } catch (e) {}
+        });
+      } catch (e) {}
+    }
+
     let mediaRecorder = null;
     let stream = null;
     let chunks = [];
@@ -241,7 +251,9 @@
       const fd = new FormData();
       fd.append('episode_id', String(episodeId));
       if (parentId) fd.append('parent_id', String(parentId));
-      fd.append('author_name', (authorEl && authorEl.value ? authorEl.value : '').trim());
+      const cleanAuthor = (authorEl && authorEl.value ? authorEl.value : '').trim();
+      fd.append('author_name', cleanAuthor);
+      try { if (cleanAuthor) localStorage.setItem('kp_vm_author', cleanAuthor); } catch (e) {}
       fd.append('duration_secs', String(pendingDur));
       fd.append('audio', pendingBlob, pendingName);
 
@@ -264,7 +276,8 @@
       }
     });
 
-    function renderNode(m) {
+    function renderNode(m, depth) {
+      const isReply = (depth || 0) > 0;
       const wrap = document.createElement('div');
       wrap.className = 'kp-vm-item';
 
@@ -272,7 +285,8 @@
       head.className = 'kp-vm-item-head';
       const author = document.createElement('span');
       author.className = 'kp-vm-item-author';
-      author.textContent = m.author_name || 'Oyente';
+      const authorText = (m.author_name && String(m.author_name).trim()) ? String(m.author_name).trim() : 'Oyente';
+      author.textContent = (isReply ? '↳ ' : '') + authorText;
       const meta = document.createElement('span');
       meta.className = 'kp-vm-item-meta';
       meta.textContent = (m.duration_secs ? fmt(m.duration_secs) : '') + (m.created_at ? ' · ' + String(m.created_at).slice(0, 10) : '');
@@ -294,9 +308,12 @@
       rBtn.textContent = T.reply || 'Responder';
       rBtn.addEventListener('click', function () {
         parentId = m.id;
-        if (replyLabel) replyLabel.textContent = (T.replying_to || 'Respondiendo al mensaje #') + m.id + ' (' + (m.author_name || 'Oyente') + ')';
+        if (replyLabel) replyLabel.textContent = (T.replying_to || 'Respondiendo al mensaje #') + m.id + ' (' + authorText + ')';
         if (replyBanner) replyBanner.hidden = false;
         root.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (authorEl && !authorEl.value.trim()) {
+          setTimeout(function () { authorEl.focus(); }, 250);
+        }
       });
       actions.appendChild(rBtn);
       wrap.appendChild(actions);
@@ -304,7 +321,7 @@
       if (Array.isArray(m.replies) && m.replies.length > 0) {
         const rWrap = document.createElement('div');
         rWrap.className = 'kp-vm-replies';
-        m.replies.forEach(function (rep) { rWrap.appendChild(renderNode(rep)); });
+        m.replies.forEach(function (rep) { rWrap.appendChild(renderNode(rep, (depth || 0) + 1)); });
         wrap.appendChild(rWrap);
       }
       return wrap;
@@ -323,7 +340,7 @@
           listEl.appendChild(p);
           return;
         }
-        msgs.forEach(function (m) { listEl.appendChild(renderNode(m)); });
+        msgs.forEach(function (m) { listEl.appendChild(renderNode(m, 0)); });
       } catch (err) {}
     }
 
