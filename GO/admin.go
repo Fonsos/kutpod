@@ -192,8 +192,43 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 				number, _ := strconv.Atoi(r.FormValue("number"))
 				dur, _ := strconv.Atoi(r.FormValue("duration_secs"))
 				now := time.Now().UTC().Format("2006-01-02 15:04:05")
-				_, _ = app.store.db.Exec(`INSERT INTO episodes (podcast_id, guid, slug, title, season, number, notes_md, audio_url, audio_bytes, audio_mime, duration_secs, status, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					pod.ID, randomHex(16), slug, title, season, number, r.FormValue("notes_md"), audioURL, audioBytes, audioMIME, dur, r.FormValue("status"), now, user.ID)
+				var epID int64
+				if app.store.driver == "pgsql" {
+					_ = app.store.db.QueryRow(app.store.rebind(`INSERT INTO episodes (podcast_id, guid, slug, title, season, number, notes_md, audio_url, audio_bytes, audio_mime, duration_secs, status, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
+						pod.ID, randomHex(16), slug, title, season, number, r.FormValue("notes_md"), audioURL, audioBytes, audioMIME, dur, r.FormValue("status"), now, user.ID).Scan(&epID)
+				} else {
+					res, _ := app.store.db.Exec(app.store.rebind(`INSERT INTO episodes (podcast_id, guid, slug, title, season, number, notes_md, audio_url, audio_bytes, audio_mime, duration_secs, status, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+						pod.ID, randomHex(16), slug, title, season, number, r.FormValue("notes_md"), audioURL, audioBytes, audioMIME, dur, r.FormValue("status"), now, user.ID)
+					if res != nil {
+						epID, _ = res.LastInsertId()
+					}
+				}
+				if epID > 0 {
+					incVideoRSS := r.FormValue("include_video_in_rss") == "1"
+					if vf, vhdr, verr := r.FormFile("video"); verr == nil {
+						defer vf.Close()
+						vext := strings.ToLower(filepath.Ext(vhdr.Filename))
+						switch vext {
+						case ".mp4", ".mov", ".mkv", ".webm", ".m4v":
+							vdir := filepath.Join(app.cfg.DataDir, "storage", "media", "video_uploads")
+							_ = os.MkdirAll(vdir, 0o755)
+							vdest := filepath.Join(vdir, fmt.Sprintf("ep_%d_%d%s", epID, time.Now().Unix(), vext))
+							if vout, oerr := os.Create(vdest); oerr == nil {
+								_, _ = io.Copy(vout, vf)
+								_ = vout.Close()
+								_, _ = app.store.EnqueueVideoJob(epID, vdest)
+							}
+						}
+					}
+					if incVideoRSS {
+						m, _ := app.store.GetEpisodeMedia(epID)
+						if m == nil {
+							m = &EpisodeMedia{EpisodeID: epID, Status: "pending"}
+						}
+						m.IncludeVideoInRSS = true
+						_ = app.store.UpsertEpisodeMedia(m)
+					}
+				}
 				http.Redirect(w, r, "/admin/podcast/"+pod.Slug, http.StatusSeeOther)
 				return
 			}

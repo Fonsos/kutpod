@@ -544,6 +544,15 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
 
     <!-- Fila 2 - Derecha: Descripción y Notas del Podcast -->
     <div class="pub-ep-grid-body">
+      <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast') && !empty($ep['db_id'])): ?>
+        <?php
+          require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
+          $vpMedia = vp_get_episode_media(kp_db(), (int)$ep['db_id']);
+          if ($vpMedia && ($vpMedia['status'] ?? '') === 'ready' && !empty($vpMedia['video_source_url'])) {
+              echo vp_render_video_player($vpMedia, $ep_cover);
+          }
+        ?>
+      <?php endif; ?>
       <!-- Sección Descripción -->
       <div class="pub-ep-detail-desc-block">
         <h3 class="pub-ep-subheading"><?= __('pub_description', 'Descripción') ?></h3>

@@ -74,7 +74,7 @@ function vp_render_video_player(array $media, string $poster = ''): string {
     <strong>Video del episodio</strong>
     <button type="button" id="kp-toggle-mode" style="padding:6px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;cursor:pointer">Cambiar a solo audio</button>
   </div>
-  <video id="kp-video-player" controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" poster="{$cov}" data-hls="{$hls}" data-mp4="{$mp4}"></video>
+  <video id="kp-video-player" controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" poster="{$cov}" src="{$mp4}" data-hls="{$hls}" data-mp4="{$mp4}"></video>
   <script>
   (function(){
     var v=document.getElementById('kp-video-player'),b=document.getElementById('kp-toggle-mode');

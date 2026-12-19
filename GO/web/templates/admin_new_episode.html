@@ -22,6 +22,14 @@
       </select>
     </div>
     <div style="margin-bottom:12px"><label>Archivo de audio (MP3/M4A)</label><input class="input" type="file" name="audio" accept="audio/*"></div>
+    <div style="margin-bottom:12px;padding:12px;border-radius:10px;border:1px dashed var(--border,rgba(148,163,184,0.3))">
+      <label style="display:block;font-weight:600;margin-bottom:6px">Video Podcast (opcional · MP4 / MOV / MKV / WEBM)</label>
+      <input class="input" type="file" name="video" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v">
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer">
+        <input type="checkbox" name="include_video_in_rss" value="1">
+        <span>Incluir video en el feed RSS principal</span>
+      </label>
+    </div>
     <div style="margin-bottom:16px"><label>Notas del episodio (Markdown)</label><textarea class="input" name="notes_md" rows="8"></textarea></div>
     <button class="btn btn-accent" type="submit">Publicar episodio</button>
   </form>

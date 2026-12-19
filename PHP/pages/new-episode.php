@@ -320,6 +320,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Lanzar gancho para que los plugins procesen el guardado del episodio
   kp_do_action('episode_saved', (int)$episode_id, $_POST);
 
+  // Plugin Video Podcasts: guardar video maestro y encolar trabajo de transcodificación
+  if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast')) {
+      require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
+      vp_ensure_schema($pdo);
+      $incVideoRss = !empty($_POST['include_video_in_rss']) ? 1 : 0;
+      if (!empty($_FILES['video']['name']) && ($_FILES['video']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+          $vExt = strtolower(pathinfo((string)$_FILES['video']['name'], PATHINFO_EXTENSION));
+          if (in_array($vExt, ['mp4', 'mov', 'mkv', 'webm', 'm4v'], true)) {
+              $vDir = __DIR__ . '/../storage/media/video_uploads';
+              if (!is_dir($vDir)) {
+                  @mkdir($vDir, 0775, true);
+              }
+              $vDest = $vDir . '/ep_' . (int)$episode_id . '_' . time() . '.' . $vExt;
+              if (move_uploaded_file((string)$_FILES['video']['tmp_name'], $vDest)) {
+                  vp_enqueue_video_job($pdo, (int)$episode_id, $vDest);
+              }
+          }
+      }
+      $existingVm = vp_get_episode_media($pdo, (int)$episode_id);
+      if ($existingVm) {
+          $pdo->prepare("UPDATE episode_media SET include_video_in_rss = ?, updated_at = ? WHERE episode_id = ?")
+              ->execute([$incVideoRss, gmdate('Y-m-d H:i:s'), (int)$episode_id]);
+      } elseif ($incVideoRss) {
+          $pdo->prepare("INSERT INTO episode_media (episode_id, include_video_in_rss, status, updated_at) VALUES (?, ?, 'pending', ?)")
+              ->execute([(int)$episode_id, $incVideoRss, gmdate('Y-m-d H:i:s')]);
+      }
+  }
+
   if ($status === 'published' && !$was_published) {
       $domain = kp_setting('instance_domain', $_SERVER['HTTP_HOST'] ?? 'localhost');
       $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || $_SERVER['SERVER_PORT'] == 443) ? "https://" : "http://";
@@ -390,6 +418,31 @@ $title = $p['title'] . ' · ' . $epHeading;
             <button type="button" class="btn btn-ghost" onclick="document.getElementById('audio').value=''; document.getElementById('audio').dispatchEvent(new Event('change'));" style="margin-top:8px;color:var(--red);padding:4px 8px"><?= icon('x',13) ?> <?= __('ep_discard_audio', 'Descartar audio') ?></button>
           </div>
         </div>
+        <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast')):
+          require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
+          $vpMediaRow = (!empty($ep['id'])) ? vp_get_episode_media($pdo, (int)$ep['id']) : null;
+        ?>
+        <div style="margin-top:18px;padding:16px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+            <strong>Video Podcast (opcional)</strong>
+            <?php if ($vpMediaRow): ?>
+              <span class="badge" style="font-size:11px;text-transform:uppercase"><?= e((string)($vpMediaRow['status'] ?? 'pending')) ?></span>
+            <?php endif; ?>
+          </div>
+          <label for="video" style="display:block;border:1.5px dashed var(--border);border-radius:10px;padding:18px;text-align:center;cursor:pointer">
+            <div id="video-filename" style="font-weight:500;font-size:14px">Arrastra o selecciona tu video maestro (MP4 / MOV / MKV / WEBM)</div>
+            <div class="help" style="margin-top:4px">Se procesará en segundo plano con <code>cli/video_worker.php</code> para generar MP4 + HLS y audio derivativo.</div>
+            <input id="video" type="file" name="video" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v" hidden onchange="var n=document.getElementById('video-filename');if(this.files&&this.files[0])n.textContent=this.files[0].name;">
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;cursor:pointer">
+            <input type="checkbox" name="include_video_in_rss" value="1" <?= !empty($vpMediaRow['include_video_in_rss']) ? 'checked' : '' ?>>
+            <span>Incluir video en el feed RSS principal (por defecto desactivado para no romper clientes de solo audio)</span>
+          </label>
+          <?php if (!empty($vpMediaRow['error_log'])): ?>
+            <div class="help" style="margin-top:8px;color:var(--red)"><?= e((string)$vpMediaRow['error_log']) ?></div>
+          <?php endif; ?>
+        </div>
+        <?php endif; ?>
         <div class="source-panel" data-panel="record" hidden>
           <div class="recorder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px 20px;gap:12px;background:var(--surface-2);border-radius:14px;border:1px solid var(--border);text-align:center">
             <div class="recorder-time tabular" style="font-size:26px;font-family:ui-monospace,monospace;font-weight:600;color:var(--text);letter-spacing:.05em">00:00</div>
