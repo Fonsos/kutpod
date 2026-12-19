@@ -47,7 +47,7 @@ if (isset($_GET['lang']) && in_array($_GET['lang'], ['es', 'en'], true)) {
 if (($_GET['action'] ?? '') === 'logout') { kp_logout(); header('Location: /admin/login'); exit; }
 
 $page = $_GET['page'] ?? 'overview';
-$allowed = ['overview','alerts','podcasts','podcast','new-podcast','edit-podcast','new-episode','analytics','import','backups','fediverse','users','edit-user','api','pages','preferences','login','login-2fa','search','broadcast','queue','update','forgot','reset','recover','plugins'];
+$allowed = ['overview','alerts','podcasts','podcast','new-podcast','edit-podcast','new-episode','analytics','import','backups','fediverse','voicemail','users','edit-user','api','pages','preferences','login','login-2fa','search','broadcast','queue','update','forgot','reset','recover','plugins'];
 
 // Gate: todo requiere sesión salvo páginas de acceso
 if (!in_array($page, ['login', 'login-2fa', 'forgot', 'reset', 'recover'], true) && !kp_current_user()) { header('Location: /admin/login'); exit; }
@@ -61,12 +61,15 @@ if (!in_array($page, $allowed, true)) $page = 'overview';
 if ($page === 'fediverse' && !kp_plugin_is_active('fediverse')) {
     $page = 'overview';
 }
+if ($page === 'voicemail' && !kp_plugin_is_active('voicemail')) {
+    $page = 'overview';
+}
 
 $titleFallback = [
   'overview'=>'Resumen','alerts'=>'Alertas','podcasts'=>'Podcasts','podcast'=>'Podcast',
   'new-podcast'=>'Nuevo podcast','edit-podcast'=>'Editar podcast','new-episode'=>'Nuevo episodio',
   'analytics'=>'Estadísticas','import'=>'Importar RSS','backups'=>'Respaldos',
-  'fediverse'=>'Fediverso','users'=>'Usuarios','edit-user'=>'Editar Usuario','api'=>'API · Kut Editor','pages'=>'Páginas','preferences'=>'Preferencias','login'=>'Entrar','login-2fa'=>'Verificación de 2FA','search'=>'Buscar',
+  'fediverse'=>'Fediverso','voicemail'=>'Voicemail','users'=>'Usuarios','edit-user'=>'Editar Usuario','api'=>'API · Kut Editor','pages'=>'Páginas','preferences'=>'Preferencias','login'=>'Entrar','login-2fa'=>'Verificación de 2FA','search'=>'Buscar',
   'broadcast'=>'Broadcast','queue'=>'Cola de procesos','update'=>'Actualizaciones',
   'forgot'=>'Recuperar contraseña','reset'=>'Restablecer contraseña','recover'=>'Usar código de respaldo',
   'plugins'=>'Plugins'

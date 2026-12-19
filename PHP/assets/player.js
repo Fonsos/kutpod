@@ -429,6 +429,9 @@
 
         const targetUrl = res.url || a.href;
         history.pushState({}, '', targetUrl);
+        if (typeof window.kpInitVoicemail === 'function') {
+          window.kpInitVoicemail();
+        }
         const root = document.querySelector('.pub-root');
         if (root) root.scrollTop = 0;
         else window.scrollTo(0, 0);

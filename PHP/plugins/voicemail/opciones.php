@@ -3,11 +3,15 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/voicemail.php';
 
-$dbFile = dirname(__DIR__, 2) . '/storage/kutpod.db';
-$pdo = isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO
-    ? $GLOBALS['pdo']
-    : new PDO('sqlite:' . $dbFile);
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+if (function_exists('kp_db')) {
+    $pdo = kp_db();
+} elseif (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+    $pdo = $GLOBALS['pdo'];
+} else {
+    $dbFile = dirname(__DIR__, 2) . '/storage/kutpod.db';
+    $pdo = new PDO('sqlite:' . $dbFile);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+}
 vm_ensure_schema($pdo);
 
 $notice = '';
@@ -56,6 +60,7 @@ $rows = $pdo->query('SELECT id, episode_id, parent_id, author_name, audio_url, d
             <td style="padding:8px"><?= (int)$r['duration_secs'] ?>s</td>
             <td style="padding:8px">
               <form method="POST" style="margin:0" onsubmit="return confirm('¿Eliminar este mensaje y todas sus respuestas?');">
+                <?php if (function_exists('kp_csrf_field')) echo kp_csrf_field(); ?>
                 <input type="hidden" name="vm_action" value="delete">
                 <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
                 <button type="submit" style="background:#991b1b;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer">Eliminar hilo</button>
