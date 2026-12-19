@@ -25,7 +25,10 @@
 * **Podcasting 2.0 Compliant**: Full support for Podcasting 2.0 tags including a built-in **visual chapter editor** (timestamps, links, and per-chapter artwork), episode-specific art, **searchable & interactive WebVTT/SRT transcripts** with click-to-seek timestamps, funding/value elements, `podcast:person`, and location tags.
 * **Native OP3 Analytics & Podcast Details**: Built-in privacy-respecting download and audience analytics via OP3, normalized podcast app grouping, plus the **Podcast Details** plugin (yearly publishing calendar heatmap, gamification badges, title word cloud, cast participation, audio bitrate/size breakdown, and Podcasting 2.0 checklist).
 * **Optional Lossless MP3 ID3v2 Tagging**: Optionally embed ID3v2 metadata (title, show, author, season/episode, and cover art) into local MP3 files via `ffmpeg -c copy` from both the web editor and the **KutEditor** API.
-* **Modular Plugin Ecosystem**: Extend KutPod with built-in plugins: **Podcast Details**, **YouTube Statistics**, **Apple Reporter**, **Episode Sidebar**, **Premium Subscriptions** (Stripe/PayPal), **External Metrics**, **Flarum**, and **KutBlog**.
+* **Dual Runtime — PHP & Go**: Available in both `/PHP/` (pure PHP 8.1+) and `/GO/` (single self-contained Go binary with embedded templates/assets, graceful shutdown, and zero runtime dependencies). Supports **SQLite** (`WAL`, `busy_timeout`, `foreign_keys=ON`), **PostgreSQL**, and **MariaDB/MySQL**.
+* **Video Podcasts Plugin (`video_podcast`)**: Upload episode videos and process them asynchronously via `ffprobe`/`ffmpeg` into normalized MP4 (`H.264`/`AAC 48 kHz`/`+faststart`), adaptive **HLS** (`master.m3u8`), and `-16 LUFS` derivative audio for classic RSS. Includes `/feed/{show}/video.xml`, `include_video_in_rss` toggle, `hls.js` web player with Safari native fallback, Video/Audio switch, and Spotify/YouTube export packages.
+* **Voicemail Plugin (`voicemail`)**: Clean listener audio comment widget below episode notes with browser recording (`MediaRecorder`) or file upload (max **3 minutes / 15 MB**), **threaded replies**, and cascading delete in `/admin/voicemail` (deleting a message removes its entire thread and audio files).
+* **Modular Plugin Ecosystem**: Extend KutPod with built-in plugins: **Video Podcasts**, **Voicemail**, **Podcast Details**, **YouTube Statistics**, **Apple Reporter**, **Episode Sidebar**, **Premium Subscriptions** (Stripe/PayPal with verified webhooks & idempotency), **External Metrics**, **Flarum**, and **KutBlog**.
 * **Static Pages & Modern Public Frontend**: Markdown static pages manager (with live/split preview), customizable public show directories, episode pages, and a persistent audio player that continues playing smoothly as visitors browse your site.
 * **Granular Permissions, Security & Multi-Show Hosting**: Host unlimited podcast shows from a single installation with multi-user role management, 2FA TOTP, optional **Admin IP/CIDR allowlist**, and safe reference-checked media deletion.
 * **RESTful Client API**: High-performance API designed for seamless integration with desktop and mobile clients: **KutEditor**, **KutFast**, and **KutFast_Linux**.
@@ -33,13 +36,10 @@
 
 ### Project Structure
 
-* `/api/`: REST endpoints consumed by desktop clients and mobile tools.
-* `/cli/`: CLI workers and background daemons (ActivityPub delivery worker, backup engine, RSS importers).
-* `/includes/`: Core business logic, SQLite database layer, security filters, and template helpers.
-* `/pages/`: Secure administration dashboard and show management interface.
-* `/public/`: Public-facing podcast sites, theme assets, and audio player scripts.
-* `/storage/`: Encrypted SQLite database (`kutpod.db`) and secure keys.
-* `/media/`: Local storage for episode audio files, covers, artwork, and banners.
+* `/PHP/`: Original PHP 8.1+ application (`api/`, `cli/`, `includes/`, `pages/`, `plugins/`, `public/`, `storage/`).
+* `/GO/`: High-performance Go port (`kutpod` binary, multi-DB SQLite/PostgreSQL/MariaDB, built-in background workers, race-tested suite).
+* `/PHP/cli/video_worker.php`: Asynchronous FFmpeg/ffprobe video transcoding worker for PHP deployments.
+* `/GO/deploy/`: `systemd` unit and Nginx migration guide (`MIGRACION_NGINX.md`).
 
 ### Installation & Deployment
 
@@ -50,10 +50,12 @@
    sudo chmod -R 755 /var/www/html/kutpod
    ```
 3. **Web Wizard**: Navigate to `https://yourdomain.com/install.php` in your browser and follow the step-by-step setup wizard to create the administrator account.
-4. **Cron Worker**: Add the Fediverse background delivery worker to your crontab:
+4. **Cron Workers (PHP)**: Add the Fediverse and Video transcoding workers to your crontab:
    ```bash
-   * * * * * php /var/www/html/kutpod/cli/worker.php >/dev/null 2>&1
+   * * * * * php /var/www/html/kutpod/cli/ap-deliver.php >/dev/null 2>&1
+   * * * * * php /var/www/html/kutpod/cli/video_worker.php >/dev/null 2>&1
    ```
+   *(In the **Go** version, both workers run automatically inside the `kutpod` binary.)*
 
 > [!IMPORTANT]
 > Always review `security_guide.md` and ensure direct HTTP access to the `/storage` directory is blocked in your Nginx or Apache configuration.
@@ -79,7 +81,10 @@ KutPod connects natively with:
 * **Soporte Podcasting 2.0**: Compatibilidad total con especificaciones de Podcasting 2.0: **editor visual de capítulos** (tiempos, enlaces e imágenes por capítulo), arte individual por episodio, **transcripciones WebVTT/SRT buscables e interactivas** (clic para saltar al segundo exacto), `podcast:person`, enlaces de financiación y geolocalización.
 * **Estadísticas Nativas con OP3 y Detalles del Podcast**: Métricas de audiencia y descargas transparentes mediante OP3 con agrupación limpia de apps, más el plugin **Detalles del Podcast** (calendario anual de publicación con mapa de calor, medallas, nube de palabras, participantes/Cast, calidad/tamaño de audio y checklist Podcasting 2.0).
 * **Etiquetado ID3v2 Opcional sin Recodificar**: Opción para incrustar automáticamente título, podcast, autor, temporada/episodio y portada en MP3 locales mediante `ffmpeg -c copy`, tanto desde el panel web como desde la API de **KutEditor**.
-* **Sistema Modular de Plugins**: Amplía KutPod con plugins integrados: **Detalles del Podcast**, **Estadísticas de YouTube**, **Apple Reporter**, **Sidebar de Episodios**, **Suscripciones Premium** (Stripe/PayPal), **Métricas Externas**, **Flarum** y **KutBlog**.
+* **Doble Motor — PHP y Go**: Disponible en `/PHP/` (PHP 8.1+ puro) y en `/GO/` (binario único en Go con plantillas embebidas, apagado limpio y cero dependencias en tiempo de ejecución). Soporte para **SQLite** (`WAL`, `busy_timeout`, `foreign_keys=ON`), **PostgreSQL** y **MariaDB/MySQL**.
+* **Plugin de Podcasts en Video (`video_podcast`)**: Sube el video de un episodio y procésalo de forma asíncrona con `ffprobe`/`ffmpeg` para generar MP4 normalizado (`H.264`/`AAC 48 kHz`/`+faststart`), **HLS** adaptativo (`master.m3u8`) y audio derivativo a `-16 LUFS` para el RSS clásico. Incluye `/feed/{show}/video.xml`, flag `include_video_in_rss`, reproductor web con `hls.js` (fallback nativo en Safari), selector Video/Solo Audio y exportación lista para Spotify/YouTube.
+* **Plugin Voicemail (`voicemail`)**: Debajo de las notas de cada episodio, los oyentes pueden grabar (`MediaRecorder`) o subir un mensaje de voz de hasta **3 minutos / 15 MB**, con **respuestas en hilo** y moderación en `/admin/voicemail` con **borrado en cascada** (eliminar un mensaje borra todo su hilo y sus archivos de audio).
+* **Sistema Modular de Plugins**: Amplía KutPod con plugins integrados: **Podcasts en Video**, **Voicemail**, **Detalles del Podcast**, **Estadísticas de YouTube**, **Apple Reporter**, **Sidebar de Episodios**, **Suscripciones Premium** (Stripe/PayPal con verificación real de firmas e idempotencia), **Métricas Externas**, **Flarum** y **KutBlog**.
 * **Páginas Estáticas, Frontend Moderno y Reproductor Continuo**: Editor Markdown con vista previa dividida para páginas públicas, portales personalizables y un reproductor global que no interrumpe el audio al navegar.
 * **Seguridad, Permisos y Múltiples Podcasts**: Aloja múltiples programas con roles diferenciados, 2FA TOTP, **control de acceso al panel admin por IP/CIDR**, y borrado seguro de archivos multimedia compartidos.
 * **API RESTful para Clientes**: Interfaz de API de alto rendimiento lista para conectar con los clientes de escritorio **KutEditor**, **KutFast** y **KutFast_Linux**.
@@ -87,13 +92,10 @@ KutPod connects natively with:
 
 ### Estructura del Proyecto
 
-* `/api/`: Endpoints REST consumidos por los clientes de la suite KutStudio.
-* `/cli/`: Herramientas y demonios de línea de comandos (Worker de Fediverso, copias de seguridad, importadores).
-* `/includes/`: Lógica central de la aplicación, capa de datos SQLite y helpers de interfaz.
-* `/pages/`: Panel de administración (Dashboard).
-* `/public/`: Frontend de los sitios públicos de los podcasts y portal del reproductor de episodios.
-* `/storage/`: Base de datos SQLite (`kutpod.db`) y archivos de claves criptográficas.
-* `/media/`: Almacenamiento multimedia para audios de episodios, portadas y banners.
+* `/PHP/`: Aplicación original en PHP 8.1+ (`api/`, `cli/`, `includes/`, `pages/`, `plugins/`, `public/`, `storage/`).
+* `/GO/`: Versión nativa en Go (binario `kutpod`, multi-BD SQLite/PostgreSQL/MariaDB, workers integrados y tests con `-race`).
+* `/PHP/cli/video_worker.php`: Worker asíncrono de transcodificación FFmpeg/ffprobe para instalaciones PHP.
+* `/GO/deploy/`: Servicio `systemd` y guía de migración Nginx (`MIGRACION_NGINX.md`).
 
 ### Instalación y Despliegue
 
@@ -104,10 +106,12 @@ KutPod connects natively with:
    sudo chmod -R 755 /var/www/html/kutpod
    ```
 3. **Asistente Web**: Accede a `https://tudominio.com/install.php` y completa el formulario de inicialización para crear el usuario administrador.
-4. **Tarea Programada (Cron)**: Configura la ejecución periódica del worker para la entrega federada en tu crontab:
+4. **Tareas Programadas / Cron (PHP)**: Configura los workers de Fediverso y transcodificación de video en tu crontab:
    ```bash
-   * * * * * php /var/www/html/kutpod/cli/worker.php >/dev/null 2>&1
+   * * * * * php /var/www/html/kutpod/cli/ap-deliver.php >/dev/null 2>&1
+   * * * * * php /var/www/html/kutpod/cli/video_worker.php >/dev/null 2>&1
    ```
+   *(En la versión **Go**, ambos workers corren integrados dentro del binario `kutpod`.)*
 
 > [!IMPORTANT]
 > Consulta `security_guide.md` y asegúrate de restringir el acceso web directo al directorio `/storage` en tu servidor web (Nginx o Apache).
