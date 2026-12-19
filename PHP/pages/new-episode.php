@@ -420,7 +420,8 @@ $title = $p['title'] . ' · ' . $epHeading;
         </div>
         <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast')):
           require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
-          $vpMediaRow = (!empty($ep['id'])) ? vp_get_episode_media($pdo, (int)$ep['id']) : null;
+          $vpPdo = (isset($pdo) && $pdo instanceof PDO) ? $pdo : kp_db();
+          $vpMediaRow = (!empty($ep['id'])) ? vp_get_episode_media($vpPdo, (int)$ep['id']) : null;
         ?>
         <div style="margin-top:18px;padding:16px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
