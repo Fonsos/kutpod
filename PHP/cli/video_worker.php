@@ -121,5 +121,13 @@ $pdo->prepare("UPDATE episode_media SET audio_url=?, audio_size_bytes=?, audio_d
     $ts,
     $epId,
 ]);
+// Si el episodio no tiene audio propio, usar el audio.m4a extraído para el reproductor y RSS clásico
+$epRow = $pdo->prepare("SELECT audio_url FROM episodes WHERE id = ? LIMIT 1");
+$epRow->execute([$epId]);
+$curAudio = trim((string)($epRow->fetchColumn() ?: ''));
+if ($curAudio === '') {
+    $pdo->prepare("UPDATE episodes SET audio_url = ?, audio_bytes = ?, duration_secs = ? WHERE id = ?")
+        ->execute(["/storage/media/video/ep_{$epId}/audio.m4a", (int)filesize($audioOut), $final['duration'], $epId]);
+}
 $pdo->prepare("UPDATE video_jobs SET status='ready', error_log=?, updated_at=? WHERE id=?")->execute([$warnings, $ts, $jobId]);
 echo "Job #$jobId (ep $epId) completado correctamente.\n";

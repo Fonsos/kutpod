@@ -387,6 +387,13 @@ func (app *App) processNextVideoJob(ctx context.Context) {
 		ErrorLog:          warnings,
 	}
 	_ = app.store.UpsertEpisodeMedia(m)
+	// Si el episodio no tiene audio propio, usar el audio.m4a extraído para el reproductor y RSS clásico
+	var curAudio string
+	_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(audio_url,'') FROM episodes WHERE id = ? LIMIT 1`), epID).Scan(&curAudio)
+	if strings.TrimSpace(curAudio) == "" {
+		_, _ = app.store.db.Exec(app.store.rebind(`UPDATE episodes SET audio_url=?, audio_bytes=?, audio_mime='audio/mp4', duration_secs=? WHERE id=?`),
+			m.AudioURL, m.AudioSizeBytes, m.AudioDuration, epID)
+	}
 	ts := time.Now().UTC().Format("2006-01-02 15:04:05")
 	_, _ = app.store.db.Exec(app.store.rebind(`UPDATE video_jobs SET status='ready', error_log=?, updated_at=? WHERE id=?`), warnings, ts, jobID)
 }
