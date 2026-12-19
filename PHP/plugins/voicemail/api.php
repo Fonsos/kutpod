@@ -248,6 +248,26 @@ if ($action === 'submit') {
     $upd = $pdo->prepare('UPDATE voicemail_messages SET audio_url = ? WHERE id = ?');
     $upd->execute([$audioUrl, $newId]);
 
+    // Registrar alerta en el panel de administración
+    if (function_exists('kp_alert')) {
+        $epTitle = '';
+        $tStmt = $pdo->prepare('SELECT title FROM episodes WHERE id = ? LIMIT 1');
+        $tStmt->execute([$episodeId]);
+        $epTitle = trim((string)($tStmt->fetchColumn() ?: ''));
+        $label = $epTitle !== '' ? $epTitle : ('Episodio #' . $episodeId);
+        $isReply = ($parentId !== null && $parentId > 0);
+        $alertTitle = $isReply
+            ? "Nueva respuesta de voz de {$authorName}"
+            : "Nuevo mensaje de voz de {$authorName}";
+        $alertBody = $isReply
+            ? "{$authorName} respondió al mensaje #{$parentId} en \"{$label}\" ({$durationSecs}s)."
+            : "{$authorName} dejó una nota de voz en \"{$label}\" ({$durationSecs}s).";
+        kp_alert('voicemail', $alertTitle, $alertBody, '/admin/voicemail', [
+            'actor_name' => $authorName,
+            'action_type' => $isReply ? 'voicemail_reply' : 'voicemail_new',
+        ]);
+    }
+
     echo json_encode([
         'ok' => true,
         'id' => $newId,

@@ -47,6 +47,16 @@ $categories = [
     'empty_title' => __('alerts_fediverse_empty_title', 'Sin actividad del Fediverso'),
     'empty_desc'  => __('alerts_fediverse_empty_desc', 'Aquí aparecerán los nuevos seguidores, comentarios, me gusta y avisos de federación.'),
   ],
+  'voicemail' => [
+    'key'         => 'voicemail',
+    'label'       => __('nav_voicemail', 'Voicemail'),
+    'singular'    => __('nav_voicemail', 'Voicemail'),
+    'icon'        => 'mic',
+    'color'       => '#ec4899',
+    'desc'        => __('alerts_voicemail_desc', 'Nuevos mensajes de voz y respuestas enviadas por los oyentes'),
+    'empty_title' => __('alerts_voicemail_empty_title', 'Sin mensajes de voz recientes'),
+    'empty_desc'  => __('alerts_voicemail_empty_desc', 'Cuando un oyente deje una nota de voz o responda en un episodio, aparecerá aquí.'),
+  ],
   'system' => [
     'key'         => 'system',
     'label'       => __('alerts_tab_system', 'Sistema'),
@@ -69,6 +79,7 @@ function kp_alert_category(array $a): string {
     return $isMilestone ? 'milestones' : 'downloads';
   }
   if ($k === 'fediverse') return 'fediverse';
+  if ($k === 'voicemail') return 'voicemail';
   if ($k === 'op3') {
     return $isMilestone ? 'milestones' : 'downloads';
   }
@@ -108,8 +119,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND (kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%reached%' OR title LIKE '%meta%' OR title LIKE '%goal%' OR title LIKE '%hito%' OR title LIKE '%milestone%')))");
       } elseif ($post_tab === 'fediverse') {
         kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND kind = 'fediverse'");
+      } elseif ($post_tab === 'voicemail') {
+        kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND kind = 'voicemail'");
       } elseif ($post_tab === 'system') {
-        kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND (kind NOT IN ('fediverse', 'downloads', 'milestones', 'hitos', 'youtube') AND NOT (kind = 'op3'))");
+        kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL AND (kind NOT IN ('fediverse', 'voicemail', 'downloads', 'milestones', 'hitos', 'youtube') AND NOT (kind = 'op3'))");
       } else {
         kp_q("UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL");
       }
@@ -151,6 +164,7 @@ $stats = [
   'downloads'  => ['total' => 0, 'unread' => 0],
   'milestones' => ['total' => 0, 'unread' => 0],
   'fediverse'  => ['total' => 0, 'unread' => 0],
+  'voicemail'  => ['total' => 0, 'unread' => 0],
   'system'     => ['total' => 0, 'unread' => 0],
 ];
 
@@ -161,6 +175,7 @@ try {
         WHEN kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%reached%' OR title LIKE '%meta%' OR title LIKE '%goal%' OR title LIKE '%hito%' OR title LIKE '%milestone%')) THEN 'milestones'
         WHEN kind IN ('downloads', 'youtube') OR (kind = 'op3' AND title NOT LIKE '%alcanzadas%' AND title NOT LIKE '%reached%' AND title NOT LIKE '%meta%' AND title NOT LIKE '%goal%' AND title NOT LIKE '%hito%' AND title NOT LIKE '%milestone%') THEN 'downloads'
         WHEN kind = 'fediverse' THEN 'fediverse'
+        WHEN kind = 'voicemail' THEN 'voicemail'
         ELSE 'system'
       END as cat,
       COUNT(*) as total,
@@ -197,8 +212,10 @@ try {
     $whereClause = "(kind IN ('milestones', 'hitos') OR ((kind = 'op3' OR kind = 'youtube') AND (title LIKE '%alcanzadas%' OR title LIKE '%reached%' OR title LIKE '%meta%' OR title LIKE '%goal%' OR title LIKE '%hito%' OR title LIKE '%milestone%')))";
   } elseif ($active_tab === 'fediverse') {
     $whereClause = "kind = 'fediverse'";
+  } elseif ($active_tab === 'voicemail') {
+    $whereClause = "kind = 'voicemail'";
   } elseif ($active_tab === 'system') {
-    $whereClause = "(kind NOT IN ('fediverse', 'downloads', 'milestones', 'hitos', 'youtube') AND NOT (kind = 'op3'))";
+    $whereClause = "(kind NOT IN ('fediverse', 'voicemail', 'downloads', 'milestones', 'hitos', 'youtube') AND NOT (kind = 'op3'))";
   } else {
     $whereClause = "1=1";
   }

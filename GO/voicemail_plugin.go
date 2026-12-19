@@ -240,6 +240,20 @@ func (app *App) handleVoicemailSubmit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	var epTitle string
+	_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(title,'') FROM episodes WHERE id = ? LIMIT 1`), epID).Scan(&epTitle)
+	if strings.TrimSpace(epTitle) == "" {
+		epTitle = fmt.Sprintf("Episodio #%d", epID)
+	}
+	aTitle := fmt.Sprintf("Nuevo mensaje de voz de %s", author)
+	aBody := fmt.Sprintf("%s dejó una nota de voz en \"%s\" (%ds).", author, epTitle, durSecs)
+	if parentID != nil && *parentID > 0 {
+		aTitle = fmt.Sprintf("Nueva respuesta de voz de %s", author)
+		aBody = fmt.Sprintf("%s respondió al mensaje #%d en \"%s\" (%ds).", author, *parentID, epTitle, durSecs)
+	}
+	_, _ = app.store.db.Exec(app.store.rebind(`
+		INSERT INTO alerts (kind, title, body, link, created_at) VALUES (?, ?, ?, ?, ?)
+	`), "voicemail", aTitle, aBody, "/admin/voicemail", now)
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"ok":            true,
 		"id":            id,

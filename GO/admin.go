@@ -237,8 +237,20 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 
 	case page == "alerts":
 		_, _ = app.store.db.Exec(`UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL`)
+		tab := strings.TrimSpace(r.URL.Query().Get("tab"))
+		if tab == "" {
+			tab = "all"
+		}
+		allAlerts := app.store.ListAlerts(200)
+		var filtered []Alert
+		for _, a := range allAlerts {
+			if tab == "all" || a.Kind == tab || (tab == "system" && a.Kind != "voicemail" && a.Kind != "fediverse" && a.Kind != "downloads" && a.Kind != "milestones") {
+				filtered = append(filtered, a)
+			}
+		}
 		app.renderAdmin(w, "admin_alerts.html", "alerts", "Alertas", user, map[string]any{
-			"Alerts": app.store.ListAlerts(100),
+			"Alerts": filtered,
+			"Tab":    tab,
 		})
 
 	case page == "import":
