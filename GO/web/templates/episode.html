@@ -28,7 +28,7 @@
         <button type="button" id="kp-toggle-mode" class="pub-btn" style="padding:6px 12px;font-size:13px">Cambiar a solo audio</button>
       </div>
     </div>
-    <video id="kp-video-player" controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" poster="{{.Episode.Cover}}" data-hls="{{.VideoMedia.HLSManifestURL}}" data-mp4="{{.VideoMedia.VideoSourceURL}}"></video>
+    <video id="kp-video-player" controls playsinline preload="metadata" style="display:block;width:100%;aspect-ratio:16/9;max-height:480px;border-radius:12px;background:#000;object-fit:contain" poster="{{.Episode.Cover}}" src="{{.VideoMedia.VideoSourceURL}}" data-hls="{{.VideoMedia.HLSManifestURL}}" data-mp4="{{.VideoMedia.VideoSourceURL}}"></video>
     <script>
     (function(){
       var vid = document.getElementById('kp-video-player');
@@ -45,11 +45,30 @@
       } else if (mp4Src) {
         vid.src = mp4Src;
       }
+      vid.addEventListener('play', function(){
+        if (typeof window.kpPausePlayer === 'function') {
+          try { window.kpPausePlayer(); } catch (e) {}
+        }
+      });
       if (btn) {
         btn.addEventListener('click', function(){
           var hiding = vid.style.display !== 'none';
-          vid.style.display = hiding ? 'none' : 'block';
-          btn.textContent = hiding ? 'Mostrar video' : 'Cambiar a solo audio';
+          if (hiding) {
+            var wasPlaying = !vid.paused;
+            try { vid.pause(); } catch (e) {}
+            vid.style.display = 'none';
+            btn.textContent = 'Mostrar video';
+            if (wasPlaying) {
+              var playBtn = document.querySelector('[data-kp-play]');
+              if (playBtn) playBtn.click();
+            }
+          } else {
+            if (typeof window.kpPausePlayer === 'function') {
+              try { window.kpPausePlayer(); } catch (e) {}
+            }
+            vid.style.display = 'block';
+            btn.textContent = 'Cambiar a solo audio';
+          }
         });
       }
     })();

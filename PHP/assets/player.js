@@ -372,7 +372,11 @@
       playTrack(epBtn, time);
     } else if (audio.src) {
       try { audio.currentTime = time; } catch(err) {}
-      if (audio.paused) audio.play().catch(() => {});
+      if (audio.paused) {
+        const vp = document.getElementById('kp-video-player');
+        if (vp && !vp.paused) { try { vp.pause(); } catch (e) {} }
+        audio.play().catch(() => {});
+      }
     }
   });
 
@@ -436,6 +440,9 @@
         history.pushState({}, '', targetUrl);
         if (typeof window.kpInitVoicemail === 'function') {
           window.kpInitVoicemail();
+        }
+        if (typeof window.kpInitVideoPlayer === 'function') {
+          window.kpInitVideoPlayer();
         }
         const root = document.querySelector('.pub-root');
         if (root) root.scrollTop = 0;

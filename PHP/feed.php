@@ -407,12 +407,12 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     ?>
     <content:encoded><![CDATA[<?= str_replace(']]>', ']]]]><![CDATA[>', $ep_content) ?>]]></content:encoded>
     <?php if ($has_ready_video && ($is_video_feed || !empty($vm['include_video_in_rss']))): ?>
-    <enclosure url="<?= e($base . $vm['video_source_url']) ?>"
+    <enclosure url="<?= e($base . vp_public_url((string)$vm['video_source_url'])) ?>"
                length="<?= (int)($vm['video_size_bytes'] ?? 0) ?>"
                type="video/mp4"/>
     <?php if (!empty($vm['hls_manifest_url'])): ?>
     <podcast:alternateEnclosure type="application/x-mpegURL" length="0" title="HLS Video">
-      <podcast:source uri="<?= e($base . $vm['hls_manifest_url']) ?>"/>
+      <podcast:source uri="<?= e($base . vp_public_url((string)$vm['hls_manifest_url'])) ?>"/>
     </podcast:alternateEnclosure>
     <?php endif; ?>
     <?php elseif ($e['audio_url']): 
@@ -424,11 +424,11 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
                type="<?= e($e['audio_mime'] ?? 'audio/mpeg') ?>"/>
     <?php if ($has_ready_video): ?>
     <podcast:alternateEnclosure type="video/mp4" length="<?= (int)($vm['video_size_bytes'] ?? 0) ?>" title="Video MP4">
-      <podcast:source uri="<?= e($base . $vm['video_source_url']) ?>"/>
+      <podcast:source uri="<?= e($base . vp_public_url((string)$vm['video_source_url'])) ?>"/>
     </podcast:alternateEnclosure>
     <?php if (!empty($vm['hls_manifest_url'])): ?>
     <podcast:alternateEnclosure type="application/x-mpegURL" length="0" title="HLS Video">
-      <podcast:source uri="<?= e($base . $vm['hls_manifest_url']) ?>"/>
+      <podcast:source uri="<?= e($base . vp_public_url((string)$vm['hls_manifest_url'])) ?>"/>
     </podcast:alternateEnclosure>
     <?php endif; ?>
     <?php endif; ?>

@@ -61,31 +61,27 @@ function vp_enqueue_video_job(PDO $pdo, int $episodeId, string $inputPath): int 
     return (int)$pdo->lastInsertId();
 }
 
+function vp_public_url(string $rawUrl): string {
+    if (preg_match('#^/storage/media/video/ep_(\d+)/(.+)$#', $rawUrl, $m)) {
+        return '/plugins/video_podcast/api.php?ep=' . (int)$m[1] . '&file=' . $m[2];
+    }
+    return $rawUrl;
+}
+
 function vp_render_video_player(array $media, string $poster = ''): string {
     if (($media['status'] ?? '') !== 'ready' || empty($media['video_source_url'])) {
         return '';
     }
-    $hls = htmlspecialchars((string)($media['hls_manifest_url'] ?? ''), ENT_QUOTES, 'UTF-8');
-    $mp4 = htmlspecialchars((string)$media['video_source_url'], ENT_QUOTES, 'UTF-8');
+    $hls = htmlspecialchars(vp_public_url((string)($media['hls_manifest_url'] ?? '')), ENT_QUOTES, 'UTF-8');
+    $mp4 = htmlspecialchars(vp_public_url((string)$media['video_source_url']), ENT_QUOTES, 'UTF-8');
     $cov = htmlspecialchars($poster, ENT_QUOTES, 'UTF-8');
     return <<<HTML
-<section class="kp-video-section" style="margin-top:24px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:18px">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <strong>Video del episodio</strong>
-    <button type="button" id="kp-toggle-mode" style="padding:6px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;cursor:pointer">Cambiar a solo audio</button>
+<section class="kp-video-section" style="margin-bottom:28px;background:var(--pub-surface,#ffffff);border:1px solid var(--pub-border,rgba(20,20,30,0.1));border-radius:16px;padding:16px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
+    <strong style="color:var(--pub-text,#14131a);font-size:14px">Video del episodio</strong>
+    <button type="button" id="kp-toggle-mode" style="padding:6px 12px;border-radius:8px;border:1px solid var(--pub-border,#cbd5e1);background:var(--pub-bg-2,#1e293b);color:var(--pub-text,#14131a);font-size:13px;font-weight:500;cursor:pointer">Cambiar a solo audio</button>
   </div>
-  <video id="kp-video-player" controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" poster="{$cov}" src="{$mp4}" data-hls="{$hls}" data-mp4="{$mp4}"></video>
-  <script>
-  (function(){
-    var v=document.getElementById('kp-video-player'),b=document.getElementById('kp-toggle-mode');
-    if(!v)return;
-    var h=v.getAttribute('data-hls'),m=v.getAttribute('data-mp4');
-    if(h&&v.canPlayType('application/vnd.apple.mpegurl')){v.src=h;}
-    else if(h&&window.Hls&&window.Hls.isSupported()){var p=new window.Hls();p.loadSource(h);p.attachMedia(v);}
-    else if(m){v.src=m;}
-    if(b){b.onclick=function(){var hide=v.style.display!=='none';v.style.display=hide?'none':'block';b.textContent=hide?'Mostrar video':'Cambiar a solo audio';};}
-  })();
-  </script>
+  <video id="kp-video-player" controls playsinline preload="metadata" style="display:block;width:100%;aspect-ratio:16/9;max-height:480px;border-radius:12px;background:#000;object-fit:contain" poster="{$cov}" src="{$mp4}" data-hls="{$hls}" data-mp4="{$mp4}"></video>
 </section>
 HTML;
 }
