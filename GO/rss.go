@@ -126,17 +126,24 @@ func (app *App) handleFeed(w http.ResponseWriter, r *http.Request, slug string) 
 			sb.WriteString(`      <itunes:image href="` + xmlEsc(ecov) + `"/>` + "\n")
 		}
 		if audio != "" {
-			if vm, mErr := app.store.GetEpisodeMedia(ep.ID); mErr == nil && vm.Status == "ready" && vm.IncludeVideoInRSS && vm.VideoSourceURL != "" {
+			if vm, mErr := app.store.GetEpisodeMedia(ep.ID); mErr == nil && vm.Status == "ready" && vm.VideoSourceURL != "" {
 				vURL := vm.VideoSourceURL
 				if strings.HasPrefix(vURL, "/") {
 					vURL = base + vURL
 				}
-				sb.WriteString(fmt.Sprintf(`      <enclosure url="%s" length="%d" type="video/mp4"/>`+"\n", xmlEsc(vURL), vm.VideoSizeBytes))
-				if vm.HLSManifestURL != "" {
-					hlsURL := vm.HLSManifestURL
-					if strings.HasPrefix(hlsURL, "/") {
-						hlsURL = base + hlsURL
-					}
+				hlsURL := vm.HLSManifestURL
+				if strings.HasPrefix(hlsURL, "/") {
+					hlsURL = base + hlsURL
+				}
+				if vm.IncludeVideoInRSS {
+					sb.WriteString(fmt.Sprintf(`      <enclosure url="%s" length="%d" type="video/mp4"/>`+"\n", xmlEsc(vURL), vm.VideoSizeBytes))
+				} else {
+					sb.WriteString(fmt.Sprintf(`      <enclosure url="%s" length="%d" type="%s"/>`+"\n", xmlEsc(audio), ep.AudioBytes, xmlEsc(ep.AudioMIME)))
+					sb.WriteString(fmt.Sprintf(`      <podcast:alternateEnclosure type="video/mp4" length="%d" title="Video MP4">`+"\n", vm.VideoSizeBytes))
+					sb.WriteString(`        <podcast:source uri="` + xmlEsc(vURL) + `"/>` + "\n")
+					sb.WriteString("      </podcast:alternateEnclosure>\n")
+				}
+				if hlsURL != "" {
 					sb.WriteString(`      <podcast:alternateEnclosure type="application/x-mpegURL" length="0" title="HLS Video">` + "\n")
 					sb.WriteString(`        <podcast:source uri="` + xmlEsc(hlsURL) + `"/>` + "\n")
 					sb.WriteString("      </podcast:alternateEnclosure>\n")
