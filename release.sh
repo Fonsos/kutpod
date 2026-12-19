@@ -79,7 +79,7 @@ fi
 
 # Actualizar version.php y añadirlo al stage
 sed -i "s/KUTPOD_VERSION',\s*'$CURRENT'/KUTPOD_VERSION', '$NEW'/" "$VERSION_FILE"
-git add version.php
+git add PHP/version.php
 echo "✅ version.php actualizado a $NEW"
 
 # --- 2. Git: commit + tag dentro del repositorio de KutPod ---
@@ -94,11 +94,11 @@ ZIP_PATH="/tmp/$ZIP_NAME"
 STAGE_DIR=$(mktemp -d)
 cd "$KUTPOD_DIR"
 
-# Copiar solo archivos rastreados por git (excluyendo storage, media, tests y configs locales)
-git ls-files -z \
-  | grep -zZv -e '^storage/' -e '^media/' -e '^\.htaccess$' -e '^scratch/' \
-    -e '^test/' -e '^tests/' -e '^release.*\.sh$' -e '^\.git' \
-  | xargs -0 -I{} install -D "{}" "${STAGE_DIR}/{}"
+# Copiar solo archivos rastreados por git de PHP/ (excluyendo storage, media, tests y configs locales)
+git ls-files -z PHP/ \
+  | grep -zZv -e '^PHP/storage/' -e '^PHP/media/' -e '^PHP/\.htaccess$' -e '^PHP/scratch/' \
+    -e '^PHP/test/' -e '^PHP/tests/' \
+  | xargs -0 -I{} bash -c 'src="$1"; dst="${2}/${src#PHP/}"; mkdir -p "$(dirname "$dst")"; cp -a "$src" "$dst"' _ {} "$STAGE_DIR"
 
 # Empaquetar con python3 (máxima compatibilidad universal) o bsdtar
 cd "$STAGE_DIR"
