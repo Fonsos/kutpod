@@ -22,16 +22,107 @@
       </select>
     </div>
     <div style="margin-bottom:12px"><label>Archivo de audio (MP3/M4A)</label><input class="input" type="file" name="audio" accept="audio/*"></div>
-    <div style="margin-bottom:12px;padding:12px;border-radius:10px;border:1px dashed var(--border,rgba(148,163,184,0.3))">
-      <label style="display:block;font-weight:600;margin-bottom:6px">Video Podcast (opcional · MP4 / MOV / MKV / WEBM)</label>
-      <input class="input" type="file" name="video" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v">
+    <div style="margin-bottom:12px;padding:12px;border-radius:10px;border:1.5px dashed var(--border,rgba(148,163,184,0.35))" id="kp-go-video-drop">
+      <label for="kp-go-video" style="display:block;font-weight:600;margin-bottom:6px;cursor:pointer">Video Podcast (opcional · MP4 / MOV / MKV / WEBM)</label>
+      <div id="kp-go-video-name" style="font-size:13px;color:var(--text-3,#94a3b8);margin-bottom:8px">Arrastra tu archivo de video aquí o selecciónalo abajo</div>
+      <input id="kp-go-video" class="input" type="file" name="video" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v">
       <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer">
         <input type="checkbox" name="include_video_in_rss" value="1">
         <span>Incluir video en el feed RSS principal</span>
       </label>
+      <div id="kp-go-upload-progress" hidden style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(15,23,42,0.35);border:1px solid rgba(148,163,184,0.2)">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px">
+          <span id="kp-go-upload-status" style="font-weight:600">Subiendo video...</span>
+          <span id="kp-go-upload-eta" style="color:#94a3b8">Calculando...</span>
+        </div>
+        <div style="width:100%;height:8px;border-radius:999px;background:rgba(148,163,184,0.2);overflow:hidden">
+          <div id="kp-go-upload-bar" style="width:0%;height:100%;background:var(--accent,#ea580c);transition:width 120ms linear"></div>
+        </div>
+        <div id="kp-go-upload-detail" style="margin-top:5px;font-size:12px;color:#94a3b8">0%</div>
+      </div>
     </div>
     <div style="margin-bottom:16px"><label>Notas del episodio (Markdown)</label><textarea class="input" name="notes_md" rows="8"></textarea></div>
     <button class="btn btn-accent" type="submit">Publicar episodio</button>
   </form>
 </div>
+<script>
+(function(){
+  var drop = document.getElementById('kp-go-video-drop');
+  var inp = document.getElementById('kp-go-video');
+  var nameEl = document.getElementById('kp-go-video-name');
+  var box = document.getElementById('kp-go-upload-progress');
+  var bar = document.getElementById('kp-go-upload-bar');
+  var st = document.getElementById('kp-go-upload-status');
+  var eta = document.getElementById('kp-go-upload-eta');
+  var det = document.getElementById('kp-go-upload-detail');
+  function fmtMB(b){ return (b / (1024*1024)).toFixed(1) + ' MB'; }
+  function fmtEta(s){
+    if (!isFinite(s) || s < 0) return 'Calculando...';
+    var n = Math.ceil(s);
+    if (n < 60) return n + 's restantes';
+    return Math.floor(n/60) + 'm ' + String(n%60).padStart(2,'0') + 's restantes';
+  }
+  if (inp) inp.addEventListener('change', function(){
+    if (inp.files && inp.files[0]) nameEl.textContent = inp.files[0].name + ' (' + fmtMB(inp.files[0].size) + ')';
+  });
+  if (drop && inp) {
+    ['dragenter','dragover','dragleave','drop'].forEach(function(ev){
+      drop.addEventListener(ev, function(e){ e.preventDefault(); e.stopPropagation(); });
+    });
+    ['dragenter','dragover'].forEach(function(ev){
+      drop.addEventListener(ev, function(){ drop.style.borderColor = 'var(--accent,#ea580c)'; });
+    });
+    ['dragleave','drop'].forEach(function(ev){
+      drop.addEventListener(ev, function(){ drop.style.borderColor = 'var(--border,rgba(148,163,184,0.35))'; });
+    });
+    drop.addEventListener('drop', function(e){
+      var f = e.dataTransfer && e.dataTransfer.files;
+      if (f && f.length) {
+        try { inp.files = f; } catch (err) { var dt = new DataTransfer(); dt.items.add(f[0]); inp.files = dt.files; }
+        inp.dispatchEvent(new Event('change'));
+      }
+    });
+  }
+  var form = inp ? inp.closest('form') : null;
+  if (form && box) {
+    form.addEventListener('submit', function(e){
+      if (!inp.files || !inp.files.length) return;
+      e.preventDefault();
+      var fd = new FormData(form);
+      var btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      box.hidden = false;
+      var t0 = Date.now();
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', form.getAttribute('action') || location.href, true);
+      xhr.upload.onprogress = function(ev){
+        if (!ev.lengthComputable) return;
+        var pct = Math.min(100, (ev.loaded / ev.total) * 100);
+        var el = Math.max(0.25, (Date.now() - t0) / 1000);
+        var spd = ev.loaded / el;
+        bar.style.width = pct.toFixed(1) + '%';
+        det.textContent = fmtMB(ev.loaded) + ' / ' + fmtMB(ev.total) + ' (' + pct.toFixed(1) + '%) · ' + fmtMB(spd) + '/s';
+        if (pct >= 99.5) { st.textContent = 'Guardando episodio...'; eta.textContent = 'Casi listo'; }
+        else { eta.textContent = fmtEta(spd > 0 ? (ev.total - ev.loaded) / spd : 0); }
+      };
+      xhr.onload = function(){
+        if (xhr.status >= 200 && xhr.status < 400) {
+          bar.style.width = '100%'; st.textContent = '¡Subida completada!'; eta.textContent = 'Redirigiendo...';
+          location.href = xhr.responseURL || location.href;
+        } else {
+          if (btn) btn.disabled = false;
+          st.textContent = 'Error al subir (HTTP ' + xhr.status + ')';
+          eta.textContent = xhr.status === 413 ? 'Archivo demasiado grande' : '';
+        }
+      };
+      xhr.onerror = function(){
+        if (btn) btn.disabled = false;
+        st.textContent = 'Error de red durante la subida.';
+        eta.textContent = '';
+      };
+      xhr.send(fd);
+    });
+  }
+})();
+</script>
 {{template "kp_admin_bottom" .}}

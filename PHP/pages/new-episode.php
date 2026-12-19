@@ -429,11 +429,21 @@ $title = $p['title'] . ' · ' . $epHeading;
               <span class="badge" style="font-size:11px;text-transform:uppercase"><?= e((string)($vpMediaRow['status'] ?? 'pending')) ?></span>
             <?php endif; ?>
           </div>
-          <label for="video" style="display:block;border:1.5px dashed var(--border);border-radius:10px;padding:18px;text-align:center;cursor:pointer">
+          <label for="video" style="display:block;border:1.5px dashed var(--border);border-radius:10px;padding:18px;text-align:center;cursor:pointer;transition:border-color .15s ease,background .15s ease">
             <div id="video-filename" style="font-weight:500;font-size:14px">Arrastra o selecciona tu video maestro (MP4 / MOV / MKV / WEBM)</div>
             <div class="help" style="margin-top:4px">Se procesará en segundo plano con <code>cli/video_worker.php</code> para generar MP4 + HLS y audio derivativo.</div>
-            <input id="video" type="file" name="video" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v" hidden onchange="var n=document.getElementById('video-filename');if(this.files&&this.files[0])n.textContent=this.files[0].name;">
+            <input id="video" type="file" name="video" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v" hidden>
           </label>
+          <div id="kp-upload-progress" hidden style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--surface,rgba(255,255,255,0.04));border:1px solid var(--border)">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:6px;gap:8px">
+              <span id="kp-upload-status" style="font-weight:600">Subiendo archivo...</span>
+              <span id="kp-upload-eta" class="tabular" style="color:var(--text-3)">Calculando...</span>
+            </div>
+            <div style="width:100%;height:8px;border-radius:999px;background:var(--surface-3,rgba(148,163,184,0.2));overflow:hidden">
+              <div id="kp-upload-bar" style="width:0%;height:100%;background:var(--accent,#ea580c);transition:width 120ms linear"></div>
+            </div>
+            <div id="kp-upload-detail" class="help tabular" style="margin-top:5px;font-size:12px">0%</div>
+          </div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;cursor:pointer">
             <input type="checkbox" name="include_video_in_rss" value="1" <?= !empty($vpMediaRow['include_video_in_rss']) ? 'checked' : '' ?>>
             <span>Incluir video en el feed RSS principal (por defecto desactivado para no romper clientes de solo audio)</span>
@@ -840,6 +850,138 @@ if (audioLabel) {
     }
   });
 }
+
+// Drag and drop + upload progress bar (with ETA) for Video Podcast
+(function() {
+  const videoInput = document.getElementById('video');
+  const videoLabel = document.querySelector('label[for="video"]');
+  const videoName = document.getElementById('video-filename');
+  const progBox = document.getElementById('kp-upload-progress');
+  const progBar = document.getElementById('kp-upload-bar');
+  const progStatus = document.getElementById('kp-upload-status');
+  const progEta = document.getElementById('kp-upload-eta');
+  const progDetail = document.getElementById('kp-upload-detail');
+
+  function fmtMB(bytes) {
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+  function fmtEta(secs) {
+    if (!isFinite(secs) || secs < 0) return 'Calculando...';
+    const s = Math.ceil(secs);
+    if (s < 60) return s + 's restantes';
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + 'm ' + String(r).padStart(2, '0') + 's restantes';
+  }
+  function showSelectedVideo() {
+    if (!videoInput || !videoName) return;
+    if (videoInput.files && videoInput.files[0]) {
+      const f = videoInput.files[0];
+      videoName.textContent = f.name + ' (' + fmtMB(f.size) + ')';
+    }
+  }
+
+  if (videoInput) {
+    videoInput.addEventListener('change', showSelectedVideo);
+  }
+  if (videoLabel && videoInput) {
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(ev => {
+      videoLabel.addEventListener(ev, e => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    });
+    ['dragenter', 'dragover'].forEach(ev => {
+      videoLabel.addEventListener(ev, () => {
+        videoLabel.style.borderColor = 'var(--accent)';
+        videoLabel.style.background = 'color-mix(in srgb, var(--accent) 8%, transparent)';
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      videoLabel.addEventListener(ev, () => {
+        videoLabel.style.borderColor = 'var(--border)';
+        videoLabel.style.background = '';
+      });
+    });
+    videoLabel.addEventListener('drop', e => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) {
+        try {
+          videoInput.files = files;
+        } catch (err) {
+          const dt = new DataTransfer();
+          dt.items.add(files[0]);
+          videoInput.files = dt.files;
+        }
+        videoInput.dispatchEvent(new Event('change'));
+      }
+    });
+  }
+
+  const form = videoInput ? videoInput.closest('form') : null;
+  if (form && progBox) {
+    form.addEventListener('submit', e => {
+      const hasVideo = videoInput && videoInput.files && videoInput.files.length > 0;
+      if (!hasVideo) return; // normal submit when no video file attached
+      e.preventDefault();
+
+      const fd = new FormData(form);
+      if (e.submitter && e.submitter.name) {
+        fd.set(e.submitter.name, e.submitter.value || '');
+      }
+
+      const submitBtns = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+      submitBtns.forEach(b => { b.disabled = true; });
+      progBox.hidden = false;
+      progBar.style.width = '0%';
+      progStatus.textContent = 'Subiendo video...';
+      progEta.textContent = 'Calculando...';
+      progDetail.textContent = '0%';
+
+      const startTs = Date.now();
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', form.getAttribute('action') || window.location.href, true);
+
+      xhr.upload.addEventListener('progress', ev => {
+        if (!ev.lengthComputable) return;
+        const pct = Math.min(100, (ev.loaded / ev.total) * 100);
+        const elapsed = Math.max(0.25, (Date.now() - startTs) / 1000);
+        const speed = ev.loaded / elapsed; // bytes/s
+        const remaining = speed > 0 ? (ev.total - ev.loaded) / speed : 0;
+
+        progBar.style.width = pct.toFixed(1) + '%';
+        progDetail.textContent = fmtMB(ev.loaded) + ' / ' + fmtMB(ev.total) + ' (' + pct.toFixed(1) + '%) · ' + fmtMB(speed) + '/s';
+        if (pct >= 99.5) {
+          progStatus.textContent = 'Guardando episodio en el servidor...';
+          progEta.textContent = 'Casi listo';
+        } else {
+          progEta.textContent = fmtEta(remaining);
+        }
+      });
+
+      xhr.addEventListener('load', () => {
+        if (xhr.status >= 200 && xhr.status < 400) {
+          progBar.style.width = '100%';
+          progStatus.textContent = '¡Subida completada!';
+          progEta.textContent = 'Redirigiendo...';
+          window.location.href = xhr.responseURL || window.location.href;
+        } else {
+          submitBtns.forEach(b => { b.disabled = false; });
+          progStatus.textContent = 'Error al subir el video (HTTP ' + xhr.status + ')';
+          progEta.textContent = xhr.status === 413 ? 'Archivo demasiado grande' : 'Inténtalo de nuevo';
+        }
+      });
+
+      xhr.addEventListener('error', () => {
+        submitBtns.forEach(b => { b.disabled = false; });
+        progStatus.textContent = 'Error de red durante la subida.';
+        progEta.textContent = '';
+      });
+
+      xhr.send(fd);
+    });
+  }
+})();
 const epCoverInput = document.getElementById('ep_cover');
 const epCoverLabel = document.getElementById('ep_cover_label');
 const epCoverCancel = document.getElementById('ep_cover-cancel');
