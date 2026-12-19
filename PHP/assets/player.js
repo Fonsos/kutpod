@@ -6,6 +6,28 @@
       if (!audio.paused) audio.pause();
     } catch (e) {}
   };
+  window.kpGetPlayerTime = () => {
+    try {
+      return isFinite(audio.currentTime) ? audio.currentTime : 0;
+    } catch (e) {
+      return 0;
+    }
+  };
+  window.kpSeekPlayer = (t) => {
+    if (!isFinite(t) || t < 0) return;
+    const apply = () => {
+      try { audio.currentTime = t; } catch (e) {}
+    };
+    if (audio.readyState >= 1) apply();
+    else audio.addEventListener('loadedmetadata', apply, { once: true });
+  };
+  // Siempre pausar el video inline si el reproductor de audio arranca por cualquier vía
+  audio.addEventListener('play', () => {
+    const vp = document.getElementById('kp-video-player');
+    if (vp && !vp.paused) {
+      try { vp.pause(); } catch (e) {}
+    }
+  });
   let state = { ep: null, podcast: null, playing: false, speed: 1 };
   let activeEpParam = null;
   let activePodParam = null;

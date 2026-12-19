@@ -55,6 +55,7 @@
           var hiding = vid.style.display !== 'none';
           if (hiding) {
             var wasPlaying = !vid.paused;
+            var pos = isFinite(vid.currentTime) ? vid.currentTime : 0;
             try { vid.pause(); } catch (e) {}
             vid.style.display = 'none';
             btn.textContent = 'Mostrar video';
@@ -62,12 +63,21 @@
               var playBtn = document.querySelector('[data-kp-play]');
               if (playBtn) playBtn.click();
             }
+            if (pos > 0 && typeof window.kpSeekPlayer === 'function') {
+              window.kpSeekPlayer(pos);
+            }
           } else {
+            var aPos = (typeof window.kpGetPlayerTime === 'function') ? window.kpGetPlayerTime() : 0;
             if (typeof window.kpPausePlayer === 'function') {
               try { window.kpPausePlayer(); } catch (e) {}
             }
             vid.style.display = 'block';
             btn.textContent = 'Cambiar a solo audio';
+            if (aPos > 0) {
+              var applySeek = function(){ try { vid.currentTime = aPos; } catch (e) {} };
+              if (vid.readyState >= 1) applySeek();
+              else vid.addEventListener('loadedmetadata', applySeek, { once: true });
+            }
           }
         });
       }

@@ -32,13 +32,14 @@
       }
     });
 
-    // Botón "Cambiar a solo audio" / "Mostrar video"
+    // Botón "Cambiar a solo audio" / "Mostrar video" con sincronización de posición
     if (b) {
       b.addEventListener('click', function () {
         const isHidden = v.style.display === 'none';
         if (!isHidden) {
           // Pasando a modo solo audio
           const wasPlaying = !v.paused;
+          const pos = isFinite(v.currentTime) ? v.currentTime : 0;
           try { v.pause(); } catch (e) {}
           v.style.display = 'none';
           b.textContent = 'Mostrar video';
@@ -46,13 +47,24 @@
             const playBtn = document.querySelector('[data-kp-play]');
             if (playBtn) playBtn.click();
           }
+          if (pos > 0 && typeof window.kpSeekPlayer === 'function') {
+            window.kpSeekPlayer(pos);
+          }
         } else {
           // Volviendo a modo video
+          const pos = (typeof window.kpGetPlayerTime === 'function') ? window.kpGetPlayerTime() : 0;
           if (typeof window.kpPausePlayer === 'function') {
             try { window.kpPausePlayer(); } catch (e) {}
           }
           v.style.display = 'block';
           b.textContent = 'Cambiar a solo audio';
+          if (pos > 0) {
+            const applySeek = function () {
+              try { v.currentTime = pos; } catch (e) {}
+            };
+            if (v.readyState >= 1) applySeek();
+            else v.addEventListener('loadedmetadata', applySeek, { once: true });
+          }
         }
       });
     }
