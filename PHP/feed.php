@@ -372,7 +372,18 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
   ?>
   <?= $channel_custom ?>
 
-  <?php foreach ($episodes as $e): 
+  <?php
+    $is_video_feed = !empty($_GET['video']);
+    $vp_active = function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast');
+    if ($vp_active) {
+        require_once __DIR__ . '/plugins/video_podcast/video_podcast.php';
+    }
+    foreach ($episodes as $e):
+    $vm = ($vp_active && !empty($e['id'])) ? vp_get_episode_media(kp_db(), (int)$e['id']) : null;
+    $has_ready_video = ($vm && ($vm['status'] ?? '') === 'ready' && !empty($vm['video_source_url']));
+    if ($is_video_feed && !$has_ready_video) {
+        continue;
+    }
     $itunes_title = preg_replace('/^(?:episodio|episode|ep\.?|cap[ií]tulo|cap\.?)\s*#?\d+\s*[:-]?\s*/i', '', $e['title']);
     $itunes_title = preg_replace('/^#\d+\s*[:-]?\s*/', '', $itunes_title);
     $itunes_title = trim($itunes_title);
@@ -395,7 +406,16 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
       $ep_content = xml_sanitize($ep_content);
     ?>
     <content:encoded><![CDATA[<?= str_replace(']]>', ']]]]><![CDATA[>', $ep_content) ?>]]></content:encoded>
-    <?php if ($e['audio_url']): 
+    <?php if ($has_ready_video && ($is_video_feed || !empty($vm['include_video_in_rss']))): ?>
+    <enclosure url="<?= e($base . $vm['video_source_url']) ?>"
+               length="<?= (int)($vm['video_size_bytes'] ?? 0) ?>"
+               type="video/mp4"/>
+    <?php if (!empty($vm['hls_manifest_url'])): ?>
+    <podcast:alternateEnclosure type="application/x-mpegURL" length="0" title="HLS Video">
+      <podcast:source uri="<?= e($base . $vm['hls_manifest_url']) ?>"/>
+    </podcast:alternateEnclosure>
+    <?php endif; ?>
+    <?php elseif ($e['audio_url']): 
       $enc_url = $tracker . rawurlencode($e['slug']) . '/' . basename($e['audio_url']);
       $enc_url = kp_apply_filters('feed_rss_enclosure_url', $enc_url, $e, $p);
     ?>

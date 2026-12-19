@@ -37,6 +37,14 @@ if (preg_match('#^/@([a-z0-9\-]+)/feed/?$#i', parse_url($_SERVER['REQUEST_URI'],
   exit;
 }
 
+// Feed dedicado de video: /feed/{slug}/video.xml
+if (preg_match('#^/feed/([a-z0-9\-]+)/video\.xml$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
+  $_GET['slug'] = strtolower($m[1]);
+  $_GET['video'] = '1';
+  require __DIR__ . '/feed.php';
+  exit;
+}
+
 // Redirección o error 410 para /feed/slug y /feed/slug.xml
 if (preg_match('#^/feed/([a-z0-9\-]+)(?:\.xml)?$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
   $requested_slug = strtolower($m[1]);
