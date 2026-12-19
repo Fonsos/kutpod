@@ -124,9 +124,19 @@
       });
     }
 
+    function pauseAllPlayback(){
+      if (typeof window.kpPausePlayer === 'function') {
+        try { window.kpPausePlayer(); } catch (e) {}
+      }
+      document.querySelectorAll('audio, video').forEach(function(el){
+        try { if (!el.paused) el.pause(); } catch (e) {}
+      });
+    }
+
     if (recBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       recBtn.addEventListener('click', function(){
         if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); return; }
+        pauseAllPlayback();
         navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
           chunks = []; recSec = 0; recBlob = null;
           mediaRec = new MediaRecorder(stream);
@@ -138,6 +148,7 @@
             recBtn.textContent = '🎙 Grabar audio';
             statusEl.textContent = 'Audio grabado ('+fmt(recSec)+'). Pulsa Enviar mensaje.';
           };
+          pauseAllPlayback();
           mediaRec.start();
           recBtn.textContent = '⏹ Detener';
           recInt = setInterval(function(){

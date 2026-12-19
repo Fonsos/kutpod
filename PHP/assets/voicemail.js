@@ -95,6 +95,17 @@
       if (timerEl) timerEl.hidden = true;
     }
 
+    function pauseAllPlayback() {
+      if (typeof window.kpPausePlayer === 'function') {
+        try { window.kpPausePlayer(); } catch (e) {}
+      }
+      document.querySelectorAll('audio, video').forEach(function (el) {
+        try {
+          if (!el.paused) el.pause();
+        } catch (e) {}
+      });
+    }
+
     function stopRecording() {
       if (timerId) {
         clearInterval(timerId);
@@ -118,6 +129,7 @@
         stopRecording();
         return;
       }
+      pauseAllPlayback();
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         setStatus(T.err_mic || 'Could not access microphone.', 'is-error');
         return;
@@ -165,6 +177,7 @@
         setStatus('');
       };
 
+      pauseAllPlayback();
       try {
         // Use timeslice on iOS Safari to guarantee dataavailable fires reliably
         mediaRecorder.start(250);

@@ -1,6 +1,11 @@
 /* Sticky audio player para el sitio público (kutpod.io) */
 (() => {
   const audio = new Audio();
+  window.kpPausePlayer = () => {
+    try {
+      if (!audio.paused) audio.pause();
+    } catch (e) {}
+  };
   let state = { ep: null, podcast: null, playing: false, speed: 1 };
   let activeEpParam = null;
   let activePodParam = null;
