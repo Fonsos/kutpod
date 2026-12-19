@@ -1,0 +1,29 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:24px;max-width:760px">
+  <h3 style="margin:0 0 16px">Nuevo episodio</h3>
+  <form method="post" enctype="multipart/form-data">
+    <div style="margin-bottom:12px">
+      <label>Podcast</label>
+      <select class="input" name="podcast_id" required>
+        {{range .Podcasts}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
+      </select>
+    </div>
+    <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" required></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+      <div><label>Temporada</label><input class="input" type="number" name="season" value="1"></div>
+      <div><label>Episodio #</label><input class="input" type="number" name="number" value="1"></div>
+      <div><label>Duración (seg)</label><input class="input" type="number" name="duration_secs" value="0"></div>
+    </div>
+    <div style="margin-bottom:12px">
+      <label>Estado</label>
+      <select class="input" name="status">
+        <option value="published">Publicado</option>
+        <option value="draft">Borrador</option>
+      </select>
+    </div>
+    <div style="margin-bottom:12px"><label>Archivo de audio (MP3/M4A)</label><input class="input" type="file" name="audio" accept="audio/*"></div>
+    <div style="margin-bottom:16px"><label>Notas del episodio (Markdown)</label><textarea class="input" name="notes_md" rows="8"></textarea></div>
+    <button class="btn btn-accent" type="submit">Publicar episodio</button>
+  </form>
+</div>
+{{template "kp_admin_bottom" .}}

@@ -1,0 +1,25 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:24px;max-width:760px">
+  <h3 style="margin:0 0 16px">Editar episodio</h3>
+  <form method="post">
+    <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" value="{{.Episode.Title}}" required></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+      <div><label>Temporada</label><input class="input" type="number" name="season" value="{{.Episode.Season}}"></div>
+      <div><label>Episodio #</label><input class="input" type="number" name="number" value="{{.Episode.Number}}"></div>
+      <div>
+        <label>Estado</label>
+        <select class="input" name="status">
+          <option value="published" {{if eq .Episode.Status "published"}}selected{{end}}>Publicado</option>
+          <option value="draft" {{if eq .Episode.Status "draft"}}selected{{end}}>Borrador</option>
+          <option value="scheduled" {{if eq .Episode.Status "scheduled"}}selected{{end}}>Programado</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-bottom:16px"><label>Notas (Markdown)</label><textarea class="input" name="notes_md" rows="10">{{.Episode.NotesMD}}</textarea></div>
+    <div style="display:flex;gap:12px">
+      <button class="btn btn-accent" type="submit">Guardar cambios</button>
+      <button class="btn btn-ghost" type="submit" name="action" value="delete" onclick="return confirm('¿Eliminar este episodio?')" style="color:#ef4444">Eliminar episodio</button>
+    </div>
+  </form>
+</div>
+{{template "kp_admin_bottom" .}}

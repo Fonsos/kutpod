@@ -1,0 +1,21 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:20px;margin-bottom:20px;max-width:680px">
+  <h3 style="margin:0 0 16px">Crear usuario</h3>
+  <form method="post" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <input class="input" type="text" name="name" placeholder="Nombre" required>
+    <input class="input" type="email" name="email" placeholder="Email" required>
+    <input class="input" type="password" name="password" placeholder="Contraseña" required>
+    <select class="input" name="role"><option value="admin">Admin</option><option value="editor">Editor</option><option value="author">Autor</option></select>
+    <button class="btn btn-accent" type="submit">Crear usuario</button>
+  </form>
+</div>
+<div class="card" style="padding:20px">
+  <h3 style="margin:0 0 16px">Usuarios</h3>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Creado</th></tr></thead>
+    <tbody>
+      {{range .Users}}<tr><td>{{.Name}}</td><td>{{.Email}}</td><td><span class="badge">{{.Role}}</span></td><td>{{.CreatedAt}}</td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

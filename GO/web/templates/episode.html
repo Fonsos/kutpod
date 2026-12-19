@@ -1,0 +1,173 @@
+{{template "pub_top" .}}
+<section class="pub-section"><div class="pub-container" style="max-width:860px">
+  <div style="margin-bottom:20px"><a class="pub-nav-link" href="/@{{.Podcast.Slug}}">← {{.Podcast.Title}}</a></div>
+  <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-bottom:28px">
+    {{if .Episode.Cover}}<img src="{{.Episode.Cover}}" alt="{{.Episode.Title}}" style="width:140px;height:140px;border-radius:16px;object-fit:cover">{{end}}
+    <div style="flex:1;min-width:240px">
+      <div class="pub-eyebrow">{{.Podcast.Title}} · {{.Episode.PublishedAt}}</div>
+      <h1 class="pub-h1" style="margin:6px 0 14px">{{.Episode.Title}}</h1>
+      <button class="pub-btn pub-btn-primary" style="background:{{.Podcast.Color}};border-color:{{.Podcast.Color}};color:#fff"
+        data-kp-play
+        data-src="/r/{{.Podcast.Slug}}/{{.Episode.Slug}}/audio.mp3"
+        data-url="/@{{.Podcast.Slug}}/{{.Episode.Slug}}"
+        data-title="{{.Episode.Title}}"
+        data-podcast="{{.Podcast.Title}}"
+        data-color="{{.Podcast.Color}}"
+        data-cover="{{.Episode.Cover}}">
+        ▶ Reproducir {{if .Episode.DurationSecs}}· {{fmtDur .Episode.DurationSecs}}{{end}}
+      </button>
+    </div>
+  </div>
+  <article class="pub-notes" style="line-height:1.8">{{renderMD .Episode.NotesMD}}</article>
+
+  {{if .VideoMedia}}{{if eq .VideoMedia.Status "ready"}}
+  <section id="kp-video-section" style="margin-top:28px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:18px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+      <strong style="font-size:15px">Video del episodio</strong>
+      <div style="display:flex;gap:8px">
+        <button type="button" id="kp-toggle-mode" class="pub-btn" style="padding:6px 12px;font-size:13px">Cambiar a solo audio</button>
+      </div>
+    </div>
+    <video id="kp-video-player" controls playsinline preload="metadata" style="width:100%;border-radius:12px;background:#000" poster="{{.Episode.Cover}}" data-hls="{{.VideoMedia.HLSManifestURL}}" data-mp4="{{.VideoMedia.VideoSourceURL}}"></video>
+    <script>
+    (function(){
+      var vid = document.getElementById('kp-video-player');
+      var btn = document.getElementById('kp-toggle-mode');
+      if (!vid) return;
+      var hlsSrc = vid.getAttribute('data-hls');
+      var mp4Src = vid.getAttribute('data-mp4');
+      if (hlsSrc && vid.canPlayType('application/vnd.apple.mpegurl')) {
+        vid.src = hlsSrc;
+      } else if (hlsSrc && window.Hls && window.Hls.isSupported()) {
+        var hls = new window.Hls();
+        hls.loadSource(hlsSrc);
+        hls.attachMedia(vid);
+      } else if (mp4Src) {
+        vid.src = mp4Src;
+      }
+      if (btn) {
+        btn.addEventListener('click', function(){
+          var hiding = vid.style.display !== 'none';
+          vid.style.display = hiding ? 'none' : 'block';
+          btn.textContent = hiding ? 'Mostrar video' : 'Cambiar a solo audio';
+        });
+      }
+    })();
+    </script>
+  </section>
+  {{end}}{{end}}
+
+  <section id="kp-voicemail" style="margin-top:32px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <div>
+        <h2 style="margin:0;font-size:18px">Déjame un mensaje de voz</h2>
+        <p style="margin:4px 0 0;font-size:13px;color:#94a3b8">Graba o sube un audio de hasta 3 minutos. Puedes responder a otros mensajes.</p>
+      </div>
+    </div>
+    <form id="kp-vm-form" style="display:grid;gap:10px;margin-bottom:20px">
+      <input type="hidden" name="episode_id" value="{{.Episode.ID}}">
+      <input type="hidden" name="parent_id" id="kp-vm-parent" value="">
+      <div id="kp-vm-reply-chip" style="display:none;font-size:12px;color:#a5b4fc"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input type="text" name="author_name" placeholder="Tu nombre" required style="flex:1;min-width:160px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.25);background:#0f172a;color:#f8fafc">
+        <input type="file" name="audio" id="kp-vm-file" accept="audio/*" style="flex:1;min-width:180px;font-size:13px">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" id="kp-vm-rec" class="pub-btn" style="padding:8px 14px;font-size:13px">🎙 Grabar audio</button>
+        <span id="kp-vm-timer" style="font-family:monospace;font-size:13px;color:#94a3b8">00:00 / 03:00</span>
+        <button type="submit" class="pub-btn pub-btn-primary" style="margin-left:auto;padding:8px 16px;font-size:13px">Enviar mensaje</button>
+      </div>
+      <div id="kp-vm-status" style="font-size:13px;color:#94a3b8"></div>
+    </form>
+    <div id="kp-vm-list" style="display:grid;gap:12px"></div>
+  </section>
+  <script>
+  (function(){
+    var epID = {{.Episode.ID}};
+    var listEl = document.getElementById('kp-vm-list');
+    var form = document.getElementById('kp-vm-form');
+    var statusEl = document.getElementById('kp-vm-status');
+    var parentInp = document.getElementById('kp-vm-parent');
+    var chip = document.getElementById('kp-vm-reply-chip');
+    var recBtn = document.getElementById('kp-vm-rec');
+    var timerEl = document.getElementById('kp-vm-timer');
+    var mediaRec, chunks = [], recBlob = null, recSec = 0, recInt = null;
+
+    function fmt(s){ var m = Math.floor(s/60), r = s%60; return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
+    function esc(s){ var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+    function renderNode(m, depth){
+      var pad = depth ? 'margin-left:24px;border-left:2px solid rgba(129,140,248,0.3);padding-left:14px;' : '';
+      var h = '<div style="'+pad+'background:rgba(30,41,59,0.5);border-radius:12px;padding:12px">';
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>'+esc(m.author_name)+'</strong><span style="font-size:12px;color:#94a3b8">'+fmt(m.duration_secs||0)+'</span></div>';
+      h += '<audio controls preload="none" src="'+esc(m.audio_url)+'" style="width:100%;height:34px"></audio>';
+      h += '<button type="button" data-reply="'+m.id+'" data-author="'+esc(m.author_name)+'" style="margin-top:6px;background:none;border:0;color:#818cf8;cursor:pointer;font-size:12px;padding:0">Responder</button>';
+      if (m.replies && m.replies.length) {
+        h += '<div style="margin-top:10px;display:grid;gap:8px">' + m.replies.map(function(c){ return renderNode(c, depth+1); }).join('') + '</div>';
+      }
+      return h + '</div>';
+    }
+
+    function load(){
+      fetch('/voicemail/list?episode_id='+epID).then(function(r){ return r.json(); }).then(function(d){
+        var msgs = d.messages || [];
+        listEl.innerHTML = msgs.length ? msgs.map(function(m){ return renderNode(m, 0); }).join('') : '<div style="font-size:13px;color:#64748b">Sé el primero en dejar un mensaje de voz.</div>';
+        listEl.querySelectorAll('[data-reply]').forEach(function(b){
+          b.addEventListener('click', function(){
+            parentInp.value = b.getAttribute('data-reply');
+            chip.style.display = 'block';
+            chip.innerHTML = 'Respondiendo a <strong>'+esc(b.getAttribute('data-author'))+'</strong> · <a href="#" id="kp-vm-cancel-reply" style="color:#f87171">Cancelar</a>';
+            document.getElementById('kp-vm-cancel-reply').onclick = function(e){ e.preventDefault(); parentInp.value=''; chip.style.display='none'; };
+            form.scrollIntoView({behavior:'smooth', block:'center'});
+          });
+        });
+      });
+    }
+
+    if (recBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      recBtn.addEventListener('click', function(){
+        if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); return; }
+        navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+          chunks = []; recSec = 0; recBlob = null;
+          mediaRec = new MediaRecorder(stream);
+          mediaRec.ondataavailable = function(e){ if (e.data.size) chunks.push(e.data); };
+          mediaRec.onstop = function(){
+            clearInterval(recInt);
+            stream.getTracks().forEach(function(t){ t.stop(); });
+            recBlob = new Blob(chunks, {type:'audio/webm'});
+            recBtn.textContent = '🎙 Grabar audio';
+            statusEl.textContent = 'Audio grabado ('+fmt(recSec)+'). Pulsa Enviar mensaje.';
+          };
+          mediaRec.start();
+          recBtn.textContent = '⏹ Detener';
+          recInt = setInterval(function(){
+            recSec++;
+            timerEl.textContent = fmt(recSec)+' / 03:00';
+            if (recSec >= 180) mediaRec.stop();
+          }, 1000);
+        }).catch(function(){ statusEl.textContent = 'No se pudo acceder al micrófono.'; });
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', function(e){
+        e.preventDefault();
+        var fd = new FormData(form);
+        if (recBlob) {
+          fd.set('audio', recBlob, 'voicemail.webm');
+          fd.set('duration_secs', String(recSec));
+        }
+        statusEl.textContent = 'Enviando...';
+        fetch('/voicemail/submit', {method:'POST', body:fd}).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); }).then(function(res){
+          if (!res.ok) { statusEl.textContent = res.j.error || 'Error al enviar'; return; }
+          form.reset(); recBlob = null; recSec = 0; parentInp.value = ''; chip.style.display = 'none'; timerEl.textContent = '00:00 / 03:00';
+          statusEl.textContent = '¡Mensaje enviado!';
+          load();
+        });
+      });
+    }
+    load();
+  })();
+  </script>
+</div></section>
+{{template "pub_bottom" .}}

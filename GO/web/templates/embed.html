@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{{.Episode.Title}}</title>
+<link rel="stylesheet" href="/assets/fonts.css"/>
+<link rel="stylesheet" href="/assets/styles.css"/>
+</head>
+<body style="margin:0;padding:12px;background:var(--bg-1, #09090b);color:var(--text-1, #fff)">
+  <div style="display:flex;gap:12px;align-items:center">
+    {{if .Episode.Cover}}<img src="{{.Episode.Cover}}" style="width:64px;height:64px;border-radius:8px;object-fit:cover">{{end}}
+    <div style="flex:1;min-width:0">
+      <div style="font-size:12px;opacity:0.7">{{.Podcast.Title}}</div>
+      <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{.Episode.Title}}</strong>
+      {{if .Episode.AudioURL}}<audio controls preload="none" src="/r/{{.Podcast.Slug}}/{{.Episode.Slug}}" style="width:100%;margin-top:6px"></audio>{{end}}
+    </div>
+  </div>
+</body>
+</html>

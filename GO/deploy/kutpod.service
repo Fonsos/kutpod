@@ -1,0 +1,16 @@
+[Unit]
+Description=KutPod (Go) - Hosting de Podcasts, RSS & API
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/kutpod
+ExecStart=/opt/kutpod/kutpod -config /opt/kutpod/config.json
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+{{template "kp_admin_top" .}}
+{{if .Saved}}<div style="color:#10b981;margin-bottom:14px">✓ Preferencias guardadas.</div>{{end}}
+<div class="card" style="padding:24px;max-width:680px">
+  <h3 style="margin:0 0 16px">Preferencias de la instancia</h3>
+  <form method="post">
+    <div style="margin-bottom:12px"><label>Nombre de la instancia</label><input class="input" type="text" name="instance_name" value="{{index .Settings "instance_name"}}"></div>
+    <div style="margin-bottom:12px"><label>Tagline</label><input class="input" type="text" name="instance_tagline" value="{{index .Settings "instance_tagline"}}"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <div>
+        <label>Tema público</label>
+        <select class="input" name="public_theme">
+          <option value="light" {{if eq (index .Settings "public_theme") "light"}}selected{{end}}>Claro</option>
+          <option value="dark" {{if eq (index .Settings "public_theme") "dark"}}selected{{end}}>Oscuro</option>
+        </select>
+      </div>
+      <div><label>Acento público</label><input class="input" type="color" name="public_accent" value="{{.AdminAccent}}"></div>
+      <div>
+        <label>Tema Admin</label>
+        <select class="input" name="admin_theme">
+          <option value="dark" {{if eq .AdminTheme "dark"}}selected{{end}}>Oscuro</option>
+          <option value="light" {{if eq .AdminTheme "light"}}selected{{end}}>Claro</option>
+        </select>
+      </div>
+      <div><label>Acento Admin</label><input class="input" type="color" name="admin_accent" value="{{.AdminAccent}}"></div>
+    </div>
+    <div style="margin-bottom:16px"><label>URL Mastodon</label><input class="input" type="text" name="admin_mastodon_url" value="{{index .Settings "admin_mastodon_url"}}"></div>
+    <button class="btn btn-accent" type="submit">Guardar preferencias</button>
+  </form>
+</div>
+{{template "kp_admin_bottom" .}}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es" data-theme="{{.AdminTheme}}">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Entrar · KutPod</title>
+<link rel="stylesheet" href="/assets/fonts.css"/>
+<link rel="stylesheet" href="/assets/styles.css"/>
+<style>:root { --accent: {{.AdminAccent}}; }</style>
+</head>
+<body>
+<div class="app app-login" style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px">
+  <div class="card" style="max-width:400px;width:100%;padding:28px">
+    <h2 style="margin:0 0 16px">KutPod Studio</h2>
+    {{if .Error}}<div style="color:#ef4444;margin-bottom:12px">{{.Error}}</div>{{end}}
+    <form method="post" action="/admin/login">
+      {{if .NeedTOTP}}
+        <input type="hidden" name="email" value="{{.Email}}">
+        <input type="hidden" name="password" value="{{.Password}}">
+        <div style="margin-bottom:14px">
+          <label style="display:block;font-size:13px;margin-bottom:6px">Código 2FA (TOTP)</label>
+          <input class="input" type="text" name="totp_code" autofocus required placeholder="000000">
+        </div>
+      {{else}}
+        <div style="margin-bottom:12px">
+          <label style="display:block;font-size:13px;margin-bottom:6px">Usuario o Email</label>
+          <input class="input" type="text" name="email" required autofocus>
+        </div>
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:13px;margin-bottom:6px">Contraseña</label>
+          <input class="input" type="password" name="password" required>
+        </div>
+      {{end}}
+      <button class="btn btn-accent" type="submit" style="width:100%">Iniciar sesión</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

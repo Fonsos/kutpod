@@ -1,0 +1,15 @@
+{{template "kp_admin_top" .}}
+{{if .Created}}<div style="color:#10b981;margin-bottom:14px">✓ Respaldo SQLite creado.</div>{{end}}
+<div class="card" style="padding:20px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <h3 style="margin:0">Respaldos de base de datos</h3>
+    <form method="post"><button class="btn btn-accent" type="submit">+ Crear respaldo ahora</button></form>
+  </div>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Archivo</th></tr></thead>
+    <tbody>
+      {{range .Backups}}<tr><td>{{.}}</td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

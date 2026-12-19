@@ -1,0 +1,74 @@
+{{template "pub_top" .}}
+{{if .FeaturedEpisode}}
+<section class="pub-hero"><div class="pub-container">
+  <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:48px;align-items:center">
+    <div>
+      <div class="pub-eyebrow">Último episodio · {{.FeaturedEpisode.PodcastTitle}}</div>
+      <h1 class="pub-h1">{{.FeaturedEpisode.Title}}</h1>
+      <div class="row" style="gap:12px;margin-top:28px">
+        <button class="pub-btn pub-btn-primary" style="background:{{.FeaturedEpisode.PodcastColor}};border-color:{{.FeaturedEpisode.PodcastColor}};color:#fff"
+          data-kp-play
+          data-src="/r/{{.FeaturedEpisode.PodcastSlug}}/{{.FeaturedEpisode.Slug}}/audio.mp3"
+          data-url="/@{{.FeaturedEpisode.PodcastSlug}}/{{.FeaturedEpisode.Slug}}"
+          data-title="{{.FeaturedEpisode.Title}}"
+          data-podcast="{{.FeaturedEpisode.PodcastTitle}}"
+          data-color="{{.FeaturedEpisode.PodcastColor}}"
+          data-cover="{{.FeaturedEpisode.Cover}}">
+          ▶ Reproducir {{if .FeaturedEpisode.DurationSecs}}· {{fmtDur .FeaturedEpisode.DurationSecs}}{{end}}
+        </button>
+        <a class="pub-btn pub-btn-ghost" href="/@{{.FeaturedEpisode.PodcastSlug}}/{{.FeaturedEpisode.Slug}}">Ver notas →</a>
+      </div>
+      <div class="row" style="gap:10px;margin-top:24px;font-size:12.5px;color:var(--pub-muted);align-items:center">
+        {{if gt .FeaturedEpisode.Season 0}}<span>Temporada {{.FeaturedEpisode.Season}}</span><span>·</span>{{end}}
+        {{if gt .FeaturedEpisode.Number 0}}<span>Episodio {{.FeaturedEpisode.Number}}</span><span>·</span>{{end}}
+        <span>{{.FeaturedEpisode.PublishedAt}}</span>
+      </div>
+    </div>
+    {{if .FeaturedEpisode.Cover}}
+      <img class="pub-cover" style="width:100%;aspect-ratio:1;border-radius:24px;object-fit:cover" src="{{.FeaturedEpisode.Cover}}" alt="{{.FeaturedEpisode.Title}}">
+    {{end}}
+  </div>
+</div></section>
+{{end}}
+
+<section class="pub-section"><div class="pub-container">
+  <div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:24px">
+    <h2 class="pub-h2">Shows</h2>
+    <a class="pub-nav-link" href="/shows">Ver todos →</a>
+  </div>
+  <div class="pub-grid-shows" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:24px">
+    {{range .Podcasts}}
+      {{if eq .Hidden 0}}
+      <a class="pub-show-card" href="/@{{.Slug}}" style="text-decoration:none;color:inherit">
+        {{if .Cover}}<img src="{{.Cover}}" alt="{{.Title}}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;margin-bottom:12px">{{end}}
+        <div style="font-weight:700;font-size:16px">{{.Title}}</div>
+        <div style="font-size:12.5px;color:var(--pub-muted);margin-top:4px">{{.EpisodeCount}} episodios</div>
+      </a>
+      {{end}}
+    {{end}}
+  </div>
+</div></section>
+
+<section class="pub-section"><div class="pub-container">
+  <h2 class="pub-h2" style="margin-bottom:24px">Últimos episodios</h2>
+  <div class="pub-ep-list">
+    {{range .Episodes}}
+    <div class="pub-ep-row" style="display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--pub-border)">
+      <button class="pub-ep-play"
+        data-kp-play
+        data-src="/r/{{.PodcastSlug}}/{{.Slug}}/audio.mp3"
+        data-url="/@{{.PodcastSlug}}/{{.Slug}}"
+        data-title="{{.Title}}"
+        data-podcast="{{.PodcastTitle}}"
+        data-color="{{.PodcastColor}}"
+        data-cover="{{.Cover}}">▶</button>
+      <div style="flex:1;min-width:0">
+        <a href="/@{{.PodcastSlug}}/{{.Slug}}" style="font-weight:600;color:var(--pub-text);text-decoration:none">{{.Title}}</a>
+        <div style="font-size:12.5px;color:var(--pub-muted);margin-top:2px">{{.PodcastTitle}} · {{.PublishedAt}} {{if .DurationSecs}}· {{fmtDur .DurationSecs}}{{end}}</div>
+      </div>
+      <a class="pub-btn pub-btn-ghost" href="/@{{.PodcastSlug}}/{{.Slug}}">Notas</a>
+    </div>
+    {{end}}
+  </div>
+</div></section>
+{{template "pub_bottom" .}}

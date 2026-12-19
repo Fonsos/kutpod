@@ -1,0 +1,8 @@
+{
+  "listen_addr": "127.0.0.1:8093",
+  "data_dir": "/var/www/html/tupodcast/kutpod",
+  "db_path": "/var/www/html/tupodcast/kutpod/storage/kutpod.db",
+  "base_url": "https://www.tupodcast.com",
+  "site_title": "TuPodcast",
+  "session_secret": "CAMBIA_ESTE_SECRETO_LARGO_Y_ALEATORIO"
+}

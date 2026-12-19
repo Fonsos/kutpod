@@ -17,7 +17,7 @@ set -euo pipefail
 KUTPOD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$KUTPOD_DIR"
 
-VERSION_FILE="$KUTPOD_DIR/version.php"
+VERSION_FILE="$KUTPOD_DIR/PHP/version.php"
 
 # Verificar que estamos en un repositorio Git válido
 if ! git rev-parse --is-inside-work-tree &>/dev/null; then

@@ -1,0 +1,7 @@
+{
+  "id": "video_podcast",
+  "name": "Video Podcasts (HLS/MP4)",
+  "version": "1.0.0",
+  "description": "Soporte de episodios en video con transcodificación FFmpeg/ffprobe, streaming HLS, feed /feed/video.xml y paquete de exportación para Spotify/YouTube.",
+  "author": "KutStudio"
+}
