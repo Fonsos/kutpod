@@ -434,6 +434,18 @@ func (app *App) handleVideoFeed(w http.ResponseWriter, r *http.Request, slug str
 	sb.WriteString("    <language>" + xmlEsc(pod.Language) + "</language>\n")
 	sb.WriteString("    <description>" + xmlEsc(pod.Description) + "</description>\n")
 	sb.WriteString("    <itunes:author>" + xmlEsc(pod.Author) + "</itunes:author>\n")
+	if pod.Cover != "" {
+		cov := pod.Cover
+		if strings.HasPrefix(cov, "/") {
+			cov = base + cov
+		}
+		sb.WriteString(`    <itunes:image href="` + xmlEsc(cov) + `"/>` + "\n")
+		sb.WriteString("    <image>\n")
+		sb.WriteString("      <url>" + xmlEsc(cov) + "</url>\n")
+		sb.WriteString("      <title>" + xmlEsc(pod.Title+" (Video)") + "</title>\n")
+		sb.WriteString("      <link>" + xmlEsc(base+"/@"+pod.Slug) + "</link>\n")
+		sb.WriteString("    </image>\n")
+	}
 	sb.WriteString("    <podcast:medium>podcast</podcast:medium>\n")
 	sb.WriteString("    <generator>KutPod Go Video</generator>\n")
 

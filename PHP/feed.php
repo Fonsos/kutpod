@@ -11,12 +11,15 @@ require_once __DIR__ . '/data.php';
 kp_check_scheduled();
 
 $slug = strtolower(preg_replace('/[^a-z0-9\-]/i', '', $_GET['slug'] ?? ''));
+$req_path = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+$is_video_feed = !empty($_GET['video']) || (bool)preg_match('#^/feed/[a-z0-9\-]+/video\.xml$#i', $req_path);
 
 // 1. Buscar por slug actual
 $p = kp_one("SELECT * FROM podcasts WHERE LOWER(slug) = ? AND hidden = 0", [$slug]);
 if ($p) {
     // Si vinieron por la ruta vieja /feed/slug.xml, redireccionar con 301 a /@slug/feed.xml
-    if (preg_match('#^/feed/#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))) {
+    // EXCEPTO el feed dedicado de video /feed/{slug}/video.xml
+    if (!$is_video_feed && preg_match('#^/feed/#i', $req_path)) {
         $query = $_SERVER['QUERY_STRING'] ?? '';
         header('Location: /@' . $p['slug'] . '/feed.xml' . ($query !== '' ? '?' . $query : ''), true, 301);
         exit;
@@ -186,9 +189,9 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $self_url .= (strpos($self_url, '?') !== false ? '&' : '?') . 'token=' . urlencode($tokenStr);
     }
   ?>
-  <atom:link href="<?= e($self_url) ?>" rel="self" type="application/rss+xml"/>
+  <atom:link href="<?= e($is_video_feed ? ($base . '/feed/' . rawurlencode($p['slug']) . '/video.xml') : $self_url) ?>" rel="self" type="application/rss+xml"/>
   <?php
-    if (empty($_GET['video']) && function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast') && !empty($p['id'])) {
+    if (!$is_video_feed && function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast') && !empty($p['id'])) {
       require_once __DIR__ . '/plugins/video_podcast/video_podcast.php';
       if (vp_podcast_has_video(kp_db(), (int)$p['id'])):
   ?>
@@ -232,7 +235,14 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     <itunes:email><?= e($p['owner_email']) ?></itunes:email>
   </itunes:owner>
   <?php endif; ?>
-  <?php if ($p['cover']): ?><itunes:image href="<?= e($base . $p['cover']) ?>"/><?php endif; ?>
+  <?php if ($p['cover']): ?>
+  <itunes:image href="<?= e($base . $p['cover']) ?>"/>
+  <image>
+    <url><?= e($base . $p['cover']) ?></url>
+    <title><?= e(xml_sanitize($p['title'])) ?></title>
+    <link><?= e($base) ?>/@<?= e($p['slug']) ?></link>
+  </image>
+  <?php endif; ?>
   <copyright><?= e($p['copyright'] ?? '') ?></copyright>
   <?php
     $lic = !empty($p['license']) ? trim($p['license']) : '';
@@ -383,7 +393,6 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
   <?= $channel_custom ?>
 
   <?php
-    $is_video_feed = !empty($_GET['video']);
     $vp_active = function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast');
     if ($vp_active) {
         require_once __DIR__ . '/plugins/video_podcast/video_podcast.php';

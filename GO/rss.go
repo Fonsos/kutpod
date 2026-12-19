@@ -75,6 +75,11 @@ func (app *App) handleFeed(w http.ResponseWriter, r *http.Request, slug string) 
 			cov = base + cov
 		}
 		sb.WriteString(`    <itunes:image href="` + xmlEsc(cov) + `"/>` + "\n")
+		sb.WriteString("    <image>\n")
+		sb.WriteString("      <url>" + xmlEsc(cov) + "</url>\n")
+		sb.WriteString("      <title>" + xmlEsc(pod.Title) + "</title>\n")
+		sb.WriteString("      <link>" + xmlEsc(base+"/@"+pod.Slug) + "</link>\n")
+		sb.WriteString("    </image>\n")
 	}
 	if pod.Category != "" {
 		if pod.Subcategory != "" {
