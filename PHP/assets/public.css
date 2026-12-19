@@ -2152,12 +2152,22 @@ select option {
 }
 
 .pub-ep-clean-prose a {
-  color: var(--podcast-color, #c92a2a);
-  text-decoration: none;
+  color: var(--podcast-color, var(--accent, #c92a2a));
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  transition: text-decoration-color 0.15s ease, opacity 0.15s ease;
+}
+
+[data-theme="dark"] .pub-ep-clean-prose a {
+  color: color-mix(in srgb, var(--podcast-color, var(--accent, #fb7185)) 75%, #ffffff);
 }
 
 .pub-ep-clean-prose a:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
+  opacity: 0.85;
 }
 
 .pub-ep-detail-notes-block {
