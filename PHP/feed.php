@@ -181,7 +181,7 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
      xmlns:podcast="https://podcastindex.org/namespace/1.0"
      xmlns:dc="http://purl.org/dc/elements/1.1/">
 <channel>
-  <title><?= e($p['title']) ?></title>
+  <title><?= e($is_video_feed ? ($p['title'] . ' (Video)') : $p['title']) ?></title>
   <link><?= e($base) ?>/@<?= e($p['slug']) ?></link>
   <?php
     $self_url = kp_canonical_feed_url($p['slug']);
@@ -201,9 +201,23 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     }
   ?>
   <generator>KutPod (https://kutpod.com)</generator>
-  <?php if (!empty($guid)): ?>
-  <podcast:guid><?= e($guid) ?></podcast:guid>
-  <?php endif; ?>
+  <?php
+    if (!empty($guid)) {
+      $out_guid = $guid;
+      if ($is_video_feed) {
+        $h = sha1($guid . ':video');
+        $out_guid = sprintf('%s-%s-5%s-%x%s-%s',
+          substr($h, 0, 8),
+          substr($h, 8, 4),
+          substr($h, 13, 3),
+          (hexdec(substr($h, 16, 1)) & 0x3) | 0x8,
+          substr($h, 17, 3),
+          substr($h, 20, 12)
+        );
+      }
+  ?>
+  <podcast:guid><?= e($out_guid) ?></podcast:guid>
+  <?php } ?>
   <podcast:medium>podcast</podcast:medium>
   <language><?= e($p['language']) ?></language>
   <description><?= e($p['description'] ?? '') ?></description>
@@ -239,7 +253,7 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
   <itunes:image href="<?= e($base . $p['cover']) ?>"/>
   <image>
     <url><?= e($base . $p['cover']) ?></url>
-    <title><?= e(xml_sanitize($p['title'])) ?></title>
+    <title><?= e(xml_sanitize($p['title'] . ($is_video_feed ? ' (Video)' : ''))) ?></title>
     <link><?= e($base) ?>/@<?= e($p['slug']) ?></link>
   </image>
   <?php endif; ?>
@@ -411,7 +425,7 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
   <item>
     <title><?= e(xml_sanitize($e['title'])) ?></title>
     <itunes:title><?= e(xml_sanitize($itunes_title)) ?></itunes:title>
-    <guid isPermaLink="false"><?= e(xml_sanitize($e['guid'])) ?></guid>
+    <guid isPermaLink="false"><?= e(xml_sanitize($e['guid'] . ($is_video_feed ? '-video' : ''))) ?></guid>
     <link><?= e($base) ?>/@<?= e($p['slug']) ?>/<?= e($e['slug']) ?></link>
     <pubDate><?= e(date(DATE_RSS, kp_db_strtotime($e['published_at'] ?? ($e['publish_at'] ?? ($e['created_at'] ?? null))))) ?></pubDate>
     <description><?= e(xml_sanitize(strip_tags(kp_md_to_html($e['notes_md'] ?? '')))) ?></description>

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/md5"
+	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -431,6 +432,14 @@ func (app *App) handleVideoFeed(w http.ResponseWriter, r *http.Request, slug str
 	sb.WriteString("    <title>" + xmlEsc(pod.Title+" (Video)") + "</title>\n")
 	sb.WriteString("    <link>" + xmlEsc(base+"/@"+pod.Slug) + "</link>\n")
 	sb.WriteString(`    <atom:link href="` + xmlEsc(base+"/feed/"+pod.Slug+"/video.xml") + `" rel="self" type="application/rss+xml"/>` + "\n")
+	baseGUID := strings.TrimSpace(pod.GUID)
+	if baseGUID == "" {
+		baseGUID = pod.Slug
+	}
+	vSum := sha1.Sum([]byte(baseGUID + ":video"))
+	vHex := hex.EncodeToString(vSum[:])
+	vGUID := fmt.Sprintf("%s-%s-5%s-%x%s-%s", vHex[0:8], vHex[8:12], vHex[13:16], (vSum[8]>>4&0x3)|0x8, vHex[17:20], vHex[20:32])
+	sb.WriteString("    <podcast:guid>" + xmlEsc(vGUID) + "</podcast:guid>\n")
 	sb.WriteString("    <language>" + xmlEsc(pod.Language) + "</language>\n")
 	sb.WriteString("    <description>" + xmlEsc(pod.Description) + "</description>\n")
 	sb.WriteString("    <itunes:author>" + xmlEsc(pod.Author) + "</itunes:author>\n")
