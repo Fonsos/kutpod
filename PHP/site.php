@@ -37,6 +37,14 @@ if (preg_match('#^/@([a-z0-9\-]+)/feed/?$#i', parse_url($_SERVER['REQUEST_URI'],
   exit;
 }
 
+// Streaming limpio de video/audio/HLS: /video/{ep}/{file} (evita query string en podcatchers como Pocket Casts)
+if (preg_match('#^/video/([0-9]+)/(.+)$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
+  $_GET['ep'] = $m[1];
+  $_GET['file'] = $m[2];
+  require __DIR__ . '/plugins/video_podcast/api.php';
+  exit;
+}
+
 // Feed dedicado de video: /feed/{slug}/video.xml
 if (preg_match('#^/feed/([a-z0-9\-]+)/video\.xml$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
   $_GET['slug'] = strtolower($m[1]);

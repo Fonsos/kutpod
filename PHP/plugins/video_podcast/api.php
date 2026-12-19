@@ -47,6 +47,7 @@ if ($size === false) {
 }
 
 header('Content-Type: ' . $mimeMap[$ext]);
+header('Content-Disposition: inline; filename="' . basename($targetReal) . '"');
 header('Accept-Ranges: bytes');
 header('Cache-Control: public, max-age=86400');
 
@@ -62,7 +63,7 @@ if ($ext === 'm3u8') {
         if ($trim === '' || $trim[0] === '#') {
             $out[] = $line;
         } else {
-            $out[] = '/plugins/video_podcast/api.php?ep=' . $epId . '&file=' . rawurlencode($prefix . ltrim($trim, '/'));
+            $out[] = '/video/' . $epId . '/' . $prefix . ltrim($trim, '/');
         }
     }
     $body = implode("\n", $out) . "\n";

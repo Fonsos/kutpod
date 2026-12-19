@@ -204,7 +204,7 @@ function kp_op3_track_and_redirect(string $showSlug, string $episodeSlug): void 
   // Construir URL absoluta del audio real (puede ser interno o externo)
   $audio = $ep['audio_url'];
   if (preg_match('#^/storage/media/video/ep_(\d+)/(.+)$#', (string)$audio, $vm)) {
-    $audio = '/plugins/video_podcast/api.php?ep=' . (int)$vm[1] . '&file=' . $vm[2];
+    $audio = '/video/' . (int)$vm[1] . '/' . ltrim($vm[2], '/');
   }
   if (!preg_match('#^https?://#i', $audio)) {
     $audio = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . $audio;

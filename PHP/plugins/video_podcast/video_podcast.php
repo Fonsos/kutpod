@@ -70,7 +70,7 @@ function vp_podcast_has_video(PDO $pdo, int $podcastId): bool {
 
 function vp_public_url(string $rawUrl): string {
     if (preg_match('#^/storage/media/video/ep_(\d+)/(.+)$#', $rawUrl, $m)) {
-        return '/plugins/video_podcast/api.php?ep=' . (int)$m[1] . '&file=' . $m[2];
+        return '/video/' . (int)$m[1] . '/' . ltrim($m[2], '/');
     }
     return $rawUrl;
 }
