@@ -187,6 +187,16 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     }
   ?>
   <atom:link href="<?= e($self_url) ?>" rel="self" type="application/rss+xml"/>
+  <?php
+    if (empty($_GET['video']) && function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast') && !empty($p['id'])) {
+      require_once __DIR__ . '/plugins/video_podcast/video_podcast.php';
+      if (vp_podcast_has_video(kp_db(), (int)$p['id'])):
+  ?>
+  <atom:link href="<?= e($base . '/feed/' . rawurlencode($p['slug']) . '/video.xml') ?>" rel="alternate" type="application/rss+xml" title="<?= e(xml_sanitize($p['title'] . ' (Video)')) ?>"/>
+  <?php
+      endif;
+    }
+  ?>
   <generator>KutPod (https://kutpod.com)</generator>
   <?php if (!empty($guid)): ?>
   <podcast:guid><?= e($guid) ?></podcast:guid>

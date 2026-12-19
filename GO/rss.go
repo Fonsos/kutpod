@@ -45,6 +45,9 @@ func (app *App) handleFeed(w http.ResponseWriter, r *http.Request, slug string) 
 	sb.WriteString("    <title>" + xmlEsc(pod.Title) + "</title>\n")
 	sb.WriteString("    <link>" + xmlEsc(base+"/@"+pod.Slug) + "</link>\n")
 	sb.WriteString(`    <atom:link href="` + xmlEsc(base+"/feed/"+pod.Slug) + `" rel="self" type="application/rss+xml"/>` + "\n")
+	if app.store.PodcastHasReadyVideo(pod.ID) {
+		sb.WriteString(`    <atom:link href="` + xmlEsc(base+"/feed/"+pod.Slug+"/video.xml") + `" rel="alternate" type="application/rss+xml" title="` + xmlEsc(pod.Title+" (Video)") + `"/>` + "\n")
+	}
 	sb.WriteString("    <language>" + xmlEsc(pod.Language) + "</language>\n")
 	sb.WriteString("    <description>" + xmlEsc(pod.Description) + "</description>\n")
 	sb.WriteString("    <itunes:author>" + xmlEsc(pod.Author) + "</itunes:author>\n")

@@ -24,7 +24,9 @@
   <section id="kp-video-section" style="margin-top:28px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:18px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
       <strong style="font-size:15px">Video del episodio</strong>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <a href="/feed/{{.Podcast.Slug}}/video.xml" target="_blank" rel="noopener" class="pub-btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none">RSS Video</a>
+        <a href="{{.VideoMedia.VideoSourceURL}}" download class="pub-btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none">MP4</a>
         <button type="button" id="kp-toggle-mode" class="pub-btn" style="padding:6px 12px;font-size:13px">Cambiar a solo audio</button>
       </div>
     </div>

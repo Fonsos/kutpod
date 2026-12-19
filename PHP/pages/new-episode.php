@@ -449,6 +449,14 @@ $title = $p['title'] . ' · ' . $epHeading;
             <input type="checkbox" name="include_video_in_rss" value="1" <?= !empty($vpMediaRow['include_video_in_rss']) ? 'checked' : '' ?>>
             <span>Incluir video en el feed RSS principal (por defecto desactivado para no romper clientes de solo audio)</span>
           </label>
+          <?php if (!empty($p['id'])):
+            $vpFeedUrl = kp_base_url() . '/feed/' . rawurlencode($p['id']) . '/video.xml';
+          ?>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--text-3);flex-wrap:wrap">
+            <span>Feed RSS dedicado de video: <code id="vp-rss-url"><?= e($vpFeedUrl) ?></code></span>
+            <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:12px" onclick="navigator.clipboard&&navigator.clipboard.writeText('<?= e($vpFeedUrl) ?>');this.textContent='¡Copiado!';var b=this;setTimeout(function(){b.textContent='Copiar';},1800);">Copiar</button>
+          </div>
+          <?php endif; ?>
           <?php if (!empty($vpMediaRow['error_log'])): ?>
             <div class="help" style="margin-top:8px;color:var(--red)"><?= e((string)$vpMediaRow['error_log']) ?></div>
           <?php endif; ?>

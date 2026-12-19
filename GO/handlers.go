@@ -305,7 +305,7 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(segs) == 1 {
 			eps, _ := app.store.ListEpisodes(pod.ID, true, "", "", 200)
-			app.renderPublic(w, "show.html", map[string]any{"Podcast": pod, "Episodes": eps})
+			app.renderPublic(w, "show.html", map[string]any{"Podcast": pod, "Episodes": eps, "HasVideo": app.store.PodcastHasReadyVideo(pod.ID)})
 			return
 		}
 		epSlug := segs[1]

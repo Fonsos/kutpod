@@ -133,6 +133,16 @@ if ($is_premium_show) {
               }
             ?>
             <a class="pub-btn pub-btn-primary" href="<?= e($feed_url) ?>"><?= icon('rss',13) ?> RSS</a>
+            <?php
+              $vpHasVideo = false;
+              if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast') && !empty($p['db_id'])) {
+                require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
+                $vpHasVideo = vp_podcast_has_video(kp_db(), (int)$p['db_id']);
+              }
+              if ($vpHasVideo):
+            ?>
+            <a class="pub-btn" href="/feed/<?= urlencode($p['id']) ?>/video.xml"><?= icon('rss',13) ?> RSS Video</a>
+            <?php endif; ?>
           <?php endif; ?>
           
           <div class="row" style="gap:12px;align-items:center">

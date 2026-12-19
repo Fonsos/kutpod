@@ -39,6 +39,16 @@ type EpisodeMedia struct {
 	UpdatedAt         string  `json:"updated_at"`
 }
 
+func (s *Store) PodcastHasReadyVideo(podcastID int64) bool {
+	var one int
+	err := s.db.QueryRow(s.rebind(`
+		SELECT 1 FROM episode_media em
+		INNER JOIN episodes e ON e.id = em.episode_id
+		WHERE e.podcast_id = ? AND em.status = 'ready' AND COALESCE(em.video_source_url, '') != ''
+		LIMIT 1`), podcastID).Scan(&one)
+	return err == nil && one == 1
+}
+
 func (s *Store) GetEpisodeMedia(episodeID int64) (*EpisodeMedia, error) {
 	var m EpisodeMedia
 	var hasVFR, incRSS int

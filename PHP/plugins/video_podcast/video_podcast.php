@@ -61,6 +61,13 @@ function vp_enqueue_video_job(PDO $pdo, int $episodeId, string $inputPath): int 
     return (int)$pdo->lastInsertId();
 }
 
+function vp_podcast_has_video(PDO $pdo, int $podcastId): bool {
+    vp_ensure_schema($pdo);
+    $st = $pdo->prepare("SELECT 1 FROM episode_media em INNER JOIN episodes e ON e.id = em.episode_id WHERE e.podcast_id = ? AND em.status = 'ready' AND COALESCE(em.video_source_url, '') != '' LIMIT 1");
+    $st->execute([$podcastId]);
+    return (bool)$st->fetchColumn();
+}
+
 function vp_public_url(string $rawUrl): string {
     if (preg_match('#^/storage/media/video/ep_(\d+)/(.+)$#', $rawUrl, $m)) {
         return '/plugins/video_podcast/api.php?ep=' . (int)$m[1] . '&file=' . $m[2];
@@ -68,18 +75,27 @@ function vp_public_url(string $rawUrl): string {
     return $rawUrl;
 }
 
-function vp_render_video_player(array $media, string $poster = ''): string {
+function vp_render_video_player(array $media, string $poster = '', string $podcastSlug = ''): string {
     if (($media['status'] ?? '') !== 'ready' || empty($media['video_source_url'])) {
         return '';
     }
     $hls = htmlspecialchars(vp_public_url((string)($media['hls_manifest_url'] ?? '')), ENT_QUOTES, 'UTF-8');
     $mp4 = htmlspecialchars(vp_public_url((string)$media['video_source_url']), ENT_QUOTES, 'UTF-8');
     $cov = htmlspecialchars($poster, ENT_QUOTES, 'UTF-8');
+    $rssLink = '';
+    if ($podcastSlug !== '') {
+        $feedUrl = htmlspecialchars('/feed/' . rawurlencode($podcastSlug) . '/video.xml', ENT_QUOTES, 'UTF-8');
+        $rssLink = '<a href="' . $feedUrl . '" target="_blank" rel="noopener" style="padding:6px 10px;border-radius:8px;border:1px solid var(--pub-border,#cbd5e1);color:var(--pub-text,#14131a);text-decoration:none;font-size:12.5px;font-weight:500">RSS Video</a>';
+    }
     return <<<HTML
 <section class="kp-video-section" style="margin-bottom:28px;background:var(--pub-surface,#ffffff);border:1px solid var(--pub-border,rgba(20,20,30,0.1));border-radius:16px;padding:16px">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
     <strong style="color:var(--pub-text,#14131a);font-size:14px">Video del episodio</strong>
-    <button type="button" id="kp-toggle-mode" style="padding:6px 12px;border-radius:8px;border:1px solid var(--pub-border,#cbd5e1);background:var(--pub-bg-2,#1e293b);color:var(--pub-text,#14131a);font-size:13px;font-weight:500;cursor:pointer">Cambiar a solo audio</button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+      {$rssLink}
+      <a href="{$mp4}" download style="padding:6px 10px;border-radius:8px;border:1px solid var(--pub-border,#cbd5e1);color:var(--pub-text,#14131a);text-decoration:none;font-size:12.5px;font-weight:500">MP4</a>
+      <button type="button" id="kp-toggle-mode" style="padding:6px 12px;border-radius:8px;border:1px solid var(--pub-border,#cbd5e1);background:var(--pub-bg-2,#1e293b);color:var(--pub-text,#14131a);font-size:13px;font-weight:500;cursor:pointer">Cambiar a solo audio</button>
+    </div>
   </div>
   <video id="kp-video-player" controls playsinline preload="metadata" style="display:block;width:100%;aspect-ratio:16/9;max-height:480px;border-radius:12px;background:#000;object-fit:contain" poster="{$cov}" src="{$mp4}" data-hls="{$hls}" data-mp4="{$mp4}"></video>
 </section>

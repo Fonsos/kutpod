@@ -549,7 +549,7 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
           require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
           $vpMedia = vp_get_episode_media(kp_db(), (int)$ep['db_id']);
           if ($vpMedia && ($vpMedia['status'] ?? '') === 'ready' && !empty($vpMedia['video_source_url'])) {
-              echo vp_render_video_player($vpMedia, $ep_cover);
+              echo vp_render_video_player($vpMedia, $ep_cover, (string)($p['id'] ?? ''));
           }
         ?>
       <?php endif; ?>
