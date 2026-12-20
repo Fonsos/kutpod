@@ -80,9 +80,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'securi
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'smtp') {
   $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
-  foreach (['smtp_host','smtp_port','smtp_user','smtp_pass','smtp_crypto','from_email'] as $k) {
+  foreach (['smtp_host','smtp_port','smtp_user','smtp_pass','smtp_crypto','from_email','alert_email_to'] as $k) {
     if (isset($_POST[$k])) $set->execute([$k, trim($_POST[$k])]);
   }
+  $allowedKinds = ['voicemail', 'fediverse', 'downloads', 'milestones', 'system'];
+  $rawKinds = $_POST['alert_email_kinds'] ?? [];
+  if (!is_array($rawKinds)) $rawKinds = [];
+  $selectedKinds = array_values(array_intersect($allowedKinds, array_map('strval', $rawKinds)));
+  $set->execute(['alert_email_kinds', json_encode($selectedKinds)]);
 
   $test_smtp = !empty($_POST['test_smtp']);
   if ($test_smtp) {
@@ -337,6 +342,33 @@ $inst = kp_instance();
       <div class="field">
         <div class="label"><?= __('pref_smtp_from_label', 'Correo del Remitente (From)') ?></div>
         <input class="input" type="email" name="from_email" value="<?= e(kp_setting('from_email', '')) ?>" placeholder="noreply@tuservidor.com">
+      </div>
+    </div>
+    <?php
+      $emailKinds = json_decode(kp_setting('alert_email_kinds', '[]'), true);
+      if (!is_array($emailKinds)) $emailKinds = [];
+      $alertKindOpts = [
+        'voicemail'  => __('nav_voicemail', 'Voicemail (nuevas notas de voz y respuestas)'),
+        'fediverse'  => __('nav_fediverse', 'Fediverso (seguidores, menciones, favoritos)'),
+        'downloads'  => __('alerts_tab_downloads', 'Descargas (informes OP3)'),
+        'milestones' => __('alerts_tab_milestones', 'Hitos (metas de descargas alcanzadas)'),
+        'system'     => __('alerts_tab_system', 'Sistema (seguridad, plugins, errores)'),
+      ];
+    ?>
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+      <div class="label" style="margin-bottom:6px"><?= __('pref_alert_email_title', 'Notificaciones de Alertas por Email') ?></div>
+      <div style="font-size:12.5px;color:var(--text-3);margin-bottom:10px"><?= __('pref_alert_email_desc', 'Elige qué categorías de alertas quieres recibir automáticamente en tu correo cuando ocurran.') ?></div>
+      <div class="field" style="margin-bottom:10px">
+        <div class="label"><?= __('pref_alert_email_to', 'Correo de destino para alertas (opcional)') ?></div>
+        <input class="input" type="email" name="alert_email_to" value="<?= e(kp_setting('alert_email_to', '')) ?>" placeholder="<?= e($current_user['email'] ?? 'admin@tuservidor.com') ?>">
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
+        <?php foreach ($alertKindOpts as $kKey => $kLabel): ?>
+          <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;cursor:pointer">
+            <input type="checkbox" name="alert_email_kinds[]" value="<?= e($kKey) ?>" <?= in_array($kKey, $emailKinds, true) ? 'checked' : '' ?>>
+            <span><?= e($kLabel) ?></span>
+          </label>
+        <?php endforeach; ?>
       </div>
     </div>
     <div class="row" style="gap:10px;margin-top:14px">

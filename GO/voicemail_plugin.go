@@ -1,9 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"net/smtp"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -254,6 +257,7 @@ func (app *App) handleVoicemailSubmit(w http.ResponseWriter, r *http.Request) {
 	_, _ = app.store.db.Exec(app.store.rebind(`
 		INSERT INTO alerts (kind, title, body, link, created_at) VALUES (?, ?, ?, ?, ?)
 	`), "voicemail", aTitle, aBody, "/admin/voicemail", now)
+	go app.notifyAlertEmail("voicemail", aTitle, aBody, "/admin/voicemail")
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"ok":            true,
 		"id":            id,
@@ -322,4 +326,63 @@ func (app *App) handleAdminVoicemail(w http.ResponseWriter, r *http.Request, use
 	}
 	b.WriteString(`</div></body></html>`)
 	_, _ = w.Write([]byte(b.String()))
+}
+
+func (app *App) notifyAlertEmail(kind, title, body, link string) {
+	settings := app.store.GetSettings()
+	rawKinds := strings.TrimSpace(settings["alert_email_kinds"])
+	if rawKinds == "" {
+		return
+	}
+	var enabled []string
+	if json.Unmarshal([]byte(rawKinds), &enabled) != nil || len(enabled) == 0 {
+		return
+	}
+	match := false
+	for _, k := range enabled {
+		if k == kind {
+			match = true
+			break
+		}
+	}
+	if !match {
+		return
+	}
+	host := strings.TrimSpace(settings["smtp_host"])
+	port := strings.TrimSpace(settings["smtp_port"])
+	if port == "" {
+		port = "587"
+	}
+	user := strings.TrimSpace(settings["smtp_user"])
+	pass := settings["smtp_pass"]
+	from := strings.TrimSpace(settings["from_email"])
+	if from == "" {
+		from = user
+	}
+	to := strings.TrimSpace(settings["alert_email_to"])
+	if to == "" {
+		to = strings.TrimSpace(settings["owner_email"])
+	}
+	if host == "" || from == "" || to == "" {
+		return
+	}
+	fullBody := title
+	if body != "" {
+		fullBody += "\n\n" + body
+	}
+	if link != "" {
+		base := strings.TrimRight(app.cfg.BaseURL, "/")
+		if base != "" && strings.HasPrefix(link, "/") {
+			link = base + link
+		}
+		fullBody += "\n\nVer en KutPod: " + link
+	}
+	msg := "From: " + from + "\r\nTo: " + to + "\r\nSubject: [KutPod · " + kind + "] " + title + "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + fullBody
+	var auth smtp.Auth
+	if user != "" {
+		auth = smtp.PlainAuth("", user, pass, host)
+	}
+	if err := smtp.SendMail(host+":"+port, auth, from, []string{to}, []byte(msg)); err != nil {
+		log.Printf("[KutPod AlertEmail] error enviando alerta (%s) a %s: %v", kind, to, err)
+	}
 }

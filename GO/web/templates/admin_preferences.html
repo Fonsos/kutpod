@@ -24,6 +24,26 @@
       <div><label>Acento Admin</label><input class="input" type="color" name="admin_accent" value="{{.AdminAccent}}"></div>
     </div>
     <div style="margin-bottom:16px"><label>URL Mastodon</label><input class="input" type="text" name="admin_mastodon_url" value="{{index .Settings "admin_mastodon_url"}}"></div>
+    <hr style="border:0;border-top:1px solid rgba(148,163,184,0.2);margin:18px 0">
+    <h4 style="margin:0 0 10px">Correo SMTP y Alertas por Email</h4>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px">
+      <div><label>Host SMTP</label><input class="input" type="text" name="smtp_host" value="{{index .Settings "smtp_host"}}" placeholder="smtp.tuservidor.com"></div>
+      <div><label>Puerto SMTP</label><input class="input" type="text" name="smtp_port" value="{{index .Settings "smtp_port"}}" placeholder="587"></div>
+      <div><label>Usuario SMTP</label><input class="input" type="text" name="smtp_user" value="{{index .Settings "smtp_user"}}"></div>
+      <div><label>Contraseña SMTP</label><input class="input" type="password" name="smtp_pass" value="{{index .Settings "smtp_pass"}}"></div>
+      <div><label>Remitente (From)</label><input class="input" type="email" name="from_email" value="{{index .Settings "from_email"}}"></div>
+      <div><label>Correo destino alertas</label><input class="input" type="email" name="alert_email_to" value="{{index .Settings "alert_email_to"}}"></div>
+    </div>
+    <div style="margin-bottom:16px">
+      <label style="display:block;margin-bottom:8px">Recibir alertas por email de:</label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="voicemail" {{if index .AlertKinds "voicemail"}}checked{{end}}><span>Voicemail</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="fediverse" {{if index .AlertKinds "fediverse"}}checked{{end}}><span>Fediverso</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="downloads" {{if index .AlertKinds "downloads"}}checked{{end}}><span>Descargas</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="milestones" {{if index .AlertKinds "milestones"}}checked{{end}}><span>Hitos</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="system" {{if index .AlertKinds "system"}}checked{{end}}><span>Sistema</span></label>
+      </div>
+    </div>
     <button class="btn btn-accent" type="submit">Guardar preferencias</button>
   </form>
 </div>

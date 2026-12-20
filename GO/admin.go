@@ -340,16 +340,32 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	case page == "preferences":
 		if r.Method == http.MethodPost {
 			_ = r.ParseForm()
-			for _, k := range []string{"instance_name", "instance_tagline", "public_theme", "public_accent", "admin_theme", "admin_accent", "admin_mastodon_url"} {
-				if v := r.FormValue(k); v != "" {
-					_ = app.store.SetSetting(k, v)
+			for _, k := range []string{"instance_name", "instance_tagline", "public_theme", "public_accent", "admin_theme", "admin_accent", "admin_mastodon_url", "smtp_host", "smtp_port", "smtp_user", "smtp_pass", "from_email", "alert_email_to"} {
+				if v, ok := r.Form[k]; ok && len(v) > 0 {
+					_ = app.store.SetSetting(k, strings.TrimSpace(v[0]))
 				}
+			}
+			selectedKinds := r.Form["alert_email_kinds"]
+			if selectedKinds == nil {
+				selectedKinds = []string{}
+			}
+			if b, err := json.Marshal(selectedKinds); err == nil {
+				_ = app.store.SetSetting("alert_email_kinds", string(b))
 			}
 			http.Redirect(w, r, "/admin/preferences?saved=1", http.StatusSeeOther)
 			return
 		}
+		settings := app.store.GetSettings()
+		kindMap := map[string]bool{}
+		var parsedKinds []string
+		if raw := settings["alert_email_kinds"]; raw != "" {
+			_ = json.Unmarshal([]byte(raw), &parsedKinds)
+			for _, k := range parsedKinds {
+				kindMap[k] = true
+			}
+		}
 		app.renderAdmin(w, "admin_preferences.html", "preferences", "Preferencias", user, map[string]any{
-			"Settings": app.store.GetSettings(), "Saved": r.URL.Query().Get("saved") == "1",
+			"Settings": settings, "Saved": r.URL.Query().Get("saved") == "1", "AlertKinds": kindMap,
 		})
 
 	case page == "users":

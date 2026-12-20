@@ -520,6 +520,36 @@ function kp_alert(string $kind, string $title, string $body = '', string $link =
 
     kp_db()->prepare("INSERT INTO alerts (kind, title, body, link, actor_url, action_type, actor_avatar, actor_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))")
            ->execute([$kind, $title, $body, $link, $actor_url, $action_type, $actor_avatar, $actor_name]);
+
+    // Enviar notificación por correo si la categoría está habilitada en Preferencias
+    $enabledKinds = json_decode((string)kp_setting('alert_email_kinds', '[]'), true);
+    if (is_array($enabledKinds) && !empty($enabledKinds)) {
+      $cat = 'system';
+      $lowTitle = mb_strtolower($title);
+      $isMilestone = str_contains($lowTitle, 'alcanzadas') || str_contains($lowTitle, 'hito') || str_contains($lowTitle, 'meta') || str_contains($lowTitle, 'reached') || str_contains($lowTitle, 'goal') || str_contains($lowTitle, 'milestone');
+      if ($kind === 'voicemail') $cat = 'voicemail';
+      elseif ($kind === 'fediverse') $cat = 'fediverse';
+      elseif ($kind === 'milestones' || $kind === 'hitos') $cat = 'milestones';
+      elseif ($kind === 'downloads' || $kind === 'youtube' || $kind === 'op3') $cat = $isMilestone ? 'milestones' : 'downloads';
+
+      if (in_array($cat, $enabledKinds, true)) {
+        $to = trim((string)kp_setting('alert_email_to', ''));
+        if ($to === '') $to = trim((string)kp_setting('owner_email', ''));
+        if ($to === '') {
+          $ownerRow = kp_one("SELECT email FROM users WHERE role = 'owner' AND COALESCE(email,'') != '' ORDER BY id ASC LIMIT 1");
+          $to = trim((string)($ownerRow['email'] ?? ''));
+        }
+        if ($to !== '') {
+          require_once __DIR__ . '/mail.php';
+          $mailBody = $title . ($body !== '' ? "\n\n" . $body : '');
+          if ($link !== '') {
+            $fullLink = str_starts_with($link, 'http') ? $link : (kp_base_url() . $link);
+            $mailBody .= "\n\nVer en KutPod: " . $fullLink;
+          }
+          @kp_send_mail($to, '[KutPod · ' . ucfirst($cat) . '] ' . $title, $mailBody);
+        }
+      }
+    }
   } catch (Throwable $e) {}
 }
 
