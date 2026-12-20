@@ -10,20 +10,39 @@
     const hlsUrl = v.getAttribute('data-hls') || '';
     const mp4Url = v.getAttribute('data-mp4') || '';
 
-    // Usar MP4 directo por defecto para máxima compatibilidad, o HLS nativo / hls.js si está disponible
-    if (hlsUrl && v.canPlayType('application/vnd.apple.mpegurl')) {
-      v.src = hlsUrl;
-    } else if (hlsUrl && window.Hls && typeof window.Hls.isSupported === 'function' && window.Hls.isSupported()) {
-      try {
-        const hls = new window.Hls();
-        hls.loadSource(hlsUrl);
-        hls.attachMedia(v);
-      } catch (e) {
-        if (mp4Url) v.src = mp4Url;
+    function attachHls() {
+      if (hlsUrl && v.canPlayType('application/vnd.apple.mpegurl')) {
+        v.src = hlsUrl;
+      } else if (hlsUrl && window.Hls && typeof window.Hls.isSupported === 'function' && window.Hls.isSupported()) {
+        try {
+          const hls = new window.Hls();
+          hls.loadSource(hlsUrl);
+          hls.attachMedia(v);
+        } catch (e) {
+          if (mp4Url) v.src = mp4Url;
+        }
+      } else if (hlsUrl && !window.Hls) {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
+        s.async = true;
+        s.onload = function () {
+          if (window.Hls && window.Hls.isSupported()) {
+            try {
+              const hls = new window.Hls();
+              hls.loadSource(hlsUrl);
+              hls.attachMedia(v);
+              return;
+            } catch (e) {}
+          }
+          if (mp4Url && !v.src) v.src = mp4Url;
+        };
+        s.onerror = function () { if (mp4Url && !v.src) v.src = mp4Url; };
+        document.head.appendChild(s);
+      } else if (mp4Url) {
+        v.src = mp4Url;
       }
-    } else if (mp4Url) {
-      v.src = mp4Url;
     }
+    attachHls();
 
     // Pausar el reproductor persistente de audio cuando empieza el video
     v.addEventListener('play', function () {

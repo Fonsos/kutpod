@@ -143,6 +143,17 @@ func (s *Store) EnsureSchema() error {
 			created_at TEXT NOT NULL DEFAULT '',
 			updated_at TEXT NOT NULL DEFAULT ''
 		)`,
+		`CREATE TABLE IF NOT EXISTS episode_clips (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			episode_id INTEGER NOT NULL,
+			title TEXT NOT NULL DEFAULT '',
+			start_sec INTEGER NOT NULL DEFAULT 0,
+			end_sec INTEGER NOT NULL DEFAULT 30,
+			duration_secs INTEGER NOT NULL DEFAULT 0,
+			audio_url TEXT NOT NULL DEFAULT '',
+			audio_path TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT ''
+		)`,
 		`CREATE TABLE IF NOT EXISTS voicemail_messages (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			episode_id INTEGER NOT NULL,

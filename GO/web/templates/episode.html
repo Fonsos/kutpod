@@ -88,6 +88,69 @@
   </section>
   {{end}}{{end}}
 
+  <!-- Audio Clips (fragmentos compartibles) -->
+  <section id="kp-clips" style="margin-top:28px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+      <h3 style="margin:0;font-size:17px">✂️ Clips de audio</h3>
+      <span style="font-size:12px;color:#94a3b8">Crea un fragmento corto (máx. 90s) para compartir</span>
+    </div>
+    <div style="display:grid;gap:10px;margin-bottom:14px">
+      <input id="kp-clip-title" class="input" type="text" maxlength="100" placeholder="Título del clip (opcional)">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+        <label style="font-size:12px;color:#94a3b8;flex:1;min-width:100px">Inicio (mm:ss)<input id="kp-clip-start" class="input" type="text" value="00:00"></label>
+        <label style="font-size:12px;color:#94a3b8;flex:1;min-width:100px">Fin (mm:ss)<input id="kp-clip-end" class="input" type="text" value="00:30"></label>
+        <button type="button" id="kp-clip-now" class="pub-btn" style="padding:8px 12px;font-size:12.5px">Usar posición actual</button>
+        <button type="button" id="kp-clip-create" class="pub-btn pub-btn-primary" style="padding:8px 14px;font-size:13px">Crear clip</button>
+      </div>
+      <div id="kp-clip-status" style="font-size:13px;color:#94a3b8"></div>
+    </div>
+    <div id="kp-clip-list" style="display:grid;gap:10px"></div>
+  </section>
+  <script>
+  (function(){
+    var epID = {{.Episode.ID}};
+    var titleEl = document.getElementById('kp-clip-title');
+    var startEl = document.getElementById('kp-clip-start');
+    var endEl = document.getElementById('kp-clip-end');
+    var nowBtn = document.getElementById('kp-clip-now');
+    var createBtn = document.getElementById('kp-clip-create');
+    var statusEl = document.getElementById('kp-clip-status');
+    var listEl = document.getElementById('kp-clip-list');
+    function parseT(v){ var s=String(v||'').trim(); if(/^\d+$/.test(s)) return parseInt(s,10); var p=s.split(':').map(function(n){return parseInt(n,10)||0;}); return p.length===2?p[0]*60+p[1]:(p.length===3?p[0]*3600+p[1]*60+p[2]:0); }
+    function fmt(s){ s=Math.max(0,parseInt(s,10)||0); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+    function esc(s){ var d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+    if(nowBtn) nowBtn.onclick=function(){
+      var cur=0, vid=document.getElementById('kp-video-player');
+      if(vid && !vid.paused && isFinite(vid.currentTime)) cur=Math.floor(vid.currentTime);
+      else if(typeof window.kpGetPlayerTime==='function') cur=Math.floor(window.kpGetPlayerTime()||0);
+      startEl.value=fmt(cur); endEl.value=fmt(cur+30);
+    };
+    function loadClips(){
+      fetch('/clips/list?episode_id='+epID).then(function(r){return r.json();}).then(function(d){
+        var clips=(d&&d.clips)||[];
+        listEl.innerHTML=clips.length?clips.map(function(c){
+          return '<div style="background:rgba(30,41,59,0.5);border-radius:10px;padding:10px 12px">'+
+            '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><strong>'+esc(c.title)+'</strong><span style="color:#94a3b8">'+fmt(c.start_sec)+' – '+fmt(c.end_sec)+' ('+c.duration_secs+'s)</span></div>'+
+            '<audio controls preload="none" src="'+esc(c.audio_url)+'" style="width:100%;height:34px"></audio>'+
+            '<div style="display:flex;gap:12px;justify-content:flex-end;margin-top:6px"><a href="/clip/'+c.id+'" style="color:#818cf8;font-size:12px">Abrir</a></div></div>';
+        }).join(''):'<div style="font-size:13px;color:#64748b">Aún no hay clips para este episodio.</div>';
+      });
+    }
+    if(createBtn) createBtn.onclick=function(){
+      var s=parseT(startEl.value), e=parseT(endEl.value);
+      if(e<=s||(e-s)>90){ statusEl.textContent='La duración debe ser de 1 a 90 segundos.'; return; }
+      createBtn.disabled=true; statusEl.textContent='Generando clip MP3...';
+      var fd=new FormData(); fd.append('episode_id',String(epID)); fd.append('title',(titleEl.value||'').trim()); fd.append('start_sec',String(s)); fd.append('end_sec',String(e));
+      fetch('/clips/create',{method:'POST',body:fd}).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});}).then(function(res){
+        createBtn.disabled=false;
+        if(!res.ok){ statusEl.textContent=(res.j&&res.j.error)||'Error'; return; }
+        titleEl.value=''; statusEl.textContent='¡Clip creado!'; loadClips();
+      }).catch(function(){ createBtn.disabled=false; statusEl.textContent='Error de red'; });
+    };
+    loadClips();
+  })();
+  </script>
+
   <section id="kp-voicemail" style="margin-top:32px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
       <div>

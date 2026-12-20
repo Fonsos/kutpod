@@ -466,6 +466,9 @@
         if (typeof window.kpInitVideoPlayer === 'function') {
           window.kpInitVideoPlayer();
         }
+        if (typeof window.kpInitClips === 'function') {
+          window.kpInitClips();
+        }
         const root = document.querySelector('.pub-root');
         if (root) root.scrollTop = 0;
         else window.scrollTo(0, 0);

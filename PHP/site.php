@@ -37,6 +37,18 @@ if (preg_match('#^/@([a-z0-9\-]+)/feed/?$#i', parse_url($_SERVER['REQUEST_URI'],
   exit;
 }
 
+// Clips de audio: /clip/{id}/audio.mp3 y página compartible /clip/{id}
+if (preg_match('#^/clip/([0-9]+)/audio\.mp3$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
+  $_GET['action'] = 'audio';
+  $_GET['id'] = $m[1];
+  require __DIR__ . '/plugins/clips/api.php';
+  exit;
+}
+if (preg_match('#^/clip/([0-9]+)/?$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
+  $_GET['r'] = 'clip';
+  $_GET['id'] = $m[1];
+}
+
 // Streaming limpio de video/audio/HLS: /video/{ep}/{file} (evita query string en podcatchers como Pocket Casts)
 if (preg_match('#^/video/([0-9]+)/(.+)$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
   $_GET['ep'] = $m[1];
@@ -131,7 +143,7 @@ if (preg_match('#^/@([a-z0-9\-]+)/episodes/([a-z0-9\-]+)#i', parse_url($_SERVER[
 }
 
 $route = $_GET['r'] ?? 'home';
-$allowed = ['home','shows','episodes','show','episode','about','page'];
+$allowed = ['home','shows','episodes','show','episode','about','page','clip'];
 if (!in_array($route, $allowed, true)) $route = 'home';
 
 $is_logged_in = isset($_COOKIE['kp_sess']);

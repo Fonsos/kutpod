@@ -17,7 +17,10 @@
         <td><span class="badge">{{.Status}}</span></td>
         <td>{{.PublishedAt}}</td>
         <td>{{.Downloads}}</td>
-        <td><a href="/admin/edit-episode/{{.ID}}">Editar</a></td>
+        <td>
+          <a href="/admin/edit-episode/{{.ID}}">Editar</a> ·
+          <a href="/admin/video/export/{{.ID}}" title="Exportar paquete Spotify/YouTube">Video ZIP</a>
+        </td>
       </tr>
       {{end}}
     </tbody>

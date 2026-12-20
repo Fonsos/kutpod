@@ -320,31 +320,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Lanzar gancho para que los plugins procesen el guardado del episodio
   kp_do_action('episode_saved', (int)$episode_id, $_POST);
 
-  // Plugin Video Podcasts: guardar video maestro y encolar trabajo de transcodificación
+  // Plugin Video Podcasts: eliminar video si se solicitó, o guardar video maestro y encolar
   if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast')) {
       require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
       vp_ensure_schema($pdo);
-      $incVideoRss = !empty($_POST['include_video_in_rss']) ? 1 : 0;
-      if (!empty($_FILES['video']['name']) && ($_FILES['video']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
-          $vExt = strtolower(pathinfo((string)$_FILES['video']['name'], PATHINFO_EXTENSION));
-          if (in_array($vExt, ['mp4', 'mov', 'mkv', 'webm', 'm4v'], true)) {
-              $vDir = __DIR__ . '/../storage/media/video_uploads';
-              if (!is_dir($vDir)) {
-                  @mkdir($vDir, 0775, true);
+      if (!empty($_POST['delete_video'])) {
+          $pdo->prepare("DELETE FROM episode_media WHERE episode_id = ?")->execute([(int)$episode_id]);
+          $pdo->prepare("DELETE FROM video_jobs WHERE episode_id = ?")->execute([(int)$episode_id]);
+          $epVideoDir = __DIR__ . '/../storage/media/video/ep_' . (int)$episode_id;
+          if (is_dir($epVideoDir)) {
+              $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($epVideoDir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+              foreach ($it as $fi) {
+                  $fi->isDir() ? @rmdir($fi->getPathname()) : @unlink($fi->getPathname());
               }
-              $vDest = $vDir . '/ep_' . (int)$episode_id . '_' . time() . '.' . $vExt;
-              if (move_uploaded_file((string)$_FILES['video']['tmp_name'], $vDest)) {
-                  vp_enqueue_video_job($pdo, (int)$episode_id, $vDest);
+              @rmdir($epVideoDir);
+          }
+      } else {
+          $incVideoRss = !empty($_POST['include_video_in_rss']) ? 1 : 0;
+          if (!empty($_FILES['video']['name']) && ($_FILES['video']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+              $vExt = strtolower(pathinfo((string)$_FILES['video']['name'], PATHINFO_EXTENSION));
+              if (in_array($vExt, ['mp4', 'mov', 'mkv', 'webm', 'm4v'], true)) {
+                  $vDir = __DIR__ . '/../storage/media/video_uploads';
+                  if (!is_dir($vDir)) {
+                      @mkdir($vDir, 0775, true);
+                  }
+                  $vDest = $vDir . '/ep_' . (int)$episode_id . '_' . time() . '.' . $vExt;
+                  if (move_uploaded_file((string)$_FILES['video']['tmp_name'], $vDest)) {
+                      vp_enqueue_video_job($pdo, (int)$episode_id, $vDest);
+                  }
               }
           }
-      }
-      $existingVm = vp_get_episode_media($pdo, (int)$episode_id);
-      if ($existingVm) {
-          $pdo->prepare("UPDATE episode_media SET include_video_in_rss = ?, updated_at = ? WHERE episode_id = ?")
-              ->execute([$incVideoRss, gmdate('Y-m-d H:i:s'), (int)$episode_id]);
-      } elseif ($incVideoRss) {
-          $pdo->prepare("INSERT INTO episode_media (episode_id, include_video_in_rss, status, updated_at) VALUES (?, ?, 'pending', ?)")
-              ->execute([(int)$episode_id, $incVideoRss, gmdate('Y-m-d H:i:s')]);
+          $existingVm = vp_get_episode_media($pdo, (int)$episode_id);
+          if ($existingVm) {
+              $pdo->prepare("UPDATE episode_media SET include_video_in_rss = ?, updated_at = ? WHERE episode_id = ?")
+                  ->execute([$incVideoRss, gmdate('Y-m-d H:i:s'), (int)$episode_id]);
+          } elseif ($incVideoRss) {
+              $pdo->prepare("INSERT INTO episode_media (episode_id, include_video_in_rss, status, updated_at) VALUES (?, ?, 'pending', ?)")
+                  ->execute([(int)$episode_id, $incVideoRss, gmdate('Y-m-d H:i:s')]);
+          }
       }
   }
 
@@ -459,6 +472,31 @@ $title = $p['title'] . ' · ' . $epHeading;
           <?php endif; ?>
           <?php if (!empty($vpMediaRow['error_log'])): ?>
             <div class="help" style="margin-top:8px;color:var(--red)"><?= e((string)$vpMediaRow['error_log']) ?></div>
+          <?php endif; ?>
+          <?php if ($vpMediaRow && !empty($ep['id'])): ?>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px">
+              <?php if (($vpMediaRow['status'] ?? '') === 'ready'): ?>
+                <a class="btn" style="font-size:12.5px;padding:6px 12px;text-decoration:none" href="/plugins/video_podcast/api.php?action=export&ep=<?= (int)$ep['id'] ?>">📦 Exportar Spotify / YouTube (ZIP)</a>
+              <?php elseif (in_array($vpMediaRow['status'] ?? '', ['pending', 'processing'], true)): ?>
+                <span id="vp-live-status" class="help" style="color:var(--accent)">⏳ Procesando video en segundo plano...</span>
+                <script>
+                (function(){
+                  var epId = <?= (int)$ep['id'] ?>;
+                  var t = setInterval(function(){
+                    fetch('/plugins/video_podcast/api.php?action=status&ep=' + epId)
+                      .then(function(r){ return r.json(); })
+                      .then(function(d){
+                        if (d && (d.status === 'ready' || d.status === 'failed')) {
+                          clearInterval(t);
+                          location.reload();
+                        }
+                      }).catch(function(){});
+                  }, 5000);
+                })();
+                </script>
+              <?php endif; ?>
+              <button type="submit" name="delete_video" value="1" class="btn btn-ghost" style="font-size:12.5px;padding:6px 10px;color:var(--red)" onclick="return confirm('¿Eliminar el video de este episodio? (El audio principal se conservará)');">Eliminar video</button>
+            </div>
           <?php endif; ?>
         </div>
         <?php endif; ?>

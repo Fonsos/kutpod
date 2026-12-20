@@ -24,6 +24,7 @@ var AllKutPodPlugins = []KutPodPlugin{
 	{ID: "premium", Name: "Premium", Description: "Suscripciones y feeds privados con Stripe y PayPal"},
 	{ID: "video_podcast", Name: "Video Podcasts", Description: "Video maestro MP4, streaming adaptativo HLS y paquete Spotify/YouTube"},
 	{ID: "voicemail", Name: "Voicemail", Description: "Mensajes de voz con hilos de oyentes (máx. 3 min) y moderación en cascada"},
+	{ID: "clips", Name: "Audio Clips", Description: "Crea clips de audio (máx. 90s) de cualquier episodio para compartir en redes sociales"},
 }
 
 func (app *App) ListAllPluginsWithParity() []KutPodPlugin {

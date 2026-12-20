@@ -186,6 +186,7 @@ if ($masto_url) {
 <script src="/assets/player.js?v=<?= filemtime(__DIR__ . '/../assets/player.js') ?>" defer></script>
 <script src="/assets/voicemail.js?v=<?= filemtime(__DIR__ . '/../assets/voicemail.js') ?>" defer></script>
 <script src="/assets/video-player.js?v=<?= filemtime(__DIR__ . '/../assets/video-player.js') ?>" defer></script>
+<script src="/assets/clips.js?v=<?= filemtime(__DIR__ . '/../assets/clips.js') ?>" defer></script>
 <script>
   // Cerrar menú móvil al pulsar un enlace
   document.querySelectorAll('.pub-header-right-mobile .pub-nav-link').forEach(link => {

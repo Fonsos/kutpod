@@ -227,6 +227,32 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if p == "/clips/list" {
+		app.handleClipsList(w, r)
+		return
+	}
+	if p == "/clips/create" {
+		app.handleClipsCreate(w, r)
+		return
+	}
+	if p == "/clips/delete" {
+		app.handleClipsDelete(w, r)
+		return
+	}
+	if strings.HasPrefix(p, "/clip/") {
+		rest := strings.TrimPrefix(p, "/clip/")
+		if strings.HasSuffix(rest, "/audio.mp3") {
+			idStr := strings.TrimSuffix(rest, "/audio.mp3")
+			if cid, err := strconv.ParseInt(idStr, 10, 64); err == nil && cid > 0 {
+				app.handleClipAudio(w, r, cid)
+				return
+			}
+		} else if cid, err := strconv.ParseInt(strings.Trim(rest, "/"), 10, 64); err == nil && cid > 0 {
+			app.handleClipPage(w, r, cid)
+			return
+		}
+	}
+
 	if p == "/voicemail/submit" {
 		app.handleVoicemailSubmit(w, r)
 		return

@@ -578,6 +578,15 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
       </div>
       <?php endif; ?>
 
+      <!-- Plugin Audio Clips: fragmentos compartibles del episodio -->
+      <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('clips') && !empty($ep['db_id'])): ?>
+        <?php
+          require_once __DIR__ . '/../plugins/clips/clips.php';
+          $clipIsAdmin = function_exists('kp_current_user') ? (bool)kp_current_user() : isset($_COOKIE['kp_sess']);
+          echo clips_render_widget((int)$ep['db_id'], $clipIsAdmin);
+        ?>
+      <?php endif; ?>
+
       <!-- Plugin Voicemail: Mensajes de voz de oyentes -->
       <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail') && !empty($ep['db_id'])): ?>
         <?php
