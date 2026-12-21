@@ -428,13 +428,24 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     <guid isPermaLink="false"><?= e(xml_sanitize($e['guid'] . ($is_video_feed ? '-video' : ''))) ?></guid>
     <link><?= e($base) ?>/@<?= e($p['slug']) ?>/<?= e($e['slug']) ?></link>
     <pubDate><?= e(date(DATE_RSS, kp_db_strtotime($e['published_at'] ?? ($e['publish_at'] ?? ($e['created_at'] ?? null))))) ?></pubDate>
-    <description><?= e(xml_sanitize(strip_tags(kp_md_to_html($e['notes_md'] ?? '')))) ?></description>
-    <itunes:summary><?= e(xml_sanitize(strip_tags(kp_md_to_html($e['notes_md'] ?? '')))) ?></itunes:summary>
+    <?php
+      $ep_vm_active = function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail');
+      $ep_link_url = $base . '/@' . $p['slug'] . '/' . $e['slug'];
+      $ep_plain_desc = xml_sanitize(strip_tags(kp_md_to_html($e['notes_md'] ?? '')));
+      if ($ep_vm_active) {
+        $ep_plain_desc .= ($ep_plain_desc !== '' ? "\n\n" : '') . '🎙️ ¿Qué opinas? Deja tu mensaje de voz: ' . $ep_link_url . '#kp-voicemail';
+      }
+    ?>
+    <description><?= e($ep_plain_desc) ?></description>
+    <itunes:summary><?= e($ep_plain_desc) ?></itunes:summary>
     <?php
       $ep_content = kp_md_to_html($e['notes_md'] ?? '');
       $ep_fixed = trim($p['fixed_notes'] ?? '');
       if ($ep_fixed) {
         $ep_content .= "\n\n<hr>\n\n" . kp_md_to_html($ep_fixed);
+      }
+      if ($ep_vm_active) {
+        $ep_content .= "\n\n<p><a href=\"" . e($ep_link_url . '#kp-voicemail') . "\">🎙️ ¿Qué opinas? Deja tu mensaje de voz</a></p>";
       }
       $ep_content = xml_sanitize($ep_content);
     ?>

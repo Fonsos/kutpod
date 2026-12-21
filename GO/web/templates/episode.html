@@ -18,7 +18,7 @@
       </button>
     </div>
   </div>
-  <article class="pub-notes" style="line-height:1.8">{{renderMD .Episode.NotesMD}}</article>
+  <article class="pub-notes" style="line-height:1.8">{{renderMD .Episode.NotesMD}}{{if .HasVoicemail}}<p class="kp-vm-notes-cta" style="margin:14px 0 0"><a href="#kp-voicemail" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">🎙️ ¿Qué opinas? Deja tu mensaje de voz →</a></p>{{end}}</article>
 
   {{if .VideoMedia}}{{if eq .VideoMedia.Status "ready"}}
   <section id="kp-video-section" style="margin-top:28px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:18px">
@@ -183,6 +183,7 @@
   })();
   </script>
 
+  {{if .HasVoicemail}}
   <section id="kp-voicemail" style="margin-top:32px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
       <div>
@@ -327,5 +328,6 @@
     load();
   })();
   </script>
+  {{end}}
 </div></section>
 {{template "pub_bottom" .}}

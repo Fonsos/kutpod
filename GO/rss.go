@@ -116,8 +116,12 @@ func (app *App) handleFeed(w http.ResponseWriter, r *http.Request, slug string) 
 		sb.WriteString("      <link>" + xmlEsc(epURL) + "</link>\n")
 		sb.WriteString(`      <guid isPermaLink="false">` + xmlEsc(ep.GUID) + "</guid>\n")
 		sb.WriteString("      <pubDate>" + pub + "</pubDate>\n")
-		sb.WriteString("      <description><![CDATA[" + strings.ReplaceAll(ep.NotesMD, "]]>", "]]]]><![CDATA[>") + "]]></description>\n")
-		sb.WriteString("      <content:encoded><![CDATA[" + strings.ReplaceAll(ep.NotesMD, "]]>", "]]]]><![CDATA[>") + "]]></content:encoded>\n")
+		notesRSS := ep.NotesMD
+		if app.IsPluginActive("voicemail") {
+			notesRSS += "\n\n<p><a href=\"" + xmlEsc(epURL) + "#kp-voicemail\">🎙️ ¿Qué opinas? Deja tu mensaje de voz</a></p>"
+		}
+		sb.WriteString("      <description><![CDATA[" + strings.ReplaceAll(notesRSS, "]]>", "]]]]><![CDATA[>") + "]]></description>\n")
+		sb.WriteString("      <content:encoded><![CDATA[" + strings.ReplaceAll(notesRSS, "]]>", "]]]]><![CDATA[>") + "]]></content:encoded>\n")
 		epExp := "false"
 		if ep.Parental == "explicit" {
 			epExp = "true"

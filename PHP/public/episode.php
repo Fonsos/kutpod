@@ -564,6 +564,9 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
             } else {
               echo kp_md_to_html($md);
             }
+            if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail') && !empty($ep['db_id'])) {
+              echo '<p class="kp-vm-notes-cta" style="margin-top:14px"><a href="#kp-voicemail" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">🎙️ ' . e(__('vm_notes_cta', '¿Qué opinas? Deja tu mensaje de voz →')) . '</a></p>';
+            }
           ?>
         </div>
       </div>
