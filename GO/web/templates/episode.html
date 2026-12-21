@@ -88,7 +88,8 @@
   </section>
   {{end}}{{end}}
 
-  <!-- Audio Clips (fragmentos compartibles) -->
+  <!-- Audio Clips (solo usuarios autenticados con permiso) -->
+  {{if .CanCreateClips}}
   <section id="kp-clips" style="margin-top:28px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
       <h3 style="margin:0;font-size:17px">✂️ Clips de audio</h3>
@@ -182,6 +183,7 @@
     loadClips();
   })();
   </script>
+  {{end}}
 
   {{if .HasVoicemail}}
   <section id="kp-voicemail" style="margin-top:32px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">

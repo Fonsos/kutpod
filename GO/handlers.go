@@ -344,7 +344,13 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		vm, _ := app.store.GetEpisodeMedia(ep.ID)
-		app.renderPublic(w, "episode.html", map[string]any{"Podcast": pod, "Episode": ep, "VideoMedia": vm, "HasVoicemail": app.IsPluginActive("voicemail")})
+		app.renderPublic(w, "episode.html", map[string]any{
+			"Podcast":        pod,
+			"Episode":        ep,
+			"VideoMedia":     vm,
+			"HasVoicemail":   app.IsPluginActive("voicemail"),
+			"CanCreateClips": app.IsPluginActive("clips") && app.store.CurrentAdminUser(r) != nil,
+		})
 		return
 	}
 

@@ -59,6 +59,10 @@ func (app *App) handleClipsCreate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "Method not allowed"})
 		return
 	}
+	if app.store.CurrentAdminUser(r) == nil {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "Permiso denegado. Debes iniciar sesión para crear clips."})
+		return
+	}
 	_ = r.ParseMultipartForm(4 << 20)
 	_ = r.ParseForm()
 	epID, _ := strconv.ParseInt(r.FormValue("episode_id"), 10, 64)

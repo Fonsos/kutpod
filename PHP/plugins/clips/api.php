@@ -92,6 +92,11 @@ if ($action === 'create') {
         echo json_encode(['ok' => false, 'error' => 'Method not allowed.']);
         exit;
     }
+    if (!function_exists('kp_current_user') || !kp_current_user()) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'Permiso denegado. Debes iniciar sesión para crear clips.']);
+        exit;
+    }
     $episodeId = (int)($_POST['episode_id'] ?? 0);
     $startSec = max(0, (int)($_POST['start_sec'] ?? 0));
     $endSec = max(0, (int)($_POST['end_sec'] ?? 0));
