@@ -134,7 +134,33 @@ endif;
 <section class="pub-section">
   <div class="pub-container" style="max-width:700px">
     <div style="background:var(--pub-surface,#fff);border:1px solid var(--pub-border,#e5e7eb);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:16px">
-      <iframe src="<?= e($embedUrl) ?>" width="100%" height="168" frameborder="0" scrolling="no" allow="encrypted-media" style="border-radius:16px;display:block"></iframe>
+      <div style="display:flex;align-items:center;gap:16px">
+        <?php if ($cover): ?><img src="<?= e($cover) ?>" alt="" style="width:96px;height:96px;border-radius:12px;object-fit:cover;flex-shrink:0;background:#1e293b"><?php endif; ?>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:<?= e($accent) ?>"><?= e($clip['pod_title']) ?> · CLIP</div>
+          <h1 style="font-size:18px;font-weight:700;margin:0;color:var(--pub-text,#14131a)"><?= e($clip['title']) ?></h1>
+          <div style="font-size:13px;color:var(--pub-muted,#7b7984)"><?= e($clip['ep_title']) ?></div>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:4px">
+            <button type="button" id="kpClipPagePlay" style="width:40px;height:40px;border-radius:50%;border:0;background:<?= e($accent) ?>;color:#fff;cursor:pointer;display:grid;place-items:center;flex-shrink:0">▶</button>
+            <div id="kpClipPageScrub" style="flex:1;height:6px;border-radius:999px;background:var(--pub-border,#cbd5e1);cursor:pointer;overflow:hidden"><div id="kpClipPageFill" style="height:100%;width:0%;background:<?= e($accent) ?>;border-radius:999px"></div></div>
+            <span id="kpClipPageTime" style="font-family:ui-monospace,monospace;font-size:12px;color:var(--pub-muted,#7b7984);white-space:nowrap">0:00 / <?= e($durFmt) ?></span>
+          </div>
+        </div>
+      </div>
+      <audio id="kpClipPageAudio" preload="metadata" src="<?= e($clip['audio_url']) ?>"></audio>
+      <script>
+      (function(){
+        var a=document.getElementById('kpClipPageAudio'), b=document.getElementById('kpClipPagePlay'),
+            sc=document.getElementById('kpClipPageScrub'), fl=document.getElementById('kpClipPageFill'),
+            tm=document.getElementById('kpClipPageTime'), D=<?= (int)$clip['duration_secs'] ?>;
+        function fmt(s){ s=Math.max(0,Math.floor(s||0)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+        b.onclick=function(){ if(a.paused) a.play(); else a.pause(); };
+        a.onplay=function(){ b.textContent='❚❚'; };
+        a.onpause=a.onended=function(){ b.textContent='▶'; };
+        a.ontimeupdate=function(){ var d=a.duration||D||1, c=a.currentTime||0; fl.style.width=Math.min(100,(c/d)*100)+'%'; tm.textContent=fmt(c)+' / '+fmt(d); };
+        sc.onclick=function(e){ var r=sc.getBoundingClientRect(), d=a.duration||D||0; if(d>0) a.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*d; };
+      })();
+      </script>
 
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
         <a class="pub-btn pub-btn-primary" style="background:<?= e($accent) ?>;border-color:<?= e($accent) ?>;color:#fff" href="<?= e($epHref) ?>">Escuchar episodio completo</a>

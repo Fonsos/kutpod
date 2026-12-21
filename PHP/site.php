@@ -47,6 +47,10 @@ if (preg_match('#^/clip/([0-9]+)/audio\.mp3$#i', parse_url($_SERVER['REQUEST_URI
 if (preg_match('#^/clip/([0-9]+)/?$#i', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), $m)) {
   $_GET['r'] = 'clip';
   $_GET['id'] = $m[1];
+  if (!empty($_GET['embed'])) {
+    require __DIR__ . '/public/clip.php';
+    exit;
+  }
 }
 
 // Streaming limpio de video/audio/HLS: /video/{ep}/{file} (evita query string en podcatchers como Pocket Casts)
