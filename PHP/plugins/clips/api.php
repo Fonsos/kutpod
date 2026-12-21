@@ -8,6 +8,7 @@ declare(strict_types=1);
 $rootDir = dirname(__DIR__, 2);
 require_once $rootDir . '/includes/db.php';
 require_once $rootDir . '/includes/helpers.php';
+require_once $rootDir . '/includes/auth.php';
 require_once __DIR__ . '/clips.php';
 
 $action = (string)($_GET['action'] ?? $_POST['action'] ?? 'list');

@@ -118,7 +118,7 @@ func (app *App) handleFeed(w http.ResponseWriter, r *http.Request, slug string) 
 		sb.WriteString("      <pubDate>" + pub + "</pubDate>\n")
 		notesRSS := ep.NotesMD
 		if app.IsPluginActive("voicemail") {
-			notesRSS += "\n\n<p><a href=\"" + xmlEsc(epURL) + "#kp-voicemail\">🎙️ ¿Qué opinas? Deja tu mensaje de voz</a></p>"
+			notesRSS += "\n\n<p>🎙️ ¿Qué opinas? <a href=\"" + xmlEsc(epURL) + "#kp-voicemail\">Deja tu mensaje de voz</a></p>"
 		}
 		sb.WriteString("      <description><![CDATA[" + strings.ReplaceAll(notesRSS, "]]>", "]]]]><![CDATA[>") + "]]></description>\n")
 		sb.WriteString("      <content:encoded><![CDATA[" + strings.ReplaceAll(notesRSS, "]]>", "]]]]><![CDATA[>") + "]]></content:encoded>\n")

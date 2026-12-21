@@ -445,7 +445,7 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $ep_content .= "\n\n<hr>\n\n" . kp_md_to_html($ep_fixed);
       }
       if ($ep_vm_active) {
-        $ep_content .= "\n\n<p><a href=\"" . e($ep_link_url . '#kp-voicemail') . "\">🎙️ ¿Qué opinas? Deja tu mensaje de voz</a></p>";
+        $ep_content .= "\n\n<p>🎙️ ¿Qué opinas? <a href=\"" . e($ep_link_url . '#kp-voicemail') . "\">Deja tu mensaje de voz</a></p>";
       }
       $ep_content = xml_sanitize($ep_content);
     ?>

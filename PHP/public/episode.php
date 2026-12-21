@@ -565,7 +565,7 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
               echo kp_md_to_html($md);
             }
             if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail') && !empty($ep['db_id'])) {
-              echo '<p class="kp-vm-notes-cta" style="margin-top:14px"><a href="#kp-voicemail" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">🎙️ ' . e(__('vm_notes_cta', '¿Qué opinas? Deja tu mensaje de voz →')) . '</a></p>';
+              echo '<p class="kp-vm-notes-cta" style="margin-top:14px">🎙️ ' . e(__('vm_notes_cta_prefix', '¿Qué opinas?')) . ' <a href="#kp-voicemail" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">' . e(__('vm_notes_cta_link', 'Deja tu mensaje de voz')) . '</a></p>';
             }
           ?>
         </div>
@@ -583,6 +583,9 @@ $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) &
 
       <!-- Plugin Audio Clips: fragmentos compartibles del episodio (solo usuarios autenticados con permiso) -->
       <?php
+        if (!function_exists('kp_current_user')) {
+          @require_once __DIR__ . '/../includes/auth.php';
+        }
         $clipIsAdmin = function_exists('kp_current_user') ? (bool)kp_current_user() : false;
         if ($clipIsAdmin && function_exists('kp_plugin_is_active') && kp_plugin_is_active('clips') && !empty($ep['db_id'])):
           require_once __DIR__ . '/../plugins/clips/clips.php';
