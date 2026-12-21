@@ -196,6 +196,7 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
         flex-direction: column;
         gap: 12px;
       }
+      .kp-vm-reply-banner[hidden] { display: none !important; }
       .kp-vm-reply-banner {
         display: flex;
         align-items: center;
@@ -206,6 +207,50 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
         color: var(--accent, #ea580c);
         font-size: 13px;
         font-weight: 500;
+      }
+      .kp-mini-player {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: var(--pub-bg, #faf8f4);
+        border: 1px solid var(--pub-border, #e5e7eb);
+      }
+      .kp-mp-play {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 0;
+        background: var(--accent, #ea580c);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        font-size: 12px;
+        transition: opacity .15s ease;
+      }
+      .kp-mp-play:hover { opacity: .88; }
+      .kp-mp-scrub {
+        flex: 1;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--pub-border, #d1d5db);
+        cursor: pointer;
+        overflow: hidden;
+      }
+      .kp-mp-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--accent, #ea580c);
+        border-radius: 999px;
+      }
+      .kp-mp-time {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        color: var(--pub-muted, #7b7984);
+        white-space: nowrap;
       }
       .kp-vm-link-btn {
         background: none;

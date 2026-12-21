@@ -294,10 +294,47 @@
       head.appendChild(meta);
       wrap.appendChild(head);
 
+      const audioUrl = m.audio_url || (API + '?action=audio&id=' + encodeURIComponent(m.id));
+      const durHint = parseInt(m.duration_secs, 10) || 0;
+      const playerBox = document.createElement('div');
+      playerBox.className = 'kp-mini-player';
+      const pBtn = document.createElement('button');
+      pBtn.type = 'button';
+      pBtn.className = 'kp-mp-play';
+      pBtn.textContent = '▶';
+      const scrub = document.createElement('div');
+      scrub.className = 'kp-mp-scrub';
+      const fill = document.createElement('div');
+      fill.className = 'kp-mp-fill';
+      scrub.appendChild(fill);
+      const tSpan = document.createElement('span');
+      tSpan.className = 'kp-mp-time';
+      tSpan.textContent = '00:00' + (durHint ? ' / ' + fmt(durHint) : '');
       const audio = document.createElement('audio');
-      audio.controls = true;
       audio.preload = 'none';
-      audio.src = m.audio_url || (API + '?action=audio&id=' + encodeURIComponent(m.id));
+      audio.src = audioUrl;
+      pBtn.addEventListener('click', function () {
+        if (audio.paused) { pauseAllPlayback(); audio.play().catch(function () {}); }
+        else { audio.pause(); }
+      });
+      audio.addEventListener('play', function () { pBtn.textContent = '❚❚'; });
+      audio.addEventListener('pause', function () { pBtn.textContent = '▶'; });
+      audio.addEventListener('ended', function () { pBtn.textContent = '▶'; fill.style.width = '0%'; });
+      audio.addEventListener('timeupdate', function () {
+        const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (durHint || 1);
+        const c = audio.currentTime || 0;
+        fill.style.width = Math.min(100, (c / d) * 100) + '%';
+        tSpan.textContent = fmt(Math.floor(c)) + ' / ' + fmt(Math.floor(d));
+      });
+      scrub.addEventListener('click', function (ev) {
+        const r = scrub.getBoundingClientRect();
+        const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : durHint;
+        if (d > 0) audio.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * d;
+      });
+      playerBox.appendChild(pBtn);
+      playerBox.appendChild(scrub);
+      playerBox.appendChild(tSpan);
+      wrap.appendChild(playerBox);
       wrap.appendChild(audio);
 
       const actions = document.createElement('div');

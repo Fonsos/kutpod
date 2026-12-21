@@ -120,12 +120,52 @@
           top.appendChild(meta);
           item.appendChild(top);
 
+          const clipUrl = c.audio_url || ('/clip/' + c.id + '/audio.mp3');
+          const durHint = parseInt(c.duration_secs, 10) || 0;
+          const playerBox = document.createElement('div');
+          playerBox.className = 'kp-mini-player';
+          const pBtn = document.createElement('button');
+          pBtn.type = 'button';
+          pBtn.className = 'kp-mp-play';
+          pBtn.textContent = '▶';
+          const scrub = document.createElement('div');
+          scrub.className = 'kp-mp-scrub';
+          const fill = document.createElement('div');
+          fill.className = 'kp-mp-fill';
+          scrub.appendChild(fill);
+          const tSpan = document.createElement('span');
+          tSpan.className = 'kp-mp-time';
+          tSpan.textContent = '00:00 / ' + fmt(durHint);
           const audio = document.createElement('audio');
-          audio.controls = true;
           audio.preload = 'none';
-          audio.src = c.audio_url || ('/clip/' + c.id + '/audio.mp3');
-          audio.style.width = '100%';
-          audio.style.height = '34px';
+          audio.src = clipUrl;
+          pBtn.addEventListener('click', function () {
+            if (audio.paused) {
+              if (typeof window.kpPausePlayer === 'function') { try { window.kpPausePlayer(); } catch (e) {} }
+              document.querySelectorAll('audio, video').forEach(function (el) { if (el !== audio && !el.paused) try { el.pause(); } catch (e) {} });
+              audio.play().catch(function () {});
+            } else {
+              audio.pause();
+            }
+          });
+          audio.addEventListener('play', function () { pBtn.textContent = '❚❚'; });
+          audio.addEventListener('pause', function () { pBtn.textContent = '▶'; });
+          audio.addEventListener('ended', function () { pBtn.textContent = '▶'; fill.style.width = '0%'; });
+          audio.addEventListener('timeupdate', function () {
+            const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (durHint || 1);
+            const cTime = audio.currentTime || 0;
+            fill.style.width = Math.min(100, (cTime / d) * 100) + '%';
+            tSpan.textContent = fmt(Math.floor(cTime)) + ' / ' + fmt(Math.floor(d));
+          });
+          scrub.addEventListener('click', function (ev) {
+            const r = scrub.getBoundingClientRect();
+            const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : durHint;
+            if (d > 0) audio.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * d;
+          });
+          playerBox.appendChild(pBtn);
+          playerBox.appendChild(scrub);
+          playerBox.appendChild(tSpan);
+          item.appendChild(playerBox);
           item.appendChild(audio);
 
           const actions = document.createElement('div');
