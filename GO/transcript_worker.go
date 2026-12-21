@@ -51,6 +51,24 @@ func (app *App) findWhisperModel() string {
 	return ""
 }
 
+func (app *App) shouldTranscribeVoicemail() bool {
+	v := strings.TrimSpace(app.store.GetSettings()["transcript_voicemail_enabled"])
+	return v == "" || v == "1"
+}
+
+func (app *App) shouldTranscribeEpisode(podcastID int64) bool {
+	v := strings.TrimSpace(app.store.GetSettings()["transcript_episodes_enabled"])
+	if v != "" && v != "1" {
+		return false
+	}
+	if podcastID <= 0 {
+		return true
+	}
+	autoTr := 1
+	_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(auto_transcript, 1) FROM podcasts WHERE id = ? LIMIT 1`), podcastID).Scan(&autoTr)
+	return autoTr == 1
+}
+
 func (app *App) enqueueTranscriptJob(targetType string, targetID int64, sourcePath, lang string) {
 	sourcePath = strings.TrimSpace(sourcePath)
 	if targetID <= 0 || sourcePath == "" {

@@ -262,6 +262,14 @@ $ins->execute([
 ]);
 $episodeId = (int)$pdo->lastInsertId();
 
+// Encolar transcripción automática con Whisper si no se adjuntó .vtt/.srt y está activado
+if ($transcriptRel === '' && $audioRealUrl !== '') {
+    require_once __DIR__ . '/../../includes/transcript.php';
+    if (kp_transcript_episode_allowed($pdo, (int)$podcast['id']) && kp_transcript_find_whisper() !== '' && kp_transcript_find_model() !== '') {
+        kp_transcript_enqueue($pdo, 'episode', $episodeId, $audioRealUrl, $podcast['language'] ?? 'auto');
+    }
+}
+
 if ($status === 'published') {
     $feed_url = kp_canonical_feed_url($podcast['slug']);
     kp_notify_websub($feed_url);

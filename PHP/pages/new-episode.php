@@ -329,10 +329,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Lanzar gancho para que los plugins procesen el guardado del episodio
   kp_do_action('episode_saved', (int)$episode_id, $_POST);
 
-  // Encolar transcripción automática con Whisper si el episodio tiene audio y no tiene transcript_url
+  // Encolar transcripción automática con Whisper si el episodio tiene audio, no tiene transcript_url y está activado
   if ($transcript_url === '' && $audio_url !== '') {
       require_once __DIR__ . '/../includes/transcript.php';
-      if (kp_transcript_find_whisper() !== '' && kp_transcript_find_model() !== '') {
+      if (kp_transcript_episode_allowed($pdo, (int)$real_podcast_id) && kp_transcript_find_whisper() !== '' && kp_transcript_find_model() !== '') {
           kp_transcript_enqueue($pdo, 'episode', (int)$episode_id, $audio_url, $p['lang'] ?? 'auto');
       }
   }

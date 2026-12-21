@@ -216,8 +216,8 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if epID > 0 {
-					if audioURL != "" {
-						app.enqueueTranscriptJob("episode", epID, audioURL, "auto")
+					if audioURL != "" && app.shouldTranscribeEpisode(pod.ID) {
+						app.enqueueTranscriptJob("episode", epID, audioURL, pod.Language)
 					}
 					incVideoRSS := r.FormValue("include_video_in_rss") == "1"
 					if vf, vhdr, verr := r.FormFile("video"); verr == nil {
@@ -367,6 +367,16 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			if b, err := json.Marshal(selectedKinds); err == nil {
 				_ = app.store.SetSetting("alert_email_kinds", string(b))
 			}
+			if r.FormValue("transcript_voicemail_enabled") == "1" {
+				_ = app.store.SetSetting("transcript_voicemail_enabled", "1")
+			} else {
+				_ = app.store.SetSetting("transcript_voicemail_enabled", "0")
+			}
+			if r.FormValue("transcript_episodes_enabled") == "1" {
+				_ = app.store.SetSetting("transcript_episodes_enabled", "1")
+			} else {
+				_ = app.store.SetSetting("transcript_episodes_enabled", "0")
+			}
 			http.Redirect(w, r, "/admin/preferences?saved=1", http.StatusSeeOther)
 			return
 		}
@@ -379,8 +389,11 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 				kindMap[k] = true
 			}
 		}
+		vmTr := settings["transcript_voicemail_enabled"] == "" || settings["transcript_voicemail_enabled"] == "1"
+		epTr := settings["transcript_episodes_enabled"] == "" || settings["transcript_episodes_enabled"] == "1"
 		app.renderAdmin(w, "admin_preferences.html", "preferences", "Preferencias", user, map[string]any{
 			"Settings": settings, "Saved": r.URL.Query().Get("saved") == "1", "AlertKinds": kindMap,
+			"TranscriptVoicemail": vmTr, "TranscriptEpisodes": epTr,
 		})
 
 	case page == "users":
@@ -515,12 +528,21 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			if r.FormValue("op3") == "1" {
 				op3 = 1
 			}
-			_, _ = app.store.db.Exec(`UPDATE podcasts SET title = ?, description = ?, author = ?, owner_email = ?, language = ?, category = ?, op3 = ?, updated_at = datetime('now') WHERE id = ?`,
-				r.FormValue("title"), r.FormValue("description"), r.FormValue("author"), r.FormValue("owner_email"), r.FormValue("language"), r.FormValue("category"), op3, pod.ID)
+			autoTr := pod.AutoTranscript
+			if app.store.GetSettings()["transcript_episodes_enabled"] == "" || app.store.GetSettings()["transcript_episodes_enabled"] == "1" {
+				if r.FormValue("auto_transcript") == "1" {
+					autoTr = 1
+				} else {
+					autoTr = 0
+				}
+			}
+			_, _ = app.store.db.Exec(`UPDATE podcasts SET title = ?, description = ?, author = ?, owner_email = ?, language = ?, category = ?, op3 = ?, auto_transcript = ?, updated_at = datetime('now') WHERE id = ?`,
+				r.FormValue("title"), r.FormValue("description"), r.FormValue("author"), r.FormValue("owner_email"), r.FormValue("language"), r.FormValue("category"), op3, autoTr, pod.ID)
 			http.Redirect(w, r, "/admin/podcast/"+pod.Slug, http.StatusSeeOther)
 			return
 		}
-		app.renderAdmin(w, "admin_edit_podcast.html", "podcasts", "Editar "+pod.Title, user, map[string]any{"Podcast": pod})
+		epTrEnabled := app.store.GetSettings()["transcript_episodes_enabled"] == "" || app.store.GetSettings()["transcript_episodes_enabled"] == "1"
+		app.renderAdmin(w, "admin_edit_podcast.html", "podcasts", "Editar "+pod.Title, user, map[string]any{"Podcast": pod, "TranscriptEpisodesEnabled": epTrEnabled})
 
 	case strings.HasPrefix(page, "edit-episode"):
 		epID := strings.Trim(strings.TrimPrefix(page, "edit-episode"), "/")

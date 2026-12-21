@@ -255,7 +255,7 @@ func (app *App) handleVoicemailSubmit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	if id > 0 && hasAudio && transcriptText == "" {
+	if id > 0 && hasAudio && transcriptText == "" && app.shouldTranscribeVoicemail() {
 		app.enqueueTranscriptJob("voicemail", id, dest, "auto")
 	}
 	var epTitle string

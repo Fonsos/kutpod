@@ -633,6 +633,9 @@ func (app *App) handleCreateEpisode(w http.ResponseWriter, r *http.Request, pod 
 		return
 	}
 	epID, _ := res.LastInsertId()
+	if epID > 0 && audioURL != "" && app.shouldTranscribeEpisode(pod.ID) {
+		app.enqueueTranscriptJob("episode", epID, audioURL, pod.Language)
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"ok":         true,
 		"id":         epID,

@@ -37,8 +37,9 @@ type Podcast struct {
 	Author       string `json:"author"`
 	OwnerEmail   string `json:"owner_email"`
 	GUID         string `json:"guid"`
-	OP3          int    `json:"op3"`
-	Hidden       int    `json:"hidden"`
+	OP3            int    `json:"op3"`
+	AutoTranscript int    `json:"auto_transcript"`
+	Hidden         int    `json:"hidden"`
 	Status       string `json:"status"`
 	EpisodeCount int    `json:"episode_count"`
 	Downloads    int64  `json:"downloads"`
@@ -286,7 +287,7 @@ func (s *Store) ListPodcasts() ([]Podcast, error) {
 		SELECT p.id, p.slug, p.title, COALESCE(p.description,''), COALESCE(p.cover,''), COALESCE(p.color,'#ff5f7e'),
 		       COALESCE(p.language,'es'), COALESCE(p.category,''), COALESCE(p.subcategory,''), COALESCE(p.type,'episodic'),
 		       COALESCE(p.parental,'clean'), COALESCE(p.author,''), COALESCE(p.owner_email,''), COALESCE(p.guid,''),
-		       COALESCE(p.op3,1), COALESCE(p.hidden,0), COALESCE(p.status,'published'),
+		       COALESCE(p.op3,1), COALESCE(p.auto_transcript,1), COALESCE(p.hidden,0), COALESCE(p.status,'published'),
 		       (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id),
 		       (SELECT COALESCE(SUM(e.downloads),0) FROM episodes e WHERE e.podcast_id = p.id)
 		FROM podcasts p ORDER BY p.id ASC`)
@@ -297,7 +298,7 @@ func (s *Store) ListPodcasts() ([]Podcast, error) {
 	var out []Podcast
 	for rows.Next() {
 		var p Podcast
-		if rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &p.Cover, &p.Color, &p.Language, &p.Category, &p.Subcategory, &p.Type, &p.Parental, &p.Author, &p.OwnerEmail, &p.GUID, &p.OP3, &p.Hidden, &p.Status, &p.EpisodeCount, &p.Downloads) == nil {
+		if rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &p.Cover, &p.Color, &p.Language, &p.Category, &p.Subcategory, &p.Type, &p.Parental, &p.Author, &p.OwnerEmail, &p.GUID, &p.OP3, &p.AutoTranscript, &p.Hidden, &p.Status, &p.EpisodeCount, &p.Downloads) == nil {
 			out = append(out, p)
 		}
 	}
@@ -312,12 +313,12 @@ func (s *Store) GetPodcastBySlugOrID(key string) (*Podcast, error) {
 		SELECT p.id, p.slug, p.title, COALESCE(p.description,''), COALESCE(p.cover,''), COALESCE(p.color,'#ff5f7e'),
 		       COALESCE(p.language,'es'), COALESCE(p.category,''), COALESCE(p.subcategory,''), COALESCE(p.type,'episodic'),
 		       COALESCE(p.parental,'clean'), COALESCE(p.author,''), COALESCE(p.owner_email,''), COALESCE(p.guid,''),
-		       COALESCE(p.op3,1), COALESCE(p.hidden,0), COALESCE(p.status,'published'),
+		       COALESCE(p.op3,1), COALESCE(p.auto_transcript,1), COALESCE(p.hidden,0), COALESCE(p.status,'published'),
 		       (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id),
 		       (SELECT COALESCE(SUM(e.downloads),0) FROM episodes e WHERE e.podcast_id = p.id)
 		FROM podcasts p WHERE LOWER(p.slug) = LOWER(?) OR CAST(p.id AS TEXT) = ? LIMIT 1`, key, key)
 	var p Podcast
-	if err := row.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &p.Cover, &p.Color, &p.Language, &p.Category, &p.Subcategory, &p.Type, &p.Parental, &p.Author, &p.OwnerEmail, &p.GUID, &p.OP3, &p.Hidden, &p.Status, &p.EpisodeCount, &p.Downloads); err != nil {
+	if err := row.Scan(&p.ID, &p.Slug, &p.Title, &p.Description, &p.Cover, &p.Color, &p.Language, &p.Category, &p.Subcategory, &p.Type, &p.Parental, &p.Author, &p.OwnerEmail, &p.GUID, &p.OP3, &p.AutoTranscript, &p.Hidden, &p.Status, &p.EpisodeCount, &p.Downloads); err != nil {
 		return nil, err
 	}
 	return &p, nil

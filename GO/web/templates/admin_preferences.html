@@ -44,6 +44,12 @@
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="system" {{if index .AlertKinds "system"}}checked{{end}}><span>Sistema</span></label>
       </div>
     </div>
+    <hr style="border:0;border-top:1px solid rgba(148,163,184,0.2);margin:18px 0">
+    <h4 style="margin:0 0 10px">Transcripción automática (Whisper)</h4>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="transcript_voicemail_enabled" value="1" {{if .TranscriptVoicemail}}checked{{end}}><span>Transcribir notas de voz (Voicemail)</span></label>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="transcript_episodes_enabled" value="1" {{if .TranscriptEpisodes}}checked{{end}}><span>Transcribir episodios de podcasts (configurable por podcast)</span></label>
+    </div>
     <button class="btn btn-accent" type="submit">Guardar preferencias</button>
   </form>
 </div>

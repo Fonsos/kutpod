@@ -33,6 +33,48 @@ function kp_transcript_ensure_schema(PDO $pdo): void {
             $pdo->exec("ALTER TABLE voicemail_messages ADD COLUMN transcript_text TEXT");
         }
     }
+
+    // Ensure podcasts.auto_transcript exists (default 1 = enabled per podcast when episode transcription is active)
+    $hasPod = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='podcasts'")->fetchColumn();
+    if ($hasPod) {
+        $pcols = $pdo->query("PRAGMA table_info(podcasts)")->fetchAll(PDO::FETCH_COLUMN, 1);
+        if (!in_array('auto_transcript', $pcols, true)) {
+            $pdo->exec("ALTER TABLE podcasts ADD COLUMN auto_transcript INTEGER NOT NULL DEFAULT 1");
+        }
+    }
+}
+
+function kp_transcript_setting(PDO $pdo, string $key, string $default = '1'): string {
+    try {
+        $st = $pdo->prepare("SELECT v FROM settings WHERE k = ? LIMIT 1");
+        $st->execute([$key]);
+        $val = $st->fetchColumn();
+        if ($val !== false && $val !== null && $val !== '') {
+            return (string)$val;
+        }
+    } catch (Throwable $e) {
+    }
+    return $default;
+}
+
+function kp_transcript_voicemail_allowed(PDO $pdo): bool {
+    return kp_transcript_setting($pdo, 'transcript_voicemail_enabled', '1') === '1';
+}
+
+function kp_transcript_episode_allowed(PDO $pdo, int $podcastId): bool {
+    if (kp_transcript_setting($pdo, 'transcript_episodes_enabled', '1') !== '1') {
+        return false;
+    }
+    if ($podcastId <= 0) return true;
+    kp_transcript_ensure_schema($pdo);
+    try {
+        $st = $pdo->prepare("SELECT COALESCE(auto_transcript, 1) FROM podcasts WHERE id = ? LIMIT 1");
+        $st->execute([$podcastId]);
+        $v = $st->fetchColumn();
+        return $v === false ? true : ((int)$v === 1);
+    } catch (Throwable $e) {
+        return true;
+    }
 }
 
 function kp_transcript_find_whisper(): string {

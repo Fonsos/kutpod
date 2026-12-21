@@ -187,14 +187,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!in_array($update_frequency, ['daily', 'weekly', 'biweekly', 'monthly'], true)) {
       $update_frequency = null;
   }
+  require_once __DIR__ . '/../includes/transcript.php';
+  kp_transcript_ensure_schema($pdo);
+  $auto_transcript = (kp_setting('transcript_episodes_enabled', '1') === '1')
+      ? (!empty($_POST['auto_transcript']) ? 1 : 0)
+      : (int)($p['auto_transcript'] ?? 1);
 
   if ($p) {
-      $pdo->prepare("UPDATE podcasts SET title=?, slug=?, description=?, language=?, category=?, subcategory=?, author=?, publisher=?, owner_email=?, copyright=?, type=?, parental=?, fediverse_handle=?, federate=?, cover=?, banner=?, color=?, op3=?, locked=?, hidden=?, complete=?, remove_email=?, custom_tags=?, ownership_txt=?, fixed_notes=?, status=?, guid=?, feed_redirect_slug=?, location_name=?, osm_id=?, lat=?, lon=?, license=?, update_frequency=? WHERE slug=?")
-          ->execute([$title, $slug, $description, $language, $category, $subcategory, $author, $publisher, $owner_email, $copyright, $type, $parental, $fediverse_handle, $federate, $cover_url, $banner_url, $color, $op3, $locked, $hidden, $complete, $remove_email, $custom_tags, $ownership_txt, $fixed_notes, $status, $guid, $feed_redirect_slug, $location_name, $osm_id, $lat, $lon, $license, $update_frequency, $p['id']]);
+      $pdo->prepare("UPDATE podcasts SET title=?, slug=?, description=?, language=?, category=?, subcategory=?, author=?, publisher=?, owner_email=?, copyright=?, type=?, parental=?, fediverse_handle=?, federate=?, cover=?, banner=?, color=?, op3=?, locked=?, hidden=?, complete=?, remove_email=?, custom_tags=?, ownership_txt=?, fixed_notes=?, status=?, guid=?, feed_redirect_slug=?, location_name=?, osm_id=?, lat=?, lon=?, license=?, update_frequency=?, auto_transcript=? WHERE slug=?")
+          ->execute([$title, $slug, $description, $language, $category, $subcategory, $author, $publisher, $owner_email, $copyright, $type, $parental, $fediverse_handle, $federate, $cover_url, $banner_url, $color, $op3, $locked, $hidden, $complete, $remove_email, $custom_tags, $ownership_txt, $fixed_notes, $status, $guid, $feed_redirect_slug, $location_name, $osm_id, $lat, $lon, $license, $update_frequency, $auto_transcript, $p['id']]);
       $db_id = $p['db_id'];
   } else {
-      $pdo->prepare("INSERT INTO podcasts (title, slug, description, language, category, subcategory, author, publisher, owner_email, copyright, type, parental, fediverse_handle, federate, cover, banner, color, op3, locked, hidden, complete, remove_email, custom_tags, ownership_txt, fixed_notes, status, guid, feed_redirect_slug, location_name, osm_id, lat, lon, license, update_frequency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-          ->execute([$title, $slug, $description, $language, $category, $subcategory, $author, $publisher, $owner_email, $copyright, $type, $parental, $fediverse_handle, $federate, $cover_url, $banner_url, $color, $op3, $locked, $hidden, $complete, $remove_email, $custom_tags, $ownership_txt, $fixed_notes, $status, $guid, $feed_redirect_slug, $location_name, $osm_id, $lat, $lon, $license, $update_frequency]);
+      $pdo->prepare("INSERT INTO podcasts (title, slug, description, language, category, subcategory, author, publisher, owner_email, copyright, type, parental, fediverse_handle, federate, cover, banner, color, op3, locked, hidden, complete, remove_email, custom_tags, ownership_txt, fixed_notes, status, guid, feed_redirect_slug, location_name, osm_id, lat, lon, license, update_frequency, auto_transcript) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          ->execute([$title, $slug, $description, $language, $category, $subcategory, $author, $publisher, $owner_email, $copyright, $type, $parental, $fediverse_handle, $federate, $cover_url, $banner_url, $color, $op3, $locked, $hidden, $complete, $remove_email, $custom_tags, $ownership_txt, $fixed_notes, $status, $guid, $feed_redirect_slug, $location_name, $osm_id, $lat, $lon, $license, $update_frequency, $auto_transcript]);
       $db_id = (int)$pdo->lastInsertId();
   }
 
@@ -408,6 +413,9 @@ $title = $crumbLeaf;
           <div class="help"><?= __('pod_copyright_help', 'Texto de copyright tradicional visible en Apple Podcasts, Spotify y agregadores (<code>&lt;copyright&gt;</code>).') ?></div>
         </div>
         <label class="toggle-row" style="margin-top:14px"><span><strong><?= __('pod_hide_email', 'Ocultar email') ?></strong><br><span class="help"><?= __('pod_hide_email_help', 'No incluir tu dirección de email en el feed RSS público') ?></span></span><label class="toggle"><input type="checkbox" name="remove_email" <?= ($p['remove_email']??0)?'checked':'' ?>><span class="toggle-track"></span></label></label>
+        <?php if (kp_setting('transcript_episodes_enabled', '1') === '1'): ?>
+        <label class="toggle-row" style="margin-top:14px"><span><strong>Transcripción automática (Whisper)</strong><br><span class="help">Transcribir automáticamente los episodios de este podcast al subirlos o publicarlos vía API</span></span><label class="toggle"><input type="checkbox" name="auto_transcript" <?= ($p['auto_transcript'] ?? 1) ? 'checked' : '' ?>><span class="toggle-track"></span></label></label>
+        <?php endif; ?>
       </section>
 
       <?php kp_do_action('podcast_form_sections_render', $p); ?>

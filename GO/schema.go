@@ -34,6 +34,7 @@ func (s *Store) EnsureSchema() error {
 			owner_email TEXT,
 			guid TEXT,
 			op3 INTEGER NOT NULL DEFAULT 1,
+			auto_transcript INTEGER NOT NULL DEFAULT 1,
 			hidden INTEGER NOT NULL DEFAULT 0,
 			status TEXT NOT NULL DEFAULT 'published',
 			created_at TEXT NOT NULL DEFAULT ''
@@ -198,6 +199,7 @@ func (s *Store) EnsureSchema() error {
 	}
 	if s.driver == "sqlite" {
 		_, _ = s.db.Exec(`ALTER TABLE voicemail_messages ADD COLUMN transcript_text TEXT DEFAULT ''`)
+		_, _ = s.db.Exec(`ALTER TABLE podcasts ADD COLUMN auto_transcript INTEGER NOT NULL DEFAULT 1`)
 	}
 	return nil
 }

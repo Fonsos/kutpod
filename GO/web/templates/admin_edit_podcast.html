@@ -8,6 +8,7 @@
     <div style="margin-bottom:12px"><label>Idioma</label><input class="input" type="text" name="language" value="{{.Podcast.Language}}"></div>
     <div style="margin-bottom:12px"><label>Categoría</label><input class="input" type="text" name="category" value="{{.Podcast.Category}}"></div>
     <div style="margin-bottom:12px"><label><input type="checkbox" name="op3" value="1" {{if eq .Podcast.OP3 1}}checked{{end}}> Activar prefijo OP3 en RSS</label></div>
+    {{if .TranscriptEpisodesEnabled}}<div style="margin-bottom:12px"><label><input type="checkbox" name="auto_transcript" value="1" {{if eq .Podcast.AutoTranscript 1}}checked{{end}}> Transcribir automáticamente episodios (Whisper)</label></div>{{end}}
     <div style="margin-bottom:16px"><label>Descripción</label><textarea class="input" name="description" rows="4">{{.Podcast.Description}}</textarea></div>
     <div style="display:flex;gap:12px">
       <button class="btn btn-accent" type="submit">Guardar cambios</button>

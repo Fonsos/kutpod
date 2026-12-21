@@ -255,7 +255,7 @@ if ($action === 'submit') {
     if ($audioUrl !== '') {
         $upd = $pdo->prepare('UPDATE voicemail_messages SET audio_url = ? WHERE id = ?');
         $upd->execute([$audioUrl, $newId]);
-        if ($transcriptText === '') {
+        if ($transcriptText === '' && kp_transcript_voicemail_allowed($pdo)) {
             kp_transcript_enqueue($pdo, 'voicemail', $newId, $destPath);
         }
     }
