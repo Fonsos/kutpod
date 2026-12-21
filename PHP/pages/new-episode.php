@@ -320,6 +320,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Lanzar gancho para que los plugins procesen el guardado del episodio
   kp_do_action('episode_saved', (int)$episode_id, $_POST);
 
+  // Encolar transcripción automática con Whisper si el episodio tiene audio y no tiene transcript_url
+  if ($transcript_url === '' && $audio_url !== '') {
+      require_once __DIR__ . '/../includes/transcript.php';
+      if (kp_transcript_find_whisper() !== '' && kp_transcript_find_model() !== '') {
+          kp_transcript_enqueue($pdo, 'episode', (int)$episode_id, $audio_url, $p['lang'] ?? 'auto');
+      }
+  }
+
   // Plugin Video Podcasts: eliminar video si se solicitó, o guardar video maestro y encolar
   if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast')) {
       require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';

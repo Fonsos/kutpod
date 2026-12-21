@@ -49,6 +49,8 @@ func main() {
 		app.WaitDownloads(5 * time.Second)
 	}()
 
+	go app.startTranscriptWorker(ctx)
+
 	log.Printf("KutPod (Go) escuchando en http://%s (driver=%s)", cfg.ListenAddr, cfg.DBDriver)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)

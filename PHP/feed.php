@@ -506,6 +506,14 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
       }
     ?>
     <podcast:transcript url="<?= e($base . $e['transcript_url']) ?>" type="<?= $tr_type ?>"/>
+    <?php
+      if ($tr_type === 'text/vtt') {
+          $tr_json_rel = preg_replace('/\.vtt$/i', '.json', (string)$e['transcript_url']);
+          if ($tr_json_rel && is_file(__DIR__ . '/storage' . $tr_json_rel)) {
+              echo '    <podcast:transcript url="' . e($base . $tr_json_rel) . '" type="application/json"/>' . "\n";
+          }
+      }
+    ?>
     <?php endif; ?>
     <?php if (!empty($e['chapters_url'])): ?>
     <podcast:chapters url="<?= e($base . $e['chapters_url']) ?>" type="application/json+chapters"/>

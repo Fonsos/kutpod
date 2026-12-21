@@ -8,6 +8,7 @@ declare(strict_types=1);
 $rootDir = dirname(__DIR__, 2);
 require_once $rootDir . '/includes/db.php';
 require_once $rootDir . '/includes/helpers.php';
+require_once $rootDir . '/includes/transcript.php';
 require_once __DIR__ . '/voicemail.php';
 
 $action = (string)($_GET['action'] ?? $_POST['action'] ?? 'list');
@@ -133,6 +134,7 @@ if ($action === 'submit') {
     }
     $authorName = mb_substr($authorName, 0, 80);
     $durationSecs = max(0, (int)($_POST['duration_secs'] ?? 0));
+    $transcriptText = mb_substr(trim((string)($_POST['transcript_text'] ?? '')), 0, 2000);
 
     if ($episodeId <= 0) {
         http_response_code(400);
@@ -165,69 +167,74 @@ if ($action === 'submit') {
         }
     }
 
-    if (empty($_FILES['audio']) || !is_array($_FILES['audio']) || ($_FILES['audio']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+    $hasAudio = !empty($_FILES['audio']) && is_array($_FILES['audio']) && ($_FILES['audio']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
+    if (!$hasAudio && $transcriptText === '') {
         http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'No se recibió ningún archivo de audio válido.']);
+        echo json_encode(['ok' => false, 'error' => 'Envía un archivo de audio o un comentario de texto.']);
         exit;
     }
 
-    $file = $_FILES['audio'];
-    $maxBytes = 15 * 1024 * 1024; // 15 MB
-    if ((int)$file['size'] <= 0 || (int)$file['size'] > $maxBytes) {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'El archivo de audio debe pesar entre 1 byte y 15 MB.']);
-        exit;
-    }
+    $destPath = '';
+    $mimeType = 'text/plain';
+    if ($hasAudio) {
+        $file = $_FILES['audio'];
+        $maxBytes = 15 * 1024 * 1024; // 15 MB
+        if ((int)$file['size'] <= 0 || (int)$file['size'] > $maxBytes) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'El archivo de audio debe pesar entre 1 byte y 15 MB.']);
+            exit;
+        }
 
-    $origName = (string)($file['name'] ?? 'voicemail.webm');
-    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-    $allowedExt = [
-        'webm' => 'audio/webm',
-        'ogg'  => 'audio/ogg',
-        'opus' => 'audio/ogg',
-        'mp3'  => 'audio/mpeg',
-        'm4a'  => 'audio/mp4',
-        'mp4'  => 'audio/mp4',
-        'wav'  => 'audio/wav',
-    ];
-    if (!isset($allowedExt[$ext])) {
-        http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'Formato de audio no soportado. Usa webm, ogg, opus, mp3, m4a o wav.']);
-        exit;
-    }
-    $mimeType = $allowedExt[$ext];
+        $origName = (string)($file['name'] ?? 'voicemail.webm');
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        $allowedExt = [
+            'webm' => 'audio/webm',
+            'ogg'  => 'audio/ogg',
+            'opus' => 'audio/ogg',
+            'mp3'  => 'audio/mpeg',
+            'm4a'  => 'audio/mp4',
+            'mp4'  => 'audio/mp4',
+            'wav'  => 'audio/wav',
+        ];
+        if (!isset($allowedExt[$ext])) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Formato de audio no soportado. Usa webm, ogg, opus, mp3, m4a o wav.']);
+            exit;
+        }
+        $mimeType = $allowedExt[$ext];
 
-    if (!is_dir($storageDir) && !@mkdir($storageDir, 0775, true) && !is_dir($storageDir)) {
-        http_response_code(500);
-        echo json_encode(['ok' => false, 'error' => 'No se pudo crear el directorio de almacenamiento de voicemail.']);
-        exit;
-    }
+        if (!is_dir($storageDir) && !@mkdir($storageDir, 0775, true) && !is_dir($storageDir)) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'No se pudo crear el directorio de almacenamiento de voicemail.']);
+            exit;
+        }
 
-    $rand = bin2hex(random_bytes(8));
-    $filename = sprintf('vm_%d_%s.%s', $episodeId, $rand, $ext);
-    $destPath = $storageDir . '/' . $filename;
+        $rand = bin2hex(random_bytes(8));
+        $filename = sprintf('vm_%d_%s.%s', $episodeId, $rand, $ext);
+        $destPath = $storageDir . '/' . $filename;
 
-    if (!move_uploaded_file((string)$file['tmp_name'], $destPath)) {
-        http_response_code(500);
-        echo json_encode(['ok' => false, 'error' => 'Error al guardar el archivo de audio.']);
-        exit;
-    }
+        if (!move_uploaded_file((string)$file['tmp_name'], $destPath)) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'Error al guardar el archivo de audio.']);
+            exit;
+        }
 
-    // Optional server-side duration verification with ffprobe
-    $ffprobe = trim((string)@shell_exec('command -v ffprobe 2>/dev/null'));
-    if ($ffprobe !== '') {
-        $cmd = escapeshellcmd($ffprobe) . ' -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($destPath) . ' 2>/dev/null';
-        $probeOut = trim((string)@shell_exec($cmd));
-        if (is_numeric($probeOut)) {
-            $realDur = (int)ceil((float)$probeOut);
-            if ($realDur > 185) {
-                @unlink($destPath);
-                http_response_code(400);
-                echo json_encode(['ok' => false, 'error' => 'El audio supera el máximo permitido de 3 minutos.']);
-                exit;
-            }
-            if ($realDur > 0) {
-                $durationSecs = $realDur;
+        // Optional server-side duration verification with ffprobe
+        $ffprobe = trim((string)@shell_exec('command -v ffprobe 2>/dev/null'));
+        if ($ffprobe !== '') {
+            $cmd = escapeshellcmd($ffprobe) . ' -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($destPath) . ' 2>/dev/null';
+            $probeOut = trim((string)@shell_exec($cmd));
+            if (is_numeric($probeOut)) {
+                $realDur = (int)ceil((float)$probeOut);
+                if ($realDur > 185) {
+                    @unlink($destPath);
+                    http_response_code(400);
+                    echo json_encode(['ok' => false, 'error' => 'El audio supera el máximo permitido de 3 minutos.']);
+                    exit;
+                }
+                if ($realDur > 0) {
+                    $durationSecs = $realDur;
+                }
             }
         }
     }
@@ -235,18 +242,23 @@ if ($action === 'submit') {
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     if ($driver === 'pgsql') {
-        $ins = $pdo->prepare('INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id');
-        $ins->execute([$episodeId, $parentId, $authorName, '', $destPath, $durationSecs, $mimeType, $now]);
+        $ins = $pdo->prepare('INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, transcript_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id');
+        $ins->execute([$episodeId, $parentId, $authorName, '', $destPath, $durationSecs, $mimeType, $transcriptText, $now]);
         $newId = (int)$ins->fetchColumn();
     } else {
-        $ins = $pdo->prepare('INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-        $ins->execute([$episodeId, $parentId, $authorName, '', $destPath, $durationSecs, $mimeType, $now]);
+        $ins = $pdo->prepare('INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, transcript_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $ins->execute([$episodeId, $parentId, $authorName, '', $destPath, $durationSecs, $mimeType, $transcriptText, $now]);
         $newId = (int)$pdo->lastInsertId();
     }
 
-    $audioUrl = '/plugins/voicemail/api.php?action=audio&id=' . $newId;
-    $upd = $pdo->prepare('UPDATE voicemail_messages SET audio_url = ? WHERE id = ?');
-    $upd->execute([$audioUrl, $newId]);
+    $audioUrl = $hasAudio ? ('/plugins/voicemail/api.php?action=audio&id=' . $newId) : '';
+    if ($audioUrl !== '') {
+        $upd = $pdo->prepare('UPDATE voicemail_messages SET audio_url = ? WHERE id = ?');
+        $upd->execute([$audioUrl, $newId]);
+        if ($transcriptText === '') {
+            kp_transcript_enqueue($pdo, 'voicemail', $newId, $destPath);
+        }
+    }
 
     // Registrar alerta en el panel de administración
     if (function_exists('kp_alert')) {

@@ -60,8 +60,67 @@
     const replyBanner = document.getElementById('kp-vm-reply-banner');
     const replyLabel = document.getElementById('kp-vm-reply-label');
     const cancelReply = document.getElementById('kp-vm-cancel-reply');
+    const dictateBtn = document.getElementById('kp-vm-dictate-btn');
+    const dictateLabel = document.getElementById('kp-vm-dictate-label');
+    const textEl = document.getElementById('kp-vm-text');
 
     if (!recBtn || !fileEl || !sendBtn || !previewEl || !statusEl || !listEl) return;
+
+    function refreshSendState() {
+      const hasTxt = !!(textEl && textEl.value.trim());
+      sendBtn.disabled = !pendingBlob && !hasTxt;
+    }
+
+    if (textEl) {
+      textEl.addEventListener('input', refreshSendState);
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isDictating = false;
+    if (dictateBtn && textEl) {
+      dictateBtn.addEventListener('click', function () {
+        textEl.hidden = false;
+        if (!SpeechRec) {
+          textEl.focus();
+          setStatus('Tu navegador no soporta dictado directo; escribe tu comentario.', '');
+          return;
+        }
+        if (isDictating && recognition) {
+          try { recognition.stop(); } catch (e) {}
+          return;
+        }
+        recognition = new SpeechRec();
+        recognition.lang = (document.documentElement.lang || 'es').toLowerCase().startsWith('en') ? 'en-US' : 'es-ES';
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        const baseText = textEl.value ? (textEl.value.trim() + ' ') : '';
+        recognition.onstart = function () {
+          isDictating = true;
+          if (dictateLabel) dictateLabel.textContent = T.dictate_stop || 'Detener dictado';
+          setStatus(T.recording || 'Escuchando...');
+        };
+        recognition.onresult = function (ev) {
+          let tr = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            tr += ev.results[i][0].transcript;
+          }
+          textEl.value = (baseText + tr).trim();
+          refreshSendState();
+        };
+        recognition.onerror = function () {
+          isDictating = false;
+          if (dictateLabel) dictateLabel.textContent = T.dictate || 'Dictar (texto)';
+        };
+        recognition.onend = function () {
+          isDictating = false;
+          if (dictateLabel) dictateLabel.textContent = T.dictate || 'Dictar (texto)';
+          setStatus('');
+          refreshSendState();
+        };
+        try { recognition.start(); } catch (e) { textEl.focus(); }
+      });
+    }
 
     if (authorEl) {
       try {
@@ -242,7 +301,8 @@
     }
 
     sendBtn.addEventListener('click', async function () {
-      if (!pendingBlob) {
+      const cleanText = (textEl && textEl.value ? textEl.value : '').trim();
+      if (!pendingBlob && !cleanText) {
         setStatus(T.err_empty || 'Record or choose an audio file first.', 'is-error');
         return;
       }
@@ -255,24 +315,26 @@
       fd.append('author_name', cleanAuthor);
       try { if (cleanAuthor) localStorage.setItem('kp_vm_author', cleanAuthor); } catch (e) {}
       fd.append('duration_secs', String(pendingDur));
-      fd.append('audio', pendingBlob, pendingName);
+      if (cleanText) fd.append('transcript_text', cleanText);
+      if (pendingBlob) fd.append('audio', pendingBlob, pendingName);
 
       try {
         const res = await fetch(API + '?action=submit', { method: 'POST', body: fd });
         const data = await res.json();
         if (!res.ok || !data.ok) {
           setStatus((data && data.error) ? data.error : 'Error', 'is-error');
-          sendBtn.disabled = false;
+          refreshSendState();
           return;
         }
         resetMedia();
+        if (textEl) { textEl.value = ''; textEl.hidden = true; }
         parentId = null;
         if (replyBanner) replyBanner.hidden = true;
         setStatus(T.sent || 'Mensaje enviado!', 'is-ok');
         loadMessages();
       } catch (err) {
-        setStatus('Error de red al enviar el audio.', 'is-error');
-        sendBtn.disabled = false;
+        setStatus('Error de red al enviar el mensaje.', 'is-error');
+        refreshSendState();
       }
     });
 
@@ -294,48 +356,57 @@
       head.appendChild(meta);
       wrap.appendChild(head);
 
-      const audioUrl = m.audio_url || (API + '?action=audio&id=' + encodeURIComponent(m.id));
-      const durHint = parseInt(m.duration_secs, 10) || 0;
-      const playerBox = document.createElement('div');
-      playerBox.className = 'kp-mini-player';
-      const pBtn = document.createElement('button');
-      pBtn.type = 'button';
-      pBtn.className = 'kp-mp-play';
-      pBtn.textContent = '▶';
-      const scrub = document.createElement('div');
-      scrub.className = 'kp-mp-scrub';
-      const fill = document.createElement('div');
-      fill.className = 'kp-mp-fill';
-      scrub.appendChild(fill);
-      const tSpan = document.createElement('span');
-      tSpan.className = 'kp-mp-time';
-      tSpan.textContent = '00:00' + (durHint ? ' / ' + fmt(durHint) : '');
-      const audio = document.createElement('audio');
-      audio.preload = 'none';
-      audio.src = audioUrl;
-      pBtn.addEventListener('click', function () {
-        if (audio.paused) { pauseAllPlayback(); audio.play().catch(function () {}); }
-        else { audio.pause(); }
-      });
-      audio.addEventListener('play', function () { pBtn.textContent = '❚❚'; });
-      audio.addEventListener('pause', function () { pBtn.textContent = '▶'; });
-      audio.addEventListener('ended', function () { pBtn.textContent = '▶'; fill.style.width = '0%'; });
-      audio.addEventListener('timeupdate', function () {
-        const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (durHint || 1);
-        const c = audio.currentTime || 0;
-        fill.style.width = Math.min(100, (c / d) * 100) + '%';
-        tSpan.textContent = fmt(Math.floor(c)) + ' / ' + fmt(Math.floor(d));
-      });
-      scrub.addEventListener('click', function (ev) {
-        const r = scrub.getBoundingClientRect();
-        const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : durHint;
-        if (d > 0) audio.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * d;
-      });
-      playerBox.appendChild(pBtn);
-      playerBox.appendChild(scrub);
-      playerBox.appendChild(tSpan);
-      wrap.appendChild(playerBox);
-      wrap.appendChild(audio);
+      if (m.audio_url) {
+        const audioUrl = m.audio_url;
+        const durHint = parseInt(m.duration_secs, 10) || 0;
+        const playerBox = document.createElement('div');
+        playerBox.className = 'kp-mini-player';
+        const pBtn = document.createElement('button');
+        pBtn.type = 'button';
+        pBtn.className = 'kp-mp-play';
+        pBtn.textContent = '▶';
+        const scrub = document.createElement('div');
+        scrub.className = 'kp-mp-scrub';
+        const fill = document.createElement('div');
+        fill.className = 'kp-mp-fill';
+        scrub.appendChild(fill);
+        const tSpan = document.createElement('span');
+        tSpan.className = 'kp-mp-time';
+        tSpan.textContent = '00:00' + (durHint ? ' / ' + fmt(durHint) : '');
+        const audio = document.createElement('audio');
+        audio.preload = 'none';
+        audio.src = audioUrl;
+        pBtn.addEventListener('click', function () {
+          if (audio.paused) { pauseAllPlayback(); audio.play().catch(function () {}); }
+          else { audio.pause(); }
+        });
+        audio.addEventListener('play', function () { pBtn.textContent = '❚❚'; });
+        audio.addEventListener('pause', function () { pBtn.textContent = '▶'; });
+        audio.addEventListener('ended', function () { pBtn.textContent = '▶'; fill.style.width = '0%'; });
+        audio.addEventListener('timeupdate', function () {
+          const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (durHint || 1);
+          const c = audio.currentTime || 0;
+          fill.style.width = Math.min(100, (c / d) * 100) + '%';
+          tSpan.textContent = fmt(Math.floor(c)) + ' / ' + fmt(Math.floor(d));
+        });
+        scrub.addEventListener('click', function (ev) {
+          const r = scrub.getBoundingClientRect();
+          const d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : durHint;
+          if (d > 0) audio.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * d;
+        });
+        playerBox.appendChild(pBtn);
+        playerBox.appendChild(scrub);
+        playerBox.appendChild(tSpan);
+        wrap.appendChild(playerBox);
+        wrap.appendChild(audio);
+      }
+
+      if (m.transcript_text && String(m.transcript_text).trim()) {
+        const bq = document.createElement('blockquote');
+        bq.className = 'kp-vm-transcript';
+        bq.textContent = String(m.transcript_text).trim();
+        wrap.appendChild(bq);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'kp-vm-item-actions';

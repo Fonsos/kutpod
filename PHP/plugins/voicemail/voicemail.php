@@ -15,8 +15,15 @@ function vm_ensure_schema(PDO $pdo): void {
         audio_path TEXT NOT NULL,
         duration_secs INTEGER NOT NULL DEFAULT 0,
         mime_type TEXT NOT NULL DEFAULT 'audio/webm',
+        transcript_text TEXT DEFAULT '',
         created_at TEXT NOT NULL DEFAULT ''
     )");
+    if ($driver === 'sqlite') {
+        $cols = $pdo->query("PRAGMA table_info(voicemail_messages)")->fetchAll(PDO::FETCH_COLUMN, 1);
+        if (!in_array('transcript_text', $cols, true)) {
+            $pdo->exec("ALTER TABLE voicemail_messages ADD COLUMN transcript_text TEXT DEFAULT ''");
+        }
+    }
 }
 
 function vm_list_tree(PDO $pdo, int $episodeId): array {
@@ -89,6 +96,9 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
         'record'      => $isEn ? 'Record' : 'Grabar',
         'stop'        => $isEn ? 'Stop' : 'Detener',
         'upload'      => $isEn ? 'Upload audio' : 'Subir audio',
+        'dictate'     => $isEn ? 'Dictate (text)' : 'Dictar (texto)',
+        'dictate_stop'=> $isEn ? 'Stop dictating' : 'Detener dictado',
+        'text_ph'     => $isEn ? 'Dictate or write your comment...' : 'Dicta o escribe tu comentario...',
         'send'        => $isEn ? 'Send message' : 'Enviar mensaje',
         'cancel'      => $isEn ? 'Cancel' : 'Cancelar',
         'reply'       => $isEn ? 'Reply' : 'Responder',
@@ -149,10 +159,16 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
             <input type="file" id="kp-vm-file" accept="audio/*" hidden>
           </label>
 
+          <button type="button" id="kp-vm-dictate-btn" class="kp-vm-btn kp-vm-btn-secondary">
+            <span>🗣️</span>
+            <span id="kp-vm-dictate-label"><?= htmlspecialchars($t['dictate'], ENT_QUOTES, 'UTF-8') ?></span>
+          </button>
+
           <span id="kp-vm-timer" class="kp-vm-timer" hidden>00:00 / 03:00</span>
           <button type="button" id="kp-vm-send-btn" class="kp-vm-btn kp-vm-btn-send" disabled><?= htmlspecialchars($t['send'], ENT_QUOTES, 'UTF-8') ?></button>
         </div>
 
+        <textarea id="kp-vm-text" class="kp-vm-input" rows="2" maxlength="2000" placeholder="<?= htmlspecialchars($t['text_ph'], ENT_QUOTES, 'UTF-8') ?>" style="resize:vertical" hidden></textarea>
         <audio id="kp-vm-preview" class="kp-vm-preview" controls hidden></audio>
         <div id="kp-vm-status" class="kp-vm-status" role="status" aria-live="polite"></div>
       </div>
@@ -251,6 +267,16 @@ function vm_render_widget(int $episodeId, ?PDO $pdo = null): string {
         font-size: 11.5px;
         color: var(--pub-muted, #7b7984);
         white-space: nowrap;
+      }
+      .kp-vm-transcript {
+        margin: 8px 0 0;
+        padding: 8px 12px;
+        border-left: 3px solid var(--accent, #ea580c);
+        background: var(--pub-bg, #faf8f4);
+        border-radius: 0 8px 8px 0;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: var(--pub-text-2, #3d3c47);
       }
       .kp-vm-link-btn {
         background: none;

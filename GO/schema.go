@@ -163,7 +163,19 @@ func (s *Store) EnsureSchema() error {
 			audio_path TEXT NOT NULL,
 			duration_secs INTEGER NOT NULL DEFAULT 0,
 			mime_type TEXT NOT NULL DEFAULT 'audio/webm',
+			transcript_text TEXT DEFAULT '',
 			created_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS transcript_jobs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			target_type TEXT NOT NULL,
+			target_id INTEGER NOT NULL,
+			source_path TEXT NOT NULL,
+			language TEXT NOT NULL DEFAULT 'auto',
+			status TEXT NOT NULL DEFAULT 'pending',
+			error_log TEXT,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`,
 	}
 
@@ -183,6 +195,9 @@ func (s *Store) EnsureSchema() error {
 		if _, err := s.db.Exec(q); err != nil {
 			return fmt.Errorf("schema (%s): %w", s.driver, err)
 		}
+	}
+	if s.driver == "sqlite" {
+		_, _ = s.db.Exec(`ALTER TABLE voicemail_messages ADD COLUMN transcript_text TEXT DEFAULT ''`)
 	}
 	return nil
 }

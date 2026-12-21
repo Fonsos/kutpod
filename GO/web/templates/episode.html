@@ -203,9 +203,11 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <button type="button" id="kp-vm-rec" class="pub-btn" style="padding:8px 14px;font-size:13px">🎙 Grabar audio</button>
+        <button type="button" id="kp-vm-dictate" class="pub-btn" style="padding:8px 14px;font-size:13px">🗣️ Dictar (texto)</button>
         <span id="kp-vm-timer" style="font-family:monospace;font-size:13px;color:#94a3b8">00:00 / 03:00</span>
         <button type="submit" class="pub-btn pub-btn-primary" style="margin-left:auto;padding:8px 16px;font-size:13px">Enviar mensaje</button>
       </div>
+      <textarea id="kp-vm-text" name="transcript_text" rows="2" maxlength="2000" placeholder="Dicta o escribe tu comentario..." style="display:none;width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.25);background:#0f172a;color:#f8fafc;resize:vertical"></textarea>
       <div id="kp-vm-status" style="font-size:13px;color:#94a3b8"></div>
     </form>
     <div id="kp-vm-list" style="display:grid;gap:12px"></div>
@@ -219,8 +221,33 @@
     var parentInp = document.getElementById('kp-vm-parent');
     var chip = document.getElementById('kp-vm-reply-chip');
     var recBtn = document.getElementById('kp-vm-rec');
+    var dictateBtn = document.getElementById('kp-vm-dictate');
+    var textEl = document.getElementById('kp-vm-text');
     var timerEl = document.getElementById('kp-vm-timer');
     var mediaRec, chunks = [], recBlob = null, recSec = 0, recInt = null;
+    var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var recognition = null, isDictating = false;
+    if (dictateBtn && textEl) {
+      dictateBtn.addEventListener('click', function(){
+        textEl.style.display = 'block';
+        if (!SpeechRec) { textEl.focus(); statusEl.textContent = 'Tu navegador no soporta dictado directo; escribe tu comentario.'; return; }
+        if (isDictating && recognition) { try { recognition.stop(); } catch (e) {} return; }
+        recognition = new SpeechRec();
+        recognition.lang = 'es-ES';
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        var baseText = textEl.value ? (textEl.value.trim() + ' ') : '';
+        recognition.onstart = function(){ isDictating = true; dictateBtn.textContent = '⏹ Detener dictado'; statusEl.textContent = 'Escuchando...'; };
+        recognition.onresult = function(ev){
+          var tr = '';
+          for (var i = 0; i < ev.results.length; i++) tr += ev.results[i][0].transcript;
+          textEl.value = (baseText + tr).trim();
+        };
+        recognition.onerror = function(){ isDictating = false; dictateBtn.textContent = '🗣️ Dictar (texto)'; };
+        recognition.onend = function(){ isDictating = false; dictateBtn.textContent = '🗣️ Dictar (texto)'; statusEl.textContent = ''; };
+        try { recognition.start(); } catch (e) { textEl.focus(); }
+      });
+    }
 
     function fmt(s){ var m = Math.floor(s/60), r = s%60; return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
     function esc(s){ var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
@@ -231,12 +258,17 @@
       var prefix = depth ? '↳ ' : '';
       var h = '<div style="'+pad+'background:rgba(30,41,59,0.5);border-radius:12px;padding:12px">';
       h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>'+prefix+esc(author)+'</strong><span style="font-size:12px;color:#94a3b8">'+fmt(m.duration_secs||0)+'</span></div>';
-      var dur = parseInt(m.duration_secs||0,10)||0;
-      h += '<div class="kp-go-mp" data-dur="'+dur+'" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2)">'+
-        '<button type="button" class="kp-go-mp-play" style="width:32px;height:32px;border-radius:50%;border:0;background:var(--accent,#ea580c);color:#fff;cursor:pointer;flex-shrink:0;font-size:12px">▶</button>'+
-        '<div class="kp-go-mp-scrub" style="flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,0.25);cursor:pointer;overflow:hidden"><div class="kp-go-mp-fill" style="height:100%;width:0%;background:var(--accent,#ea580c)"></div></div>'+
-        '<span class="kp-go-mp-tm" style="font-family:monospace;font-size:11.5px;color:#94a3b8;white-space:nowrap">00:00 / '+fmt(dur)+'</span>'+
-        '<audio preload="none" src="'+esc(m.audio_url)+'"></audio></div>';
+      if (m.audio_url) {
+        var dur = parseInt(m.duration_secs||0,10)||0;
+        h += '<div class="kp-go-mp" data-dur="'+dur+'" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2)">'+
+          '<button type="button" class="kp-go-mp-play" style="width:32px;height:32px;border-radius:50%;border:0;background:var(--accent,#ea580c);color:#fff;cursor:pointer;flex-shrink:0;font-size:12px">▶</button>'+
+          '<div class="kp-go-mp-scrub" style="flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,0.25);cursor:pointer;overflow:hidden"><div class="kp-go-mp-fill" style="height:100%;width:0%;background:var(--accent,#ea580c)"></div></div>'+
+          '<span class="kp-go-mp-tm" style="font-family:monospace;font-size:11.5px;color:#94a3b8;white-space:nowrap">00:00 / '+fmt(dur)+'</span>'+
+          '<audio preload="none" src="'+esc(m.audio_url)+'"></audio></div>';
+      }
+      if (m.transcript_text && String(m.transcript_text).trim()) {
+        h += '<blockquote style="margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--accent,#ea580c);background:rgba(15,23,42,0.4);border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.5;color:#cbd5e1">'+esc(String(m.transcript_text).trim())+'</blockquote>';
+      }
       h += '<button type="button" data-reply="'+m.id+'" data-author="'+esc(author)+'" style="margin-top:6px;background:none;border:0;color:#818cf8;cursor:pointer;font-size:12px;padding:0">Responder</button>';
       if (m.replies && m.replies.length) {
         h += '<div style="margin-top:10px;display:grid;gap:8px">' + m.replies.map(function(c){ return renderNode(c, depth+1); }).join('') + '</div>';

@@ -7,6 +7,8 @@ import (
 	"encoding/xml"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -176,7 +178,23 @@ func (app *App) handleFeed(w http.ResponseWriter, r *http.Request, slug string) 
 			sb.WriteString(fmt.Sprintf("      <podcast:episode>%d</podcast:episode>\n", ep.Number))
 		}
 		if ep.TranscriptURL != "" {
-			sb.WriteString(`      <podcast:transcript url="` + xmlEsc(ep.TranscriptURL) + `" type="text/vtt"/>` + "\n")
+			trURL := ep.TranscriptURL
+			if strings.HasPrefix(trURL, "/") {
+				trURL = base + trURL
+			}
+			trType := "text/vtt"
+			if strings.HasSuffix(strings.ToLower(trURL), ".json") {
+				trType = "application/json"
+			} else if strings.HasSuffix(strings.ToLower(trURL), ".srt") {
+				trType = "application/x-subrip"
+			}
+			sb.WriteString(`      <podcast:transcript url="` + xmlEsc(trURL) + `" type="` + trType + `"/>` + "\n")
+			if trType == "text/vtt" && strings.HasPrefix(ep.TranscriptURL, "/") {
+				jsonRel := strings.TrimSuffix(ep.TranscriptURL, ".vtt") + ".json"
+				if _, err := os.Stat(filepath.Join(app.cfg.DataDir, "storage", jsonRel)); err == nil {
+					sb.WriteString(`      <podcast:transcript url="` + xmlEsc(base+jsonRel) + `" type="application/json"/>` + "\n")
+				}
+			}
 		}
 		if ep.ChaptersURL != "" {
 			sb.WriteString(`      <podcast:chapters url="` + xmlEsc(ep.ChaptersURL) + `" type="application/json+chapters"/>` + "\n")

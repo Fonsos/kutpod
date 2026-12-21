@@ -204,6 +204,9 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if epID > 0 {
+					if audioURL != "" {
+						app.enqueueTranscriptJob("episode", epID, audioURL, "auto")
+					}
 					incVideoRSS := r.FormValue("include_video_in_rss") == "1"
 					if vf, vhdr, verr := r.FormFile("video"); verr == nil {
 						defer vf.Close()

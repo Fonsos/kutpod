@@ -20,21 +20,22 @@ const (
 )
 
 type VoicemailMessage struct {
-	ID           int64               `json:"id"`
-	EpisodeID    int64               `json:"episode_id"`
-	ParentID     *int64              `json:"parent_id,omitempty"`
-	AuthorName   string              `json:"author_name"`
-	AudioURL     string              `json:"audio_url"`
-	AudioPath    string              `json:"-"`
-	DurationSecs int                 `json:"duration_secs"`
-	MIMEType     string              `json:"mime_type"`
-	CreatedAt    string              `json:"created_at"`
-	Replies      []*VoicemailMessage `json:"replies"`
+	ID             int64               `json:"id"`
+	EpisodeID      int64               `json:"episode_id"`
+	ParentID       *int64              `json:"parent_id,omitempty"`
+	AuthorName     string              `json:"author_name"`
+	AudioURL       string              `json:"audio_url"`
+	AudioPath      string              `json:"-"`
+	DurationSecs   int                 `json:"duration_secs"`
+	MIMEType       string              `json:"mime_type"`
+	TranscriptText string              `json:"transcript_text"`
+	CreatedAt      string              `json:"created_at"`
+	Replies        []*VoicemailMessage `json:"replies"`
 }
 
 func (s *Store) ListVoicemailTree(episodeID int64) ([]*VoicemailMessage, error) {
 	rows, err := s.db.Query(s.rebind(`
-		SELECT id, episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, created_at
+		SELECT id, episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, COALESCE(transcript_text,''), created_at
 		FROM voicemail_messages
 		WHERE episode_id = ?
 		ORDER BY id ASC`), episodeID)
@@ -48,7 +49,7 @@ func (s *Store) ListVoicemailTree(episodeID int64) ([]*VoicemailMessage, error) 
 	for rows.Next() {
 		m := &VoicemailMessage{Replies: []*VoicemailMessage{}}
 		var pid *int64
-		if err := rows.Scan(&m.ID, &m.EpisodeID, &pid, &m.AuthorName, &m.AudioURL, &m.AudioPath, &m.DurationSecs, &m.MIMEType, &m.CreatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.EpisodeID, &pid, &m.AuthorName, &m.AudioURL, &m.AudioPath, &m.DurationSecs, &m.MIMEType, &m.TranscriptText, &m.CreatedAt); err != nil {
 			continue
 		}
 		m.ParentID = pid
@@ -164,84 +165,98 @@ func (app *App) handleVoicemailSubmit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "La duración máxima del mensaje de voz es de 3 minutos (180 segundos)"})
 		return
 	}
+	transcriptText := strings.TrimSpace(r.FormValue("transcript_text"))
+	if len(transcriptText) > 2000 {
+		transcriptText = transcriptText[:2000]
+	}
 
+	var audioURL, dest, mimeType string
 	file, hdr, err := r.FormFile("audio")
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Adjunta o graba un audio"})
+	hasAudio := err == nil && file != nil
+	if !hasAudio && transcriptText == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Adjunta un audio o escribe/dicta un mensaje"})
 		return
 	}
-	defer file.Close()
-
-	ext := strings.ToLower(filepath.Ext(hdr.Filename))
-	mimeType := "audio/webm"
-	switch ext {
-	case ".webm":
+	if hasAudio {
+		defer file.Close()
+		ext := strings.ToLower(filepath.Ext(hdr.Filename))
 		mimeType = "audio/webm"
-	case ".ogg", ".opus":
-		mimeType = "audio/ogg"
-	case ".mp3":
-		mimeType = "audio/mpeg"
-	case ".m4a", ".mp4":
-		mimeType = "audio/mp4"
-	case ".wav":
-		mimeType = "audio/wav"
-	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Formato de audio no permitido (usa webm, ogg, mp3, m4a o wav)"})
-		return
-	}
-
-	vmDir := filepath.Join(app.cfg.DataDir, "storage", "voicemail")
-	if err := os.MkdirAll(vmDir, 0o755); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-	fname := fmt.Sprintf("vm_ep%d_%d%s", epID, time.Now().UnixNano(), ext)
-	dest := filepath.Join(vmDir, fname)
-	out, err := os.Create(dest)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-	n, err := io.Copy(out, io.LimitReader(file, voicemailMaxBytes+1))
-	_ = out.Close()
-	if err != nil || n > voicemailMaxBytes {
-		_ = os.Remove(dest)
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Audio demasiado grande (máximo 15 MB)"})
-		return
-	}
-
-	// Validate real duration with ffprobe if installed
-	if pr, pErr := probeMediaFile(dest); pErr == nil && pr.Duration > 0 {
-		if pr.Duration > voicemailMaxDurationSecs+2 {
-			_ = os.Remove(dest)
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "El audio supera el límite máximo de 3 minutos (180 segundos)"})
+		switch ext {
+		case ".webm":
+			mimeType = "audio/webm"
+		case ".ogg", ".opus":
+			mimeType = "audio/ogg"
+		case ".mp3":
+			mimeType = "audio/mpeg"
+		case ".m4a", ".mp4":
+			mimeType = "audio/mp4"
+		case ".wav":
+			mimeType = "audio/wav"
+		default:
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Formato de audio no permitido (usa webm, ogg, mp3, m4a o wav)"})
 			return
 		}
-		durSecs = pr.Duration
+
+		vmDir := filepath.Join(app.cfg.DataDir, "storage", "voicemail")
+		if err := os.MkdirAll(vmDir, 0o755); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		fname := fmt.Sprintf("vm_ep%d_%d%s", epID, time.Now().UnixNano(), ext)
+		dest = filepath.Join(vmDir, fname)
+		out, err := os.Create(dest)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		n, err := io.Copy(out, io.LimitReader(file, voicemailMaxBytes+1))
+		_ = out.Close()
+		if err != nil || n > voicemailMaxBytes {
+			_ = os.Remove(dest)
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Audio demasiado grande (máximo 15 MB)"})
+			return
+		}
+
+		// Validate real duration with ffprobe if installed
+		if pr, pErr := probeMediaFile(dest); pErr == nil && pr.Duration > 0 {
+			if pr.Duration > voicemailMaxDurationSecs+2 {
+				_ = os.Remove(dest)
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "El audio supera el límite máximo de 3 minutos (180 segundos)"})
+				return
+			}
+			durSecs = pr.Duration
+		}
+		audioURL = "/storage/voicemail/" + fname
+	} else {
+		mimeType = "text/plain"
 	}
 
-	audioURL := "/storage/voicemail/" + fname
 	now := time.Now().UTC().Format("2006-01-02 15:04:05")
 	var id int64
 	if app.store.driver == "pgsql" {
 		err = app.store.db.QueryRow(app.store.rebind(`
-			INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
-			epID, parentID, author, audioURL, dest, durSecs, mimeType, now).Scan(&id)
+			INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, transcript_text, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
+			epID, parentID, author, audioURL, dest, durSecs, mimeType, transcriptText, now).Scan(&id)
 	} else {
 		res, iErr := app.store.db.Exec(app.store.rebind(`
-			INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-			epID, parentID, author, audioURL, dest, durSecs, mimeType, now)
+			INSERT INTO voicemail_messages (episode_id, parent_id, author_name, audio_url, audio_path, duration_secs, mime_type, transcript_text, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			epID, parentID, author, audioURL, dest, durSecs, mimeType, transcriptText, now)
 		err = iErr
 		if res != nil {
 			id, _ = res.LastInsertId()
 		}
 	}
 	if err != nil {
-		_ = os.Remove(dest)
+		if dest != "" {
+			_ = os.Remove(dest)
+		}
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
+	}
+	if id > 0 && hasAudio && transcriptText == "" {
+		app.enqueueTranscriptJob("voicemail", id, dest, "auto")
 	}
 	var epTitle string
 	_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(title,'') FROM episodes WHERE id = ? LIMIT 1`), epID).Scan(&epTitle)
