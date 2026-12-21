@@ -51,7 +51,7 @@ func (app *App) handleClipsList(w http.ResponseWriter, r *http.Request) {
 	if clips == nil {
 		clips = []EpisodeClip{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "clips": clips})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "clips": clips, "is_admin": app.store.CurrentAdminUser(r) != nil})
 }
 
 func (app *App) handleClipsCreate(w http.ResponseWriter, r *http.Request) {
@@ -200,15 +200,15 @@ func (app *App) handleClipAudio(w http.ResponseWriter, r *http.Request, id int64
 }
 
 func (app *App) handleClipPage(w http.ResponseWriter, r *http.Request, id int64) {
-	var title, audioURL, epSlug, epTitle, epCover, podSlug, podTitle, podCover string
+	var title, audioURL, epSlug, epTitle, epCover, podSlug, podTitle, podCover, podColor string
 	var dur int
 	err := app.store.db.QueryRow(app.store.rebind(`
 		SELECT COALESCE(c.title,''), COALESCE(c.audio_url,''), COALESCE(c.duration_secs,0),
-		       e.slug, e.title, COALESCE(e.cover,''), p.slug, p.title, COALESCE(p.cover,'')
+		       e.slug, e.title, COALESCE(e.cover,''), p.slug, p.title, COALESCE(p.cover,''), COALESCE(p.color,'#ff5f7e')
 		FROM episode_clips c
 		JOIN episodes e ON e.id = c.episode_id
 		JOIN podcasts p ON p.id = e.podcast_id
-		WHERE c.id = ? LIMIT 1`), id).Scan(&title, &audioURL, &dur, &epSlug, &epTitle, &epCover, &podSlug, &podTitle, &podCover)
+		WHERE c.id = ? LIMIT 1`), id).Scan(&title, &audioURL, &dur, &epSlug, &epTitle, &epCover, &podSlug, &podTitle, &podCover, &podColor)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -217,7 +217,16 @@ func (app *App) handleClipPage(w http.ResponseWriter, r *http.Request, id int64)
 	if cover == "" {
 		cover = podCover
 	}
+	if podColor == "" {
+		podColor = "#ff5f7e"
+	}
 	epHref := "/@" + podSlug + "/" + epSlug
+	durFmt := fmt.Sprintf("%d:%02d", dur/60, dur%60)
+	isEmbed := r.URL.Query().Get("embed") == "1"
+	if isEmbed {
+		w.Header().Del("X-Frame-Options")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors *")
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>%s · %s</title>
@@ -225,19 +234,82 @@ func (app *App) handleClipPage(w http.ResponseWriter, r *http.Request, id int64)
 <meta property="og:description" content="%s · %s (%ds)">
 <meta property="og:image" content="%s">
 <meta property="og:audio" content="%s">
-</head><body style="margin:0;padding:40px 16px;font-family:system-ui;background:#0f172a;color:#f8fafc">
-<div style="max-width:600px;margin:0 auto;background:#1e293b;border-radius:16px;padding:24px;border:1px solid rgba(148,163,184,0.2)">
-<div style="font-size:12px;color:#94a3b8;text-transform:uppercase">%s · Clip (%ds)</div>
-<h1 style="margin:6px 0 4px;font-size:20px">%s</h1>
-<div style="font-size:13px;color:#cbd5e1;margin-bottom:16px">%s</div>
-<audio controls autoplay src="%s" style="width:100%%;margin-bottom:16px"></audio>
-<div style="display:flex;gap:10px;flex-wrap:wrap">
-<a href="%s" style="padding:8px 14px;border-radius:8px;background:#ea580c;color:#fff;text-decoration:none;font-size:13px;font-weight:600">Escuchar episodio completo</a>
-<a href="%s" download style="padding:8px 14px;border-radius:8px;border:1px solid #475569;color:#f8fafc;text-decoration:none;font-size:13px">Descargar MP3</a>
-</div></div></body></html>`,
+<style>
+:root{--accent:%s;--bg:#0f172a;--text:#f8fafc;--muted:#94a3b8;--border:rgba(148,163,184,0.2)}
+*{box-sizing:border-box}body{margin:0;padding:%s;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:%s;color:var(--text)}
+.card{max-width:680px;margin:0 auto;background:#1e293b;border:1px solid var(--border);border-radius:16px;padding:16px 18px}
+.row{display:flex;align-items:center;gap:16px}.cov{width:92px;height:92px;border-radius:12px;object-fit:cover;flex-shrink:0}
+.eyebrow{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent)}.ttl{font-size:16px;font-weight:700;margin:2px 0}.sub{font-size:12.5px;color:var(--muted)}
+.bar{display:flex;align-items:center;gap:12px;margin-top:10px}
+.play{width:40px;height:40px;border-radius:50%%;border:0;background:var(--accent);color:#fff;cursor:pointer;flex-shrink:0}
+.scrub{flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,0.28);cursor:pointer;overflow:hidden}.fill{height:100%%;width:0%%;background:var(--accent)}
+.tm{font-family:monospace;font-size:12px;color:var(--muted);white-space:nowrap}
+</style></head><body>
+<div class="card"><div class="row">%s<div style="flex:1;min-width:0"><div class="eyebrow">%s · CLIP</div><div class="ttl">%s</div><div class="sub">%s</div>
+<div class="bar"><button type="button" class="play" id="b">▶</button><div class="scrub" id="sc"><div class="fill" id="fl"></div></div><span class="tm" id="tm">0:00 / %s</span></div>
+</div></div>%s</div>
+<audio id="a" preload="metadata" src="%s"></audio>
+<script>(function(){var a=document.getElementById('a'),b=document.getElementById('b'),sc=document.getElementById('sc'),fl=document.getElementById('fl'),tm=document.getElementById('tm'),D=%d;function f(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%%60).padStart(2,'0');}b.onclick=function(){if(a.paused)a.play();else a.pause();};a.onplay=function(){b.textContent='❚❚';};a.onpause=a.onended=function(){b.textContent='▶';};a.ontimeupdate=function(){var d=a.duration||D||1,c=a.currentTime||0;fl.style.width=Math.min(100,(c/d)*100)+'%%';tm.textContent=f(c)+' / '+f(d);};sc.onclick=function(e){var r=sc.getBoundingClientRect(),d=a.duration||D||0;if(d>0)a.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*d;};})();</script>
+</body></html>`,
 		html.EscapeString(title), html.EscapeString(podTitle),
 		html.EscapeString(title), html.EscapeString(podTitle), html.EscapeString(epTitle), dur,
 		html.EscapeString(cover), html.EscapeString(audioURL),
-		html.EscapeString(podTitle), dur, html.EscapeString(title), html.EscapeString(epTitle),
-		html.EscapeString(audioURL), html.EscapeString(epHref), html.EscapeString(audioURL))
+		html.EscapeString(podColor),
+		func() string { if isEmbed { return "0" }; return "32px 16px" }(),
+		func() string { if isEmbed { return "transparent" }; return "#0f172a" }(),
+		func() string { if cover == "" { return "" }; return `<img class="cov" src="` + html.EscapeString(cover) + `" alt="">` }(),
+		html.EscapeString(podTitle), html.EscapeString(title), html.EscapeString(epTitle), html.EscapeString(durFmt),
+		func() string {
+			if isEmbed { return "" }
+			return fmt.Sprintf(`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)"><a href="%s" style="padding:8px 14px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px;font-weight:600">Escuchar episodio completo</a><a href="%s" download style="padding:8px 14px;border-radius:8px;border:1px solid var(--border);color:#f8fafc;text-decoration:none;font-size:13px">Descargar MP3</a></div>`, html.EscapeString(epHref), html.EscapeString(audioURL))
+		}(),
+		html.EscapeString(audioURL), dur)
+}
+
+func (app *App) handleAdminClips(w http.ResponseWriter, r *http.Request, user *User) {
+	if r.Method == http.MethodPost {
+		_ = r.ParseForm()
+		act := r.FormValue("clip_action")
+		id, _ := strconv.ParseInt(r.FormValue("id"), 10, 64)
+		if id > 0 && act == "delete" {
+			var p string
+			_ = app.store.db.QueryRow(app.store.rebind(`SELECT COALESCE(audio_path,'') FROM episode_clips WHERE id = ? LIMIT 1`), id).Scan(&p)
+			if p != "" {
+				_ = os.Remove(p)
+			}
+			_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM episode_clips WHERE id = ?`), id)
+			http.Redirect(w, r, "/admin/clips?deleted=1", http.StatusSeeOther)
+			return
+		}
+		if id > 0 && act == "edit" {
+			t := strings.TrimSpace(r.FormValue("title"))
+			if len(t) > 100 {
+				t = t[:100]
+			}
+			if t != "" {
+				_, _ = app.store.db.Exec(app.store.rebind(`UPDATE episode_clips SET title = ? WHERE id = ?`), t, id)
+			}
+			http.Redirect(w, r, "/admin/clips?saved=1", http.StatusSeeOther)
+			return
+		}
+	}
+	rows, _ := app.store.db.Query(`SELECT c.id, c.episode_id, COALESCE(c.title,''), c.start_sec, c.end_sec, c.duration_secs, COALESCE(c.audio_url,''), COALESCE(e.title,'') FROM episode_clips c LEFT JOIN episodes e ON e.id = c.episode_id ORDER BY c.id DESC`)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	var b strings.Builder
+	b.WriteString(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Clips — Admin</title><link rel="stylesheet" href="/assets/styles.css"></head><body style="padding:2rem;background:#0b0f19;color:#f1f5f9;font-family:system-ui"><div style="max-width:980px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem"><h1>Clips de Audio</h1><a href="/admin" style="color:#818cf8">← Volver al panel</a></div>`)
+	b.WriteString(`<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid #1e293b;text-align:left"><th>ID</th><th>Episodio</th><th>Título</th><th>Rango</th><th>Audio</th><th></th></tr></thead><tbody>`)
+	if rows != nil {
+		defer rows.Close()
+		for rows.Next() {
+			var id, epID int64
+			var s, e, dur int
+			var title, aURL, epTitle string
+			if rows.Scan(&id, &epID, &title, &s, &e, &dur, &aURL, &epTitle) == nil {
+				b.WriteString(fmt.Sprintf(`<tr style="border-bottom:1px solid #1e293b"><td style="padding:8px">#%d</td><td style="padding:8px">%s</td><td style="padding:8px"><form method="POST" style="display:flex;gap:6px;margin:0"><input type="hidden" name="clip_action" value="edit"><input type="hidden" name="id" value="%d"><input name="title" value="%s" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc"><button type="submit" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer">Guardar</button></form></td><td style="padding:8px">%02d:%02d–%02d:%02d (%ds)</td><td style="padding:8px"><audio controls preload="none" src="%s" style="height:32px"></audio></td><td style="padding:8px"><a href="/clip/%d" target="_blank" style="color:#818cf8;margin-right:8px">Ver</a><form method="POST" style="display:inline;margin:0"><input type="hidden" name="clip_action" value="delete"><input type="hidden" name="id" value="%d"><button type="submit" style="background:#991b1b;color:#fff;border:0;border-radius:6px;padding:4px 8px;cursor:pointer">Eliminar</button></form></td></tr>`,
+					id, html.EscapeString(epTitle), id, html.EscapeString(title), s/60, s%60, e/60, e%60, dur, html.EscapeString(aURL), id, id))
+			}
+		}
+	}
+	b.WriteString(`</tbody></table></div></body></html>`)
+	_, _ = w.Write([]byte(b.String()))
 }

@@ -402,6 +402,8 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 
 	case page == "voicemail":
 		app.handleAdminVoicemail(w, r, user)
+	case page == "clips":
+		app.handleAdminClips(w, r, user)
 		return
 
 	case strings.HasPrefix(r.URL.Path, "/admin/episodes/") && strings.HasSuffix(r.URL.Path, "/upload-video"):

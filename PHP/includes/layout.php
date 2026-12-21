@@ -110,6 +110,9 @@ $is_auth_page = in_array($page, ['login', 'login-2fa', 'forgot', 'reset', 'recov
       <?php if (kp_plugin_is_active('voicemail')): ?>
         <a class="nav-item <?= $page==='voicemail'?'active':'' ?>" href="<?= admin_url('voicemail') ?>" title="<?= __('nav_voicemail', 'Voicemail') ?>" data-label="<?= __('nav_voicemail', 'Voicemail') ?>"><span class="nav-icon"><?= icon('mic') ?></span> <span class="nav-text"><?= __('nav_voicemail', 'Voicemail') ?></span></a>
       <?php endif; ?>
+      <?php if (kp_plugin_is_active('clips')): ?>
+        <a class="nav-item <?= $page==='clips'?'active':'' ?>" href="<?= admin_url('clips') ?>" title="<?= __('nav_clips', 'Clips') ?>" data-label="<?= __('nav_clips', 'Clips') ?>"><span class="nav-icon"><?= icon('scissors', 16) ?: icon('music') ?></span> <span class="nav-text"><?= __('nav_clips', 'Clips') ?></span></a>
+      <?php endif; ?>
       <a class="nav-item <?= $page==='pages'?'active':'' ?>" href="<?= admin_url('pages') ?>" title="<?= __('nav_pages') ?>" data-label="<?= __('nav_pages') ?>"><span class="nav-icon"><?= icon('file') ?></span> <span class="nav-text"><?= __('nav_pages') ?></span></a>
     </div>
     <div class="nav-section">
