@@ -123,17 +123,41 @@ func (app *App) handleClipsCreate(w http.ResponseWriter, r *http.Request) {
 	_ = os.MkdirAll(clipsDir, 0o755)
 	dest := filepath.Join(clipsDir, fmt.Sprintf("clip_%d_%d.mp3", epID, time.Now().UnixNano()))
 
-	cmd := exec.CommandContext(r.Context(), ffmpeg, "-y",
-		"-ss", strconv.Itoa(startSec),
-		"-t", strconv.Itoa(dur),
-		"-i", srcFile,
-		"-vn", "-c:a", "libmp3lame", "-b:a", "128k",
-		dest,
-	)
-	if out, cerr := cmd.CombinedOutput(); cerr != nil {
-		_ = os.Remove(dest)
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Error FFmpeg: " + string(out)})
-		return
+	if flame := findFlameBin(); flame != "" {
+		tmpWav := dest + ".tmp.wav"
+		wavCmd := exec.CommandContext(r.Context(), ffmpeg, "-y",
+			"-ss", strconv.Itoa(startSec),
+			"-t", strconv.Itoa(dur),
+			"-i", srcFile,
+			"-vn", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le",
+			tmpWav,
+		)
+		if out, cerr := wavCmd.CombinedOutput(); cerr != nil {
+			_ = os.Remove(tmpWav)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Error FFmpeg WAV: " + string(out)})
+			return
+		}
+		flCmd := exec.CommandContext(r.Context(), flame, "-b", "96", "-q", "2", tmpWav, dest)
+		out, cerr := flCmd.CombinedOutput()
+		_ = os.Remove(tmpWav)
+		if cerr != nil {
+			_ = os.Remove(dest)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Error FLAME: " + string(out)})
+			return
+		}
+	} else {
+		cmd := exec.CommandContext(r.Context(), ffmpeg, "-y",
+			"-ss", strconv.Itoa(startSec),
+			"-t", strconv.Itoa(dur),
+			"-i", srcFile,
+			"-vn", "-c:a", "libmp3lame", "-b:a", "128k",
+			dest,
+		)
+		if out, cerr := cmd.CombinedOutput(); cerr != nil {
+			_ = os.Remove(dest)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Error FFmpeg: " + string(out)})
+			return
+		}
 	}
 
 	if title == "" {

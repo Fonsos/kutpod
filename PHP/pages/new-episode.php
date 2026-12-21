@@ -174,8 +174,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $dest = __DIR__ . '/../media/audio/' . $p['id'] . '/' . $slug . '.' . $ext;
           @mkdir(dirname($dest), 0775, true);
           if (move_uploaded_file($_FILES['audio']['tmp_name'], $dest)) {
-          // Si el archivo es webm, mp4, ogg, o m4a (grabación directa del navegador), convertirlo a mp3 para compatibilidad
-          if (in_array($ext, ['webm', 'mp4', 'ogg', 'm4a']) && $has_ffmpeg) {
+          // Codificar con FLAME (96k podcast) si está disponible y no es ya un MP3 <= 115 kbps
+          if (function_exists('kp_should_encode_with_flame') && kp_should_encode_with_flame($dest, $ext)) {
+              $mp3Dest = __DIR__ . '/../media/audio/' . $p['id'] . '/' . $slug . '_flame.mp3';
+              if (kp_encode_mp3_with_flame($dest, $mp3Dest)) {
+                  @unlink($dest);
+                  $finalMp3 = __DIR__ . '/../media/audio/' . $p['id'] . '/' . $slug . '.mp3';
+                  @rename($mp3Dest, $finalMp3);
+                  $dest = $finalMp3;
+                  $ext = 'mp3';
+              }
+          } elseif (in_array($ext, ['webm', 'mp4', 'ogg', 'm4a']) && $has_ffmpeg) {
               $mp3Dest = __DIR__ . '/../media/audio/' . $p['id'] . '/' . $slug . '.mp3';
               // Convertir a MP3 a 128kbps (estándar para voz)
               exec($ffmpeg_cmd . ' -y -i ' . escapeshellarg($dest) . ' -b:a 128k ' . escapeshellarg($mp3Dest) . ' 2>&1', $out, $ret);

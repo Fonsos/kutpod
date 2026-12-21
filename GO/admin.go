@@ -181,9 +181,21 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 					dir := filepath.Join(app.cfg.DataDir, "media", pod.Slug)
 					_ = os.MkdirAll(dir, 0o755)
 					fname := slug + "_" + randomHex(4) + filepath.Ext(hdr.Filename)
-					if dst, err := os.Create(filepath.Join(dir, fname)); err == nil {
+					fullPath := filepath.Join(dir, fname)
+					if dst, err := os.Create(fullPath); err == nil {
 						audioBytes, _ = io.Copy(dst, f)
 						_ = dst.Close()
+						if shouldEncodeWithFlame(fullPath) {
+							mp3Name := slug + "_" + randomHex(4) + ".mp3"
+							mp3Path := filepath.Join(dir, mp3Name)
+							if encodeMP3WithFlame(fullPath, mp3Path) == nil {
+								_ = os.Remove(fullPath)
+								if st, stErr := os.Stat(mp3Path); stErr == nil {
+									audioBytes = st.Size()
+								}
+								fname = mp3Name
+							}
+						}
 						audioURL = "/media/" + pod.Slug + "/" + fname
 						audioMIME = "audio/mpeg"
 					}

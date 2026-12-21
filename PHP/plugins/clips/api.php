@@ -159,17 +159,37 @@ if ($action === 'create') {
 
     $fname = sprintf('clip_%d_%s.mp3', $episodeId, bin2hex(random_bytes(6)));
     $destPath = $clipsDir . '/' . $fname;
-    $cmd = sprintf(
-        '%s -y -ss %d -t %d -i %s -vn -c:a libmp3lame -b:a 128k %s 2>&1',
-        escapeshellcmd($ffmpeg),
-        $startSec,
-        $dur,
-        escapeshellarg($srcFile),
-        escapeshellarg($destPath)
-    );
-    $out = [];
+    $flame = function_exists('kp_find_flame') ? kp_find_flame() : '';
     $code = 0;
-    @exec($cmd, $out, $code);
+    if ($flame !== '') {
+        $tmpWav = sys_get_temp_dir() . '/kp_clip_' . bin2hex(random_bytes(5)) . '.wav';
+        $cmdWav = sprintf(
+            '%s -y -ss %d -t %d -i %s -vn -ar 48000 -ac 2 -c:a pcm_s16le %s 2>&1',
+            escapeshellcmd($ffmpeg),
+            $startSec,
+            $dur,
+            escapeshellarg($srcFile),
+            escapeshellarg($tmpWav)
+        );
+        $out = [];
+        @exec($cmdWav, $out, $code);
+        if ($code === 0 && is_file($tmpWav) && filesize($tmpWav) > 0) {
+            $cmdFl = sprintf('%s -b 96 -q 2 %s %s 2>&1', escapeshellcmd($flame), escapeshellarg($tmpWav), escapeshellarg($destPath));
+            @exec($cmdFl, $out, $code);
+        }
+        @unlink($tmpWav);
+    } else {
+        $cmd = sprintf(
+            '%s -y -ss %d -t %d -i %s -vn -c:a libmp3lame -b:a 128k %s 2>&1',
+            escapeshellcmd($ffmpeg),
+            $startSec,
+            $dur,
+            escapeshellarg($srcFile),
+            escapeshellarg($destPath)
+        );
+        $out = [];
+        @exec($cmd, $out, $code);
+    }
     if ($code !== 0 || !is_file($destPath) || filesize($destPath) <= 0) {
         @unlink($destPath);
         http_response_code(500);

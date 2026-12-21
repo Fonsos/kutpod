@@ -1419,6 +1419,69 @@ function kp_safe_delete_media_file(?string $mediaUrl, int $excludeEpisodeId = 0)
   return @unlink($full);
 }
 
+function kp_find_flame(): string {
+  $env = trim((string)getenv('KUTPOD_FLAME_BIN'));
+  $candidates = array_filter([
+    $env,
+    '/usr/local/bin/flame',
+    '/usr/bin/flame',
+    trim((string)@shell_exec('command -v flame 2>/dev/null')),
+  ]);
+  foreach ($candidates as $c) {
+    if ($c !== '' && is_file($c) && is_executable($c)) {
+      return $c;
+    }
+  }
+  return '';
+}
+
+function kp_should_encode_with_flame(string $srcPath, string $ext): bool {
+  if (kp_find_flame() === '') return false;
+  if (strtolower($ext) !== 'mp3') return true;
+  $ffprobe = trim((string)@shell_exec('command -v ffprobe 2>/dev/null'));
+  if ($ffprobe === '') return false;
+  $br = trim((string)@shell_exec(escapeshellcmd($ffprobe) . ' -v error -show_entries format=bit_rate -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($srcPath) . ' 2>/dev/null'));
+  if (is_numeric($br) && (int)$br > 115000) return true;
+  return false;
+}
+
+function kp_encode_mp3_with_flame(string $srcPath, string $destMp3): bool {
+  $flame = kp_find_flame();
+  $ffmpeg = trim((string)@shell_exec('command -v ffmpeg 2>/dev/null'));
+  if ($flame === '' || $ffmpeg === '' || !is_file($srcPath)) return false;
+
+  $tmpWav = sys_get_temp_dir() . '/kp_flame_' . bin2hex(random_bytes(6)) . '.wav';
+  $cmdFf = sprintf(
+    '%s -y -i %s -vn -ar 48000 -ac 2 -c:a pcm_s16le %s 2>&1',
+    escapeshellcmd($ffmpeg),
+    escapeshellarg($srcPath),
+    escapeshellarg($tmpWav)
+  );
+  $out = [];
+  $code = 0;
+  @exec($cmdFf, $out, $code);
+  if ($code !== 0 || !is_file($tmpWav) || filesize($tmpWav) <= 0) {
+    @unlink($tmpWav);
+    return false;
+  }
+
+  $cmdFl = sprintf(
+    '%s -b 96 -q 2 --id3v2-only --add-id3v2 %s %s 2>&1',
+    escapeshellcmd($flame),
+    escapeshellarg($tmpWav),
+    escapeshellarg($destMp3)
+  );
+  $flOut = [];
+  $flCode = 0;
+  @exec($cmdFl, $flOut, $flCode);
+  @unlink($tmpWav);
+  if ($flCode !== 0 || !is_file($destMp3) || filesize($destMp3) <= 0) {
+    @unlink($destMp3);
+    return false;
+  }
+  return true;
+}
+
 
 
 
