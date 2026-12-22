@@ -268,124 +268,230 @@ $hasClipsWidget = $clipIsAdmin && function_exists('kp_plugin_is_active') && kp_p
         </div>
       <?php endif; ?>
 
-      <!-- Participantes (siempre visibles en sidebar si hay) -->
-      <?php if (!empty($persons)): ?>
-        <div class="pub-ep-side-divider"></div>
-        <div class="pub-ep-side-block">
-          <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_persons']) || $sbConfig['title_persons'] === 'Participantes' ? __('pub_participants', 'Participantes') : $sbConfig['title_persons']) ?></h3>
-          <div class="pub-ep-side-persons-list">
-            <?php foreach ($persons as $person): ?>
-              <div class="pub-ep-side-person-item">
-                <div class="pub-ep-side-person-avatar">
-                  <?php if (!empty($person['avatar'])): ?>
-                    <img src="<?= e($person['avatar']) ?>" alt="<?= e($person['name'] ?? '') ?>">
-                  <?php else: ?>
-                    <span><?= e(mb_substr($person['name'] ?? '?', 0, 1)) ?></span>
-                  <?php endif; ?>
-                </div>
-                <div class="pub-ep-side-person-body">
-                  <div class="pub-ep-side-person-name">
-                    <?php if (!empty($person['url'])): ?>
-                      <a href="<?= e($person['url']) ?>" target="_blank" rel="noopener"><?= e($person['name']) ?></a>
-                    <?php else: ?>
-                      <?= e($person['name']) ?>
-                    <?php endif; ?>
+      <!-- Widgets del Plugin Barra Lateral en el orden configurado -->
+      <?php if ($sbPluginActive): ?>
+        <?php
+          $orderedWidgets = $sbConfig['widgets_order'] ?? ['platforms', 'navigation', 'persons', 'meta', 'support', 'fediverse_likes', 'embed'];
+          foreach ($orderedWidgets as $widgetKey):
+            switch ($widgetKey):
+              case 'platforms':
+                if (!empty($sbConfig['show_platforms']) && (!empty($listen_platforms) || !empty($sbConfig['show_rss']))): ?>
+                  <div class="pub-ep-side-divider"></div>
+                  <div class="pub-ep-side-block">
+                    <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_platforms']) || $sbConfig['title_platforms'] === 'Escúchalo en' ? __('pub_listen_on', 'Escúchalo en') : $sbConfig['title_platforms']) ?></h3>
+                    <div class="pub-ep-side-platforms-icons" style="--podcast-color:<?= e($p['color']) ?>;">
+                      <?php foreach ($listen_platforms as $slug => $plat):
+                          $platData = \KutPod\KpPlatforms::DATA['podcasting'][$slug] ?? null;
+                          $platLabel = $platData['label'] ?? ucfirst($slug);
+                      ?>
+                        <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="<?= e($platLabel) ?>" aria-label="<?= e($platLabel) ?>">
+                          <?= get_public_platform_svg('podcasting', $slug) ?>
+                        </a>
+                      <?php endforeach; ?>
+                      <?php if (!empty($sbConfig['show_rss'])): ?>
+                        <a href="/@<?= e($p['id']) ?>/feed.xml" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="Feed RSS" aria-label="Feed RSS">
+                          <?= icon('rss', 26) ?>
+                        </a>
+                      <?php endif; ?>
+                    </div>
                   </div>
-                  <?php if (!empty($person['role'])): ?>
-                    <span class="pub-ep-side-person-role"><?= e($person['role']) ?></span>
-                  <?php endif; ?>
-                </div>
-              </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      <?php endif; ?>
+                <?php endif;
+                break;
 
-      <!-- Likes del Fediverso -->
-      <?php if (($p['federate'] ?? 1) && (!empty($sbConfig['show_fediverse_likes']) || !$sbPluginActive)): ?>
-        <div class="pub-ep-side-divider"></div>
-        <div class="pub-ep-side-block">
-          <h3 class="pub-ep-side-heading" style="display:flex;align-items:center;justify-content:space-between">
-            <span><?= e(empty($sbConfig['title_fediverse_likes']) || $sbConfig['title_fediverse_likes'] === 'Me gusta en el Fediverso' ? __('pub_fediverse_likes', 'Me gusta en el Fediverso') : $sbConfig['title_fediverse_likes']) ?></span>
-            <span class="pub-ep-side-likes-badge" title="<?= __('pub_likes_received', ':count likes recibidos', ['count' => $likes_count]) ?>">
-              <?= icon('heart', 12) ?>
-              <span><?= $likes_count ?></span>
-            </span>
-          </h3>
-          <div class="pub-ep-side-likes-card">
-            <?php if ($likes_count > 0): ?>
-              <div class="pub-ep-side-likes-summary">
-                <span><strong><?= $likes_count ?></strong> <?= $likes_count === 1 ? __('pub_one_person_liked', 'persona le ha dado me gusta') : __('pub_people_liked', 'personas le han dado me gusta') ?></span>
-              </div>
-              <div class="pub-ep-side-likes-avatars">
-                <?php foreach ($fediverse_likes as $like): ?>
-                  <a href="<?= e($like['actor_url']) ?>" target="_blank" rel="noopener" class="pub-ep-side-like-avatar" title="<?= e($like['actor_name'] ?: $like['actor_handle']) ?> (@<?= e($like['actor_handle']) ?>)">
-                    <?php if (!empty($like['actor_avatar'])): ?>
-                      <img src="<?= e($like['actor_avatar']) ?>" alt="<?= e($like['actor_name'] ?: $like['actor_handle']) ?>" loading="lazy">
-                    <?php else: ?>
-                      <span class="pub-ep-side-like-initial"><?= e(mb_substr($like['actor_name'] ?: $like['actor_handle'] ?: '?', 0, 1)) ?></span>
-                    <?php endif; ?>
-                  </a>
-                <?php endforeach; ?>
-              </div>
-            <?php else: ?>
-              <div class="pub-ep-side-likes-empty">
-                <span class="pub-ep-side-likes-empty-icon"><?= icon('heart', 16) ?></span>
-                <p><?= __('pub_no_fediverse_likes', 'Aún no hay me gusta desde el Fediverso. Interactúa desde Mastodon con la nota de este episodio para aparecer aquí.') ?></p>
-              </div>
-            <?php endif; ?>
-          </div>
-        </div>
-      <?php endif; ?>
+              case 'navigation':
+                if (!empty($sbConfig['show_navigation']) && ($prevEp || $nextEp)): ?>
+                  <div class="pub-ep-side-divider"></div>
+                  <div class="pub-ep-side-block">
+                    <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_navigation']) || $sbConfig['title_navigation'] === 'Navegación' ? __('pub_navigation', 'Navegación') : $sbConfig['title_navigation']) ?></h3>
+                    <div class="pub-ep-side-nav-group">
+                      <?php if ($nextEp): ?>
+                        <a href="/@<?= e($p['id']) ?>/<?= e($nextEp['id']) ?>" class="pub-ep-side-nav-card" title="<?= e(__('pub_next_episode', 'Siguiente episodio: :title', ['title' => $nextEp['title']])) ?>">
+                          <div class="pub-ep-side-nav-meta">
+                            <span class="pub-ep-side-nav-arrow"><?= icon('arrowUp', 12) ?></span>
+                            <span><?= __('pub_next_episode_label', 'Siguiente episodio') ?></span>
+                          </div>
+                          <div class="pub-ep-side-nav-title"><?= e($nextEp['title']) ?></div>
+                        </a>
+                      <?php endif; ?>
+                      <?php if ($prevEp): ?>
+                        <a href="/@<?= e($p['id']) ?>/<?= e($prevEp['id']) ?>" class="pub-ep-side-nav-card" title="<?= e(__('pub_prev_episode', 'Episodio anterior: :title', ['title' => $prevEp['title']])) ?>">
+                          <div class="pub-ep-side-nav-meta">
+                            <span class="pub-ep-side-nav-arrow"><?= icon('arrowDown', 12) ?></span>
+                            <span><?= __('pub_prev_episode_label', 'Episodio anterior') ?></span>
+                          </div>
+                          <div class="pub-ep-side-nav-title"><?= e($prevEp['title']) ?></div>
+                        </a>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                <?php endif;
+                break;
 
-      <!-- Plataformas de escucha / Apoyo / Embed si están activos en sidebar -->
-      <?php if ($sbPluginActive && !empty($sbConfig['show_platforms']) && (!empty($listen_platforms) || !empty($sbConfig['show_rss']))): ?>
-        <div class="pub-ep-side-divider"></div>
-        <div class="pub-ep-side-block">
-          <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_platforms']) || $sbConfig['title_platforms'] === 'Escúchalo en' ? __('pub_listen_on', 'Escúchalo en') : $sbConfig['title_platforms']) ?></h3>
-          <div class="pub-ep-side-platforms-icons" style="--podcast-color:<?= e($p['color']) ?>;">
-            <?php foreach ($listen_platforms as $slug => $plat):
-                $platData = \KutPod\KpPlatforms::DATA['podcasting'][$slug] ?? null;
-                $platLabel = $platData['label'] ?? ucfirst($slug);
-            ?>
-              <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="<?= e($platLabel) ?>" aria-label="<?= e($platLabel) ?>">
-                <?= get_public_platform_svg('podcasting', $slug) ?>
-              </a>
-            <?php endforeach; ?>
-            <?php if (!empty($sbConfig['show_rss'])): ?>
-              <a href="/@<?= e($p['id']) ?>/feed.xml" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="Feed RSS" aria-label="Feed RSS">
-                <?= icon('rss', 26) ?>
-              </a>
-            <?php endif; ?>
-          </div>
-        </div>
-      <?php endif; ?>
+              case 'persons':
+                if (!empty($sbConfig['show_persons']) && !empty($persons)): ?>
+                  <div class="pub-ep-side-divider"></div>
+                  <div class="pub-ep-side-block">
+                    <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_persons']) || $sbConfig['title_persons'] === 'Participantes' ? __('pub_participants', 'Participantes') : $sbConfig['title_persons']) ?></h3>
+                    <div class="pub-ep-side-persons-list">
+                      <?php foreach ($persons as $person): ?>
+                        <div class="pub-ep-side-person-item">
+                          <div class="pub-ep-side-person-avatar">
+                            <?php if (!empty($person['avatar'])): ?>
+                              <img src="<?= e($person['avatar']) ?>" alt="<?= e($person['name'] ?? '') ?>">
+                            <?php else: ?>
+                              <span><?= e(mb_substr($person['name'] ?? '?', 0, 1)) ?></span>
+                            <?php endif; ?>
+                          </div>
+                          <div class="pub-ep-side-person-body">
+                            <div class="pub-ep-side-person-name">
+                              <?php if (!empty($person['url'])): ?>
+                                <a href="<?= e($person['url']) ?>" target="_blank" rel="noopener"><?= e($person['name']) ?></a>
+                              <?php else: ?>
+                                <?= e($person['name']) ?>
+                              <?php endif; ?>
+                            </div>
+                            <?php if (!empty($person['role'])): ?>
+                              <span class="pub-ep-side-person-role"><?= e($person['role']) ?></span>
+                            <?php endif; ?>
+                          </div>
+                        </div>
+                      <?php endforeach; ?>
+                    </div>
+                  </div>
+                <?php endif;
+                break;
 
-      <?php if ($sbPluginActive && !empty($sbConfig['show_support']) && (!empty($funding_platforms) || !empty($social_platforms))): ?>
-        <div class="pub-ep-side-divider"></div>
-        <div class="pub-ep-side-block">
-          <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_support']) || $sbConfig['title_support'] === 'Apoyo y Comunidad' ? __('pub_support_community', 'Apoyo y Comunidad') : $sbConfig['title_support']) ?></h3>
-          <div class="pub-ep-side-links-group">
-            <?php foreach ($funding_platforms as $slug => $plat):
-                $platData = \KutPod\KpPlatforms::DATA['funding'][$slug] ?? null;
-                $fLabel = $platData['label'] ?? ucfirst($slug);
-            ?>
-              <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge pub-ep-side-badge-support" style="--badge-accent:<?= e($p['color']) ?>">
-                <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('funding', $slug) ?></span>
-                <span class="pub-ep-side-plat-label"><?= __('pub_support_on', 'Apoyar en :name', ['name' => $fLabel]) ?></span>
-              </a>
-            <?php endforeach; ?>
-            <?php foreach ($social_platforms as $slug => $plat):
-                $platData = \KutPod\KpPlatforms::DATA['social'][$slug] ?? null;
-                $sLabel = !empty($plat['account_id']) ? $plat['account_id'] : ($platData ? $platData['label'] : ucfirst($slug));
-            ?>
-              <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge">
-                <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('social', $slug) ?></span>
-                <span class="pub-ep-side-plat-label"><?= e($sLabel) ?></span>
-              </a>
-            <?php endforeach; ?>
-          </div>
-        </div>
+              case 'meta':
+                if (!empty($sbConfig['show_meta'])): ?>
+                  <div class="pub-ep-side-divider"></div>
+                  <div class="pub-ep-side-block">
+                    <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_meta']) || $sbConfig['title_meta'] === 'Detalles del episodio' ? __('pub_episode_details', 'Detalles del episodio') : $sbConfig['title_meta']) ?></h3>
+                    <div class="pub-ep-side-meta-card">
+                      <div class="pub-ep-side-meta-row">
+                        <span class="pub-ep-side-meta-k"><?= __('pub_meta_duration', 'Duración') ?></span>
+                        <span class="pub-ep-side-meta-v"><?= e($ep['duration'] ?: kp_fmt_duration((int)($ep['duration_secs'] ?? 0))) ?></span>
+                      </div>
+                      <?php if (!empty($ep['audio_bytes'])): ?>
+                        <div class="pub-ep-side-meta-row">
+                          <span class="pub-ep-side-meta-k"><?= __('pub_meta_size', 'Tamaño') ?></span>
+                          <span class="pub-ep-side-meta-v"><?= human_bytes($ep['audio_bytes']) ?></span>
+                        </div>
+                      <?php endif; ?>
+                      <?php if (!empty($ep['type']) && $ep['type'] !== 'full'): ?>
+                        <div class="pub-ep-side-meta-row">
+                          <span class="pub-ep-side-meta-k"><?= __('pub_meta_type', 'Tipo') ?></span>
+                          <span class="pub-ep-side-meta-v"><?= ucfirst(e($ep['type'])) ?></span>
+                        </div>
+                      <?php endif; ?>
+                      <?php if (!empty($ep['date_iso'])): ?>
+                        <div class="pub-ep-side-meta-row">
+                          <span class="pub-ep-side-meta-k"><?= __('pub_meta_published', 'Publicado') ?></span>
+                          <span class="pub-ep-side-meta-v" data-kp-date="<?= e($ep['date_iso']) ?>"><?= e(kp_relative_time($ep['date_iso'])) ?></span>
+                        </div>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                <?php endif;
+                break;
+
+              case 'support':
+                if (!empty($sbConfig['show_support']) && (!empty($funding_platforms) || !empty($social_platforms))): ?>
+                  <div class="pub-ep-side-divider"></div>
+                  <div class="pub-ep-side-block">
+                    <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_support']) || $sbConfig['title_support'] === 'Apoyo y Comunidad' ? __('pub_support_community', 'Apoyo y Comunidad') : $sbConfig['title_support']) ?></h3>
+                    <div class="pub-ep-side-links-group">
+                      <?php foreach ($funding_platforms as $slug => $plat):
+                          $platData = \KutPod\KpPlatforms::DATA['funding'][$slug] ?? null;
+                          $fLabel = $platData['label'] ?? ucfirst($slug);
+                      ?>
+                        <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge pub-ep-side-badge-support" style="--badge-accent:<?= e($p['color']) ?>">
+                          <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('funding', $slug) ?></span>
+                          <span class="pub-ep-side-plat-label"><?= __('pub_support_on', 'Apoyar en :name', ['name' => $fLabel]) ?></span>
+                        </a>
+                      <?php endforeach; ?>
+                      <?php foreach ($social_platforms as $slug => $plat):
+                          $platData = \KutPod\KpPlatforms::DATA['social'][$slug] ?? null;
+                          $sLabel = !empty($plat['account_id']) ? $plat['account_id'] : ($platData ? $platData['label'] : ucfirst($slug));
+                      ?>
+                        <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge">
+                          <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('social', $slug) ?></span>
+                          <span class="pub-ep-side-plat-label"><?= e($sLabel) ?></span>
+                        </a>
+                      <?php endforeach; ?>
+                    </div>
+                  </div>
+                <?php endif;
+                break;
+
+              case 'fediverse_likes':
+                if (!empty($sbConfig['show_fediverse_likes']) && ($p['federate'] ?? 1)): ?>
+                  <div class="pub-ep-side-divider"></div>
+                  <div class="pub-ep-side-block">
+                    <h3 class="pub-ep-side-heading" style="display:flex;align-items:center;justify-content:space-between">
+                      <span><?= e(empty($sbConfig['title_fediverse_likes']) || $sbConfig['title_fediverse_likes'] === 'Me gusta en el Fediverso' ? __('pub_fediverse_likes', 'Me gusta en el Fediverso') : $sbConfig['title_fediverse_likes']) ?></span>
+                      <span class="pub-ep-side-likes-badge" title="<?= __('pub_likes_received', ':count likes recibidos', ['count' => $likes_count]) ?>">
+                        <?= icon('heart', 12) ?>
+                        <span><?= $likes_count ?></span>
+                      </span>
+                    </h3>
+                    <div class="pub-ep-side-likes-card">
+                      <?php if ($likes_count > 0): ?>
+                        <div class="pub-ep-side-likes-summary">
+                          <span><strong><?= $likes_count ?></strong> <?= $likes_count === 1 ? __('pub_one_person_liked', 'persona le ha dado me gusta') : __('pub_people_liked', 'personas le han dado me gusta') ?></span>
+                        </div>
+                        <div class="pub-ep-side-likes-avatars">
+                          <?php foreach ($fediverse_likes as $like): ?>
+                            <a href="<?= e($like['actor_url']) ?>" target="_blank" rel="noopener" class="pub-ep-side-like-avatar" title="<?= e($like['actor_name'] ?: $like['actor_handle']) ?> (@<?= e($like['actor_handle']) ?>)">
+                              <?php if (!empty($like['actor_avatar'])): ?>
+                                <img src="<?= e($like['actor_avatar']) ?>" alt="<?= e($like['actor_name'] ?: $like['actor_handle']) ?>" loading="lazy">
+                              <?php else: ?>
+                                <span class="pub-ep-side-like-initial"><?= e(mb_substr($like['actor_name'] ?: $like['actor_handle'] ?: '?', 0, 1)) ?></span>
+                              <?php endif; ?>
+                            </a>
+                          <?php endforeach; ?>
+                        </div>
+                      <?php else: ?>
+                        <div class="pub-ep-side-likes-empty">
+                          <span class="pub-ep-side-likes-empty-icon"><?= icon('heart', 16) ?></span>
+                          <p><?= __('pub_no_fediverse_likes', 'Aún no hay me gusta desde el Fediverso. Interactúa desde Mastodon con la nota de este episodio para aparecer aquí.') ?></p>
+                        </div>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                <?php endif;
+                break;
+
+              case 'embed':
+                if (!empty($sbConfig['show_embed'])):
+                  $podcastSlug = $p['id'] ?? ($ep['podcast'] ?? '');
+                  $episodeSlug = $ep['id'] ?? '';
+                  $embedUrl = kp_base_url() . '/embed/@' . rawurlencode($podcastSlug) . '/' . rawurlencode($episodeSlug);
+                  $iframeCode = '<iframe src="' . e($embedUrl) . '" width="100%" height="160" frameborder="0" scrolling="no" allow="encrypted-media; fullscreen"></iframe>';
+                ?>
+                  <div class="pub-ep-side-divider"></div>
+                  <div class="pub-ep-side-block">
+                    <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_embed']) || $sbConfig['title_embed'] === 'Incrustar reproductor' ? __('pub_embed_player', 'Incrustar reproductor') : $sbConfig['title_embed']) ?></h3>
+                    <div class="pub-ep-side-embed-card">
+                      <p class="pub-ep-side-embed-desc"><?= __('pub_embed_copy_desc', 'Copia el código para incluir este reproductor en tu sitio web o blog:') ?></p>
+                      <div class="pub-ep-side-embed-box">
+                        <input type="text" readonly class="pub-ep-side-embed-input" value="<?= e($iframeCode) ?>" id="kpEmbedCode">
+                        <button type="button" class="pub-ep-side-embed-copy-btn" onclick="kpCopyEmbedCode(this)" title="<?= __('pub_copy_html_code', 'Copiar código HTML') ?>">
+                          <?= icon('copy', 13) ?>
+                          <span class="kp-copy-text"><?= __('btn_copy', 'Copiar') ?></span>
+                        </button>
+                      </div>
+                      <div class="pub-ep-side-embed-links">
+                        <a href="<?= e($embedUrl) ?>" target="_blank" rel="noopener" class="pub-ep-side-embed-preview">
+                          <?= icon('externalLink', 12) ?> <?= __('pub_embed_preview', 'Vista previa del reproductor') ?>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                <?php endif;
+                break;
+            endswitch;
+          endforeach;
+        ?>
       <?php endif; ?>
     </aside>
 
