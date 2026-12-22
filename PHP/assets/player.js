@@ -280,14 +280,14 @@
     });
     scrubEl.addEventListener('pointercancel', () => { scrubDragging = false; });
 
-    audio.onplay = () => $('#kpPlay').textContent = '❚❚';
-    audio.onpause = () => $('#kpPlay').textContent = '▶';
+    audio.onplay = () => { const el = $('#kpPlay'); if (el) el.textContent = '❚❚'; };
+    audio.onpause = () => { const el = $('#kpPlay'); if (el) el.textContent = '▶'; };
     audio.ontimeupdate = () => {
       const pct = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
-      $('#kpFill').style.width = pct + '%';
-      $('#kpThumb').style.left = pct + '%';
-      $('#kpCur').textContent = fmt(audio.currentTime);
-      if (audio.duration) $('#kpDur').textContent = fmt(audio.duration);
+      const fill = $('#kpFill'); if (fill) fill.style.width = pct + '%';
+      const thumb = $('#kpThumb'); if (thumb) thumb.style.left = pct + '%';
+      const cur = $('#kpCur'); if (cur) cur.textContent = fmt(audio.currentTime);
+      const dur = $('#kpDur'); if (dur && audio.duration) dur.textContent = fmt(audio.duration);
     };
     audio.onended = () => {
       audio.pause();

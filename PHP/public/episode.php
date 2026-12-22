@@ -562,17 +562,20 @@ $hasClipsWidget = $clipIsAdmin && function_exists('kp_plugin_is_active') && kp_p
     });
   }
 
-  document.querySelectorAll('.pub-ep-tab-btn').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      activateEpTab(btn.getAttribute('data-ep-tab'));
+  if (!window.__kpEpTabsDelegated) {
+    window.__kpEpTabsDelegated = true;
+    document.addEventListener('click', function(e) {
+      const tabBtn = e.target.closest('.pub-ep-tab-btn');
+      if (tabBtn) {
+        activateEpTab(tabBtn.getAttribute('data-ep-tab'));
+        return;
+      }
+      const switchLink = e.target.closest('[data-switch-ep-tab]');
+      if (switchLink) {
+        activateEpTab(switchLink.getAttribute('data-switch-ep-tab'));
+      }
     });
-  });
-
-  document.querySelectorAll('[data-switch-ep-tab]').forEach(function(link) {
-    link.addEventListener('click', function() {
-      activateEpTab(link.getAttribute('data-switch-ep-tab'));
-    });
-  });
+  }
 
   if (window.location.hash === '#kp-voicemail') {
     activateEpTab('community');
