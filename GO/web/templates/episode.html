@@ -70,7 +70,7 @@
             <span class="pub-ep-side-wave-bar" style="height:65%"></span>
             <span class="pub-ep-side-wave-bar" style="height:30%"></span>
           </div>
-          <span id="kpSideDurLabel" class="pub-ep-side-dur-label" data-total-dur="{{if .Episode.DurationSecs}}{{fmtDur .Episode.DurationSecs}}{{end}}">{{if .Episode.DurationSecs}}{{fmtDur .Episode.DurationSecs}}{{else}}0:00{{end}}</span>
+          <span id="kpSideDurLabel" class="pub-ep-side-dur-label" data-total-dur="{{if .Episode.DurationSecs}}{{fmtDur .Episode.DurationSecs}}{{end}}" data-duration-secs="{{.Episode.DurationSecs}}">{{if .Episode.DurationSecs}}{{fmtDur .Episode.DurationSecs}}{{else}}0:00{{end}}</span>
         </div>
 
         <!-- Acciones rápidas: Descargar MP3 + Compartir -->

@@ -493,6 +493,7 @@
         if (typeof window.kpInitClips === 'function') {
           window.kpInitClips();
         }
+        initEpisodeHybridUI();
         const root = document.querySelector('.pub-root');
         if (root) root.scrollTop = 0;
         else window.scrollTo(0, 0);
@@ -507,4 +508,146 @@
   window.addEventListener('popstate', () => {
     location.reload();
   });
+
+  // ── Pestañas de episodio + Reproductor lateral + Transcripción (compatible con SPA) ──
+  function activateEpTab(tabName) {
+    document.querySelectorAll('.pub-ep-tab-btn').forEach((btn) => {
+      const active = btn.getAttribute('data-ep-tab') === tabName;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.pub-ep-tab-panel').forEach((panel) => {
+      panel.classList.toggle('is-active', panel.getAttribute('data-ep-panel') === tabName);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('.pub-ep-tab-btn');
+    if (tabBtn) {
+      activateEpTab(tabBtn.getAttribute('data-ep-tab'));
+      return;
+    }
+    const switchLink = e.target.closest('[data-switch-ep-tab]');
+    if (switchLink) {
+      activateEpTab(switchLink.getAttribute('data-switch-ep-tab'));
+    }
+  });
+
+  function fmtShort(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    return m + ':' + String(sec).padStart(2, '0');
+  }
+
+  function syncEpisodeHybridUI(st) {
+    const sideBtn = document.getElementById('kpSidePlayBtn');
+    const sideWave = document.getElementById('kpSideWave');
+    const sideDur = document.getElementById('kpSideDurLabel');
+    if (!sideBtn && !document.getElementById('kpTranscriptList')) return;
+
+    const epAudioSrc = sideBtn ? (sideBtn.getAttribute('data-src') || '') : '';
+    const accentColor = sideBtn ? (sideBtn.getAttribute('data-color') || 'var(--accent, #c81e3a)') : 'var(--accent, #c81e3a)';
+    const epDurationSecs = sideDur ? (parseInt(sideDur.getAttribute('data-duration-secs') || '0', 10) || 0) : 0;
+    const sameTrack = st && epAudioSrc ? window.kpIsSameTrack(epAudioSrc) : false;
+    const isPlayingThis = !!(sameTrack && st && !st.paused);
+
+    if (sideBtn) {
+      const playIco = sideBtn.querySelector('.kp-side-play-ico');
+      const pauseIco = sideBtn.querySelector('.kp-side-pause-ico');
+      if (playIco && pauseIco) {
+        playIco.style.display = isPlayingThis ? 'none' : 'inline-flex';
+        pauseIco.style.display = isPlayingThis ? 'inline' : 'none';
+      }
+    }
+
+    const totalDur = (sameTrack && st.duration > 0) ? st.duration : epDurationSecs;
+    const curTime = sameTrack ? (st.currentTime || 0) : 0;
+    const pct = (totalDur > 0) ? Math.max(0, Math.min(1, curTime / totalDur)) : 0;
+
+    if (sideWave) {
+      const sideBars = sideWave.querySelectorAll('.pub-ep-side-wave-bar');
+      const activeCount = Math.round(pct * sideBars.length);
+      sideBars.forEach((bar, idx) => {
+        bar.style.background = idx < activeCount ? accentColor : '';
+      });
+      sideWave.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+    }
+
+    if (sideDur) {
+      if (sameTrack && curTime > 0) {
+        sideDur.textContent = fmtShort(curTime);
+      } else {
+        sideDur.textContent = sideDur.getAttribute('data-total-dur') || fmtShort(epDurationSecs);
+      }
+    }
+
+    const cueItems = document.querySelectorAll('#kpTranscriptList .pub-ep-cue-item');
+    if (cueItems.length > 0 && sameTrack) {
+      let current = null;
+      for (let i = 0; i < cueItems.length; i++) {
+        const t = parseFloat(cueItems[i].getAttribute('data-time') || '0');
+        if (t <= curTime) current = cueItems[i];
+        else break;
+      }
+      cueItems.forEach((el) => {
+        el.classList.toggle('is-current', el === current);
+      });
+    }
+  }
+
+  function initEpisodeHybridUI() {
+    if (window.location.hash === '#kp-voicemail') {
+      activateEpTab('community');
+    } else if (window.location.hash === '#kp-transcript') {
+      activateEpTab('transcript');
+    }
+
+    const sideBtn = document.getElementById('kpSidePlayBtn');
+    const sideWave = document.getElementById('kpSideWave');
+    const sideDur = document.getElementById('kpSideDurLabel');
+    if (sideWave && sideBtn && !sideWave.dataset.kpBound) {
+      sideWave.dataset.kpBound = '1';
+      let waveDragging = false;
+      const seekFromWave = (clientX) => {
+        const r = sideWave.getBoundingClientRect();
+        if (r.width <= 0) return;
+        const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+        const epAudioSrc = sideBtn.getAttribute('data-src') || '';
+        const epDurationSecs = sideDur ? (parseInt(sideDur.getAttribute('data-duration-secs') || '0', 10) || 0) : 0;
+        const st = window.kpGetPlayerState();
+        const sameTrack = window.kpIsSameTrack(epAudioSrc);
+        const dur = (sameTrack && st && st.duration > 0) ? st.duration : epDurationSecs;
+        if (!sameTrack) sideBtn.click();
+        if (dur > 0) window.kpSeekPlayer(ratio * dur);
+      };
+      sideWave.addEventListener('pointerdown', (e) => {
+        waveDragging = true;
+        sideWave.setPointerCapture(e.pointerId);
+        seekFromWave(e.clientX);
+      });
+      sideWave.addEventListener('pointermove', (e) => {
+        if (waveDragging) seekFromWave(e.clientX);
+      });
+      sideWave.addEventListener('pointerup', (e) => {
+        waveDragging = false;
+        try { sideWave.releasePointerCapture(e.pointerId); } catch (err) {}
+      });
+      sideWave.addEventListener('pointercancel', () => { waveDragging = false; });
+    }
+
+    syncEpisodeHybridUI(window.kpGetPlayerState());
+  }
+
+  window.addEventListener('kp:playerstate', (e) => {
+    syncEpisodeHybridUI(e.detail);
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initEpisodeHybridUI);
+  } else {
+    initEpisodeHybridUI();
+  }
 })();

@@ -203,7 +203,7 @@ $hasClipsWidget = $clipIsAdmin && function_exists('kp_plugin_is_active') && kp_p
               <span class="pub-ep-side-wave-bar" style="height:<?= $h ?>%"></span>
             <?php endforeach; ?>
           </div>
-          <span id="kpSideDurLabel" class="pub-ep-side-dur-label" data-total-dur="<?= e($ep['duration'] ?? '') ?>"><?= e($ep['duration'] ?? '0:00') ?></span>
+          <span id="kpSideDurLabel" class="pub-ep-side-dur-label" data-total-dur="<?= e($ep['duration'] ?? '') ?>" data-duration-secs="<?= (int)($ep['duration_secs'] ?? 0) ?>"><?= e($ep['duration'] ?? '0:00') ?></span>
         </div>
 
         <!-- Acciones rápidas: Descargar MP3 + Compartir -->
