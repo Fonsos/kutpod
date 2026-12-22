@@ -163,7 +163,7 @@ func (app *App) processNextTranscriptJob() bool {
 	}
 
 	if targetType == "episode" {
-		uploadsDir := filepath.Join(app.cfg.DataDir, "storage", "media", "uploads")
+		uploadsDir := filepath.Join(app.cfg.DataDir, "media", "uploads")
 		_ = os.MkdirAll(uploadsDir, 0o755)
 		vttDest := filepath.Join(uploadsDir, fmt.Sprintf("ep_%d_transcript.vtt", targetID))
 		jsonDest := filepath.Join(uploadsDir, fmt.Sprintf("ep_%d_transcript.json", targetID))

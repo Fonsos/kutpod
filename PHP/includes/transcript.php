@@ -238,7 +238,7 @@ function kp_transcript_process_next(PDO $pdo, string $rootDir): bool {
     }
 
     if ($job['target_type'] === 'episode') {
-        $uploadsDir = $rootDir . '/storage/media/uploads';
+        $uploadsDir = $rootDir . '/media/uploads';
         if (!is_dir($uploadsDir)) @mkdir($uploadsDir, 0775, true);
         $epId = (int)$job['target_id'];
         $vttDest = $uploadsDir . '/ep_' . $epId . '_transcript.vtt';
