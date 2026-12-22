@@ -2753,4 +2753,15 @@ select option {
   .pub-ep-hybrid-title {
     font-size: 23px;
   }
+
+  .pub-ep-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 4px 8px;
+  }
+
+  .pub-ep-tab-btn {
+    padding: 8px 10px 10px;
+    font-size: 13px;
+  }
 }
