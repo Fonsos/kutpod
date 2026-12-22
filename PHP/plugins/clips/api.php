@@ -144,8 +144,11 @@ if ($action === 'create') {
         exit;
     }
 
-    $ffmpeg = trim((string)@shell_exec('command -v ffmpeg 2>/dev/null'));
-    if ($ffmpeg === '') {
+    if (!function_exists('kp_get_ffmpeg_cmd')) {
+        @require_once __DIR__ . '/../../includes/ffmpeg.php';
+    }
+    $ffmpeg = function_exists('kp_get_ffmpeg_cmd') ? kp_get_ffmpeg_cmd('ffmpeg') : false;
+    if ($ffmpeg === false || $ffmpeg === '') {
         http_response_code(500);
         echo json_encode(['ok' => false, 'error' => 'FFmpeg no está instalado en el servidor.']);
         exit;

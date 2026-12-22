@@ -220,9 +220,12 @@ if ($action === 'submit') {
         }
 
         // Optional server-side duration verification with ffprobe
-        $ffprobe = trim((string)@shell_exec('command -v ffprobe 2>/dev/null'));
-        if ($ffprobe !== '') {
-            $cmd = escapeshellcmd($ffprobe) . ' -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($destPath) . ' 2>/dev/null';
+        if (!function_exists('kp_get_ffmpeg_cmd')) {
+            @require_once __DIR__ . '/../../includes/ffmpeg.php';
+        }
+        $ffprobe = function_exists('kp_get_ffmpeg_cmd') ? kp_get_ffmpeg_cmd('ffprobe') : false;
+        if ($ffprobe !== false && $ffprobe !== '') {
+            $cmd = $ffprobe . ' -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($destPath) . ' 2>/dev/null';
             $probeOut = trim((string)@shell_exec($cmd));
             if (is_numeric($probeOut)) {
                 $realDur = (int)ceil((float)$probeOut);

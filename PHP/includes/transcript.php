@@ -153,8 +153,11 @@ function kp_transcript_run_whisper(string $sourceFile, string $outPrefix, string
     if ($whisper === '' || $model === '') {
         return ['ok' => false, 'error' => 'whisper-cli o modelo ggml no encontrado en el servidor.'];
     }
-    $ffmpeg = trim((string)@shell_exec('command -v ffmpeg 2>/dev/null'));
-    if ($ffmpeg === '') {
+    if (!function_exists('kp_get_ffmpeg_cmd')) {
+        @require_once __DIR__ . '/ffmpeg.php';
+    }
+    $ffmpeg = function_exists('kp_get_ffmpeg_cmd') ? kp_get_ffmpeg_cmd('ffmpeg') : false;
+    if ($ffmpeg === false || $ffmpeg === '') {
         return ['ok' => false, 'error' => 'ffmpeg no está instalado en el servidor.'];
     }
     if (!is_file($sourceFile)) {
@@ -164,7 +167,7 @@ function kp_transcript_run_whisper(string $sourceFile, string $outPrefix, string
     $tmpWav = $outPrefix . '_16k.wav';
     $cmdFf = sprintf(
         '%s -y -i %s -ar 16000 -ac 1 -c:a pcm_s16le %s 2>&1',
-        escapeshellcmd($ffmpeg),
+        $ffmpeg,
         escapeshellarg($sourceFile),
         escapeshellarg($tmpWav)
     );

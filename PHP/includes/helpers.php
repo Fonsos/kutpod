@@ -1438,22 +1438,28 @@ function kp_find_flame(): string {
 function kp_should_encode_with_flame(string $srcPath, string $ext): bool {
   if (kp_find_flame() === '') return false;
   if (strtolower($ext) !== 'mp3') return true;
-  $ffprobe = trim((string)@shell_exec('command -v ffprobe 2>/dev/null'));
-  if ($ffprobe === '') return false;
-  $br = trim((string)@shell_exec(escapeshellcmd($ffprobe) . ' -v error -show_entries format=bit_rate -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($srcPath) . ' 2>/dev/null'));
+  if (!function_exists('kp_get_ffmpeg_cmd')) {
+    @require_once __DIR__ . '/ffmpeg.php';
+  }
+  $ffprobe = function_exists('kp_get_ffmpeg_cmd') ? kp_get_ffmpeg_cmd('ffprobe') : false;
+  if ($ffprobe === false || $ffprobe === '') return false;
+  $br = trim((string)@shell_exec($ffprobe . ' -v error -show_entries format=bit_rate -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($srcPath) . ' 2>/dev/null'));
   if (is_numeric($br) && (int)$br > 115000) return true;
   return false;
 }
 
 function kp_encode_mp3_with_flame(string $srcPath, string $destMp3): bool {
   $flame = kp_find_flame();
-  $ffmpeg = trim((string)@shell_exec('command -v ffmpeg 2>/dev/null'));
-  if ($flame === '' || $ffmpeg === '' || !is_file($srcPath)) return false;
+  if (!function_exists('kp_get_ffmpeg_cmd')) {
+    @require_once __DIR__ . '/ffmpeg.php';
+  }
+  $ffmpeg = function_exists('kp_get_ffmpeg_cmd') ? kp_get_ffmpeg_cmd('ffmpeg') : false;
+  if ($flame === '' || $ffmpeg === false || $ffmpeg === '' || !is_file($srcPath)) return false;
 
   $tmpWav = sys_get_temp_dir() . '/kp_flame_' . bin2hex(random_bytes(6)) . '.wav';
   $cmdFf = sprintf(
     '%s -y -i %s -vn -ar 48000 -ac 2 -c:a pcm_s16le %s 2>&1',
-    escapeshellcmd($ffmpeg),
+    $ffmpeg,
     escapeshellarg($srcPath),
     escapeshellarg($tmpWav)
   );
