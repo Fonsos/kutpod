@@ -1,0 +1,12 @@
+services:
+  kutpod-go:
+    build:
+      context: ..
+      dockerfile: Docker/Dockerfile
+    container_name: kutpod-go
+    restart: unless-stopped
+    ports:
+      - "8093:8093"
+    volumes:
+      - ./data:/data
+      - ./config.docker.json:/etc/kutpod/config.json:ro

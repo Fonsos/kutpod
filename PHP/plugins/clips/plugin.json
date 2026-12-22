@@ -1,0 +1,7 @@
+{
+  "id": "clips",
+  "name": "Audio Clips",
+  "version": "1.0.0",
+  "description": "Crea clips de audio (máx. 90s) de cualquier episodio para compartir en redes sociales.",
+  "author": "KutStudio"
+}

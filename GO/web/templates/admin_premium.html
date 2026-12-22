@@ -1,0 +1,40 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:20px;margin-bottom:20px;max-width:680px">
+  <h3 style="margin:0 0 14px">Pasarelas de Pago (Stripe / PayPal)</h3>
+  <form method="post">
+    <input type="hidden" name="action" value="settings">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div><label>Stripe Public Key</label><input class="input" type="text" name="stripe_public_key" value="{{index .Settings "stripe_public_key"}}"></div>
+      <div><label>Stripe Secret Key</label><input class="input" type="password" name="stripe_secret_key" value="{{index .Settings "stripe_secret_key"}}"></div>
+      <div><label>PayPal Client ID</label><input class="input" type="text" name="paypal_client_id" value="{{index .Settings "paypal_client_id"}}"></div>
+      <div><label>PayPal Secret</label><input class="input" type="password" name="paypal_secret" value="{{index .Settings "paypal_secret"}}"></div>
+    </div>
+    <button class="btn btn-accent" type="submit">Guardar pasarelas</button>
+  </form>
+</div>
+<div class="card" style="padding:20px;margin-bottom:20px;max-width:680px">
+  <h3 style="margin:0 0 12px">Añadir suscriptor manual</h3>
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap">
+    <input type="hidden" name="action" value="add_sub">
+    <select class="input" name="podcast_id" style="max-width:220px">{{range .Podcasts}}<option value="{{.ID}}">{{.Title}}</option>{{end}}</select>
+    <input class="input" type="email" name="email" placeholder="email@dominio.com" required style="flex:1">
+    <button class="btn btn-accent" type="submit">Añadir</button>
+  </form>
+</div>
+<div class="card" style="padding:20px">
+  <h3 style="margin:0 0 12px">Suscriptores Premium</h3>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Podcast</th><th>Email</th><th>Token</th><th>Estado</th><th>Acción</th></tr></thead>
+    <tbody>
+      {{range .Subscriptions}}
+      <tr>
+        <td>{{.Podcast}}</td><td>{{.Email}}</td><td><code>{{.Token}}</code></td><td><span class="badge">{{.Status}}</span></td>
+        <td>
+          <form method="post" style="display:inline"><input type="hidden" name="action" value="revoke"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-ghost" type="submit">Revocar</button></form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

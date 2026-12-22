@@ -1,0 +1,11 @@
+{{template "kp_admin_top" .}}
+{{if .Message}}<div style="color:#10b981;margin-bottom:14px">✓ {{.Message}}</div>{{end}}
+{{if .Error}}<div style="color:#ef4444;margin-bottom:14px">{{.Error}}</div>{{end}}
+<div class="card" style="padding:24px;max-width:640px">
+  <h3 style="margin:0 0 12px">Importar Podcast desde Feed RSS</h3>
+  <form method="post">
+    <div style="margin-bottom:14px"><label>URL del Feed RSS</label><input class="input" type="url" name="feed_url" required placeholder="https://ejemplo.com/feed.xml"></div>
+    <button class="btn btn-accent" type="submit">Importar feed</button>
+  </form>
+</div>
+{{template "kp_admin_bottom" .}}

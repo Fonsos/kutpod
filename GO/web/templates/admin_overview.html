@@ -1,0 +1,25 @@
+{{template "kp_admin_top" .}}
+<div class="grid-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px">
+  <div class="card" style="padding:18px"><div style="font-size:12px;color:var(--text-3)">PODCASTS</div><strong style="font-size:28px">{{.TotalPodcasts}}</strong></div>
+  <div class="card" style="padding:18px"><div style="font-size:12px;color:var(--text-3)">DESCARGAS TOTALES</div><strong style="font-size:28px">{{.TotalDownloads}}</strong></div>
+</div>
+<div class="card" style="padding:20px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <h3 style="margin:0">Últimos episodios</h3>
+    <a class="btn btn-accent" href="/admin/new-episode">+ Nuevo episodio</a>
+  </div>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Título</th><th>Podcast</th><th>Estado</th><th>Descargas</th></tr></thead>
+    <tbody>
+      {{range .Episodes}}
+      <tr>
+        <td>{{.Title}}</td>
+        <td><a href="/admin/podcast/{{.PodcastSlug}}">{{.PodcastTitle}}</a></td>
+        <td><span class="badge">{{.Status}}</span></td>
+        <td>{{.Downloads}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

@@ -1,0 +1,56 @@
+{{template "kp_admin_top" .}}
+{{if .Saved}}<div style="color:#10b981;margin-bottom:14px">✓ Preferencias guardadas.</div>{{end}}
+<div class="card" style="padding:24px;max-width:680px">
+  <h3 style="margin:0 0 16px">Preferencias de la instancia</h3>
+  <form method="post">
+    <div style="margin-bottom:12px"><label>Nombre de la instancia</label><input class="input" type="text" name="instance_name" value="{{index .Settings "instance_name"}}"></div>
+    <div style="margin-bottom:12px"><label>Tagline</label><input class="input" type="text" name="instance_tagline" value="{{index .Settings "instance_tagline"}}"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <div>
+        <label>Tema público</label>
+        <select class="input" name="public_theme">
+          <option value="light" {{if eq (index .Settings "public_theme") "light"}}selected{{end}}>Claro</option>
+          <option value="dark" {{if eq (index .Settings "public_theme") "dark"}}selected{{end}}>Oscuro</option>
+        </select>
+      </div>
+      <div><label>Acento público</label><input class="input" type="color" name="public_accent" value="{{.AdminAccent}}"></div>
+      <div>
+        <label>Tema Admin</label>
+        <select class="input" name="admin_theme">
+          <option value="dark" {{if eq .AdminTheme "dark"}}selected{{end}}>Oscuro</option>
+          <option value="light" {{if eq .AdminTheme "light"}}selected{{end}}>Claro</option>
+        </select>
+      </div>
+      <div><label>Acento Admin</label><input class="input" type="color" name="admin_accent" value="{{.AdminAccent}}"></div>
+    </div>
+    <div style="margin-bottom:16px"><label>URL Mastodon</label><input class="input" type="text" name="admin_mastodon_url" value="{{index .Settings "admin_mastodon_url"}}"></div>
+    <hr style="border:0;border-top:1px solid rgba(148,163,184,0.2);margin:18px 0">
+    <h4 style="margin:0 0 10px">Correo SMTP y Alertas por Email</h4>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px">
+      <div><label>Host SMTP</label><input class="input" type="text" name="smtp_host" value="{{index .Settings "smtp_host"}}" placeholder="smtp.tuservidor.com"></div>
+      <div><label>Puerto SMTP</label><input class="input" type="text" name="smtp_port" value="{{index .Settings "smtp_port"}}" placeholder="587"></div>
+      <div><label>Usuario SMTP</label><input class="input" type="text" name="smtp_user" value="{{index .Settings "smtp_user"}}"></div>
+      <div><label>Contraseña SMTP</label><input class="input" type="password" name="smtp_pass" value="{{index .Settings "smtp_pass"}}"></div>
+      <div><label>Remitente (From)</label><input class="input" type="email" name="from_email" value="{{index .Settings "from_email"}}"></div>
+      <div><label>Correo destino alertas</label><input class="input" type="email" name="alert_email_to" value="{{index .Settings "alert_email_to"}}"></div>
+    </div>
+    <div style="margin-bottom:16px">
+      <label style="display:block;margin-bottom:8px">Recibir alertas por email de:</label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="voicemail" {{if index .AlertKinds "voicemail"}}checked{{end}}><span>Voicemail</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="fediverse" {{if index .AlertKinds "fediverse"}}checked{{end}}><span>Fediverso</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="downloads" {{if index .AlertKinds "downloads"}}checked{{end}}><span>Descargas</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="milestones" {{if index .AlertKinds "milestones"}}checked{{end}}><span>Hitos</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="alert_email_kinds" value="system" {{if index .AlertKinds "system"}}checked{{end}}><span>Sistema</span></label>
+      </div>
+    </div>
+    <hr style="border:0;border-top:1px solid rgba(148,163,184,0.2);margin:18px 0">
+    <h4 style="margin:0 0 10px">Transcripción automática (Whisper)</h4>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="transcript_voicemail_enabled" value="1" {{if .TranscriptVoicemail}}checked{{end}}><span>Transcribir notas de voz (Voicemail)</span></label>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="transcript_episodes_enabled" value="1" {{if .TranscriptEpisodes}}checked{{end}}><span>Transcribir episodios de podcasts (configurable por podcast)</span></label>
+    </div>
+    <button class="btn btn-accent" type="submit">Guardar preferencias</button>
+  </form>
+</div>
+{{template "kp_admin_bottom" .}}

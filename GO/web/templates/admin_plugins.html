@@ -1,0 +1,18 @@
+{{template "kp_admin_top" .}}
+{{if .Saved}}<div style="color:#10b981;margin-bottom:14px">✓ Plugins actualizados.</div>{{end}}
+<div class="card" style="padding:20px">
+  <h3 style="margin:0 0 16px">Plugins de KutPod</h3>
+  <form method="post">
+    {{range .Plugins}}
+    <label style="display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);cursor:pointer">
+      <input type="checkbox" name="plugins[]" value="{{.ID}}" {{if .Active}}checked{{end}} style="margin-top:4px">
+      <div>
+        <div><strong>{{.Name}}</strong> <span class="badge">v{{.Version}}</span></div>
+        <div style="font-size:13px;color:var(--text-3);margin-top:4px">{{.Description}}</div>
+      </div>
+    </label>
+    {{end}}
+    <button class="btn btn-accent" type="submit" style="margin-top:16px">Guardar plugins</button>
+  </form>
+</div>
+{{template "kp_admin_bottom" .}}

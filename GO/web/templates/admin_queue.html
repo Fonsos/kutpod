@@ -1,0 +1,20 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:20px;margin-bottom:20px;max-width:640px">
+  <h3 style="margin:0 0 12px">Normalizar audio con FFmpeg (-16 LUFS)</h3>
+  <form method="post" style="display:flex;gap:10px">
+    <select class="input" name="episode_id" required>
+      {{range .Episodes}}<option value="{{.ID}}">{{.PodcastTitle}} — {{.Title}}</option>{{end}}
+    </select>
+    <button class="btn btn-accent" type="submit">Encolar</button>
+  </form>
+</div>
+<div class="card" style="padding:20px">
+  <h3 style="margin:0 0 12px">Cola de procesos</h3>
+  <table class="table" style="width:100%">
+    <thead><tr><th>ID</th><th>Episodio</th><th>Estado</th><th>Fecha</th></tr></thead>
+    <tbody>
+      {{range .Jobs}}<tr><td>{{.ID}}</td><td>{{.Title}}</td><td><span class="badge">{{.Status}}</span></td><td>{{.CreatedAt}}</td></tr>{{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

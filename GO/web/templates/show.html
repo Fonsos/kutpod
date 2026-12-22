@@ -1,0 +1,37 @@
+{{template "pub_top" .}}
+<section class="pub-hero"><div class="pub-container">
+  <div style="display:flex;gap:32px;align-items:center;flex-wrap:wrap">
+    {{if .Podcast.Cover}}<img class="pub-cover" src="{{.Podcast.Cover}}" alt="{{.Podcast.Title}}" style="width:180px;height:180px;border-radius:20px;object-fit:cover">{{end}}
+    <div style="flex:1;min-width:260px">
+      <div class="pub-eyebrow">{{.Podcast.Category}} · {{.Podcast.EpisodeCount}} episodios</div>
+      <h1 class="pub-h1" style="margin:6px 0 12px">{{.Podcast.Title}}</h1>
+      <p class="pub-lede">{{.Podcast.Description}}</p>
+      <div class="row" style="gap:10px;margin-top:18px">
+        <a class="pub-btn pub-btn-primary" href="/@{{.Podcast.Slug}}/feed.xml">Feed RSS</a>
+        {{if .HasVideo}}<a class="pub-btn" href="/feed/{{.Podcast.Slug}}/video.xml">RSS Video</a>{{end}}
+      </div>
+    </div>
+  </div>
+</div></section>
+<section class="pub-section"><div class="pub-container">
+  <div class="pub-ep-list">
+    {{range .Episodes}}
+    <div class="pub-ep-row" style="display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--pub-border)">
+      <button class="pub-ep-play"
+        data-kp-play
+        data-src="/r/{{.PodcastSlug}}/{{.Slug}}/audio.mp3"
+        data-url="/@{{.PodcastSlug}}/{{.Slug}}"
+        data-title="{{.Title}}"
+        data-podcast="{{.PodcastTitle}}"
+        data-color="{{.PodcastColor}}"
+        data-cover="{{.Cover}}">▶</button>
+      <div style="flex:1;min-width:0">
+        <a href="/@{{.PodcastSlug}}/{{.Slug}}" style="font-weight:600;font-size:16px;color:var(--pub-text);text-decoration:none">{{.Title}}</a>
+        <div style="font-size:12.5px;color:var(--pub-muted);margin-top:4px">{{.PublishedAt}} {{if .DurationSecs}}· {{fmtDur .DurationSecs}}{{end}}</div>
+      </div>
+      <a class="pub-btn pub-btn-ghost" href="/@{{.PodcastSlug}}/{{.Slug}}">Ver notas</a>
+    </div>
+    {{end}}
+  </div>
+</div></section>
+{{template "pub_bottom" .}}

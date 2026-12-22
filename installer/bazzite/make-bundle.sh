@@ -6,7 +6,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="${1:-$SRC/dist/kutpod-bazzite.run}"
 mkdir -p "$(dirname "$OUT")"
-VERSION="$(sed -n "s/.*KUTPOD_VERSION', '\(.*\)').*/\1/p" "$SRC/version.php")"
+VERSION="$(sed -n "s/.*KUTPOD_VERSION', '\(.*\)').*/\1/p" "$SRC/PHP/version.php")"
 {
 cat <<HEADER
 #!/usr/bin/env bash
@@ -21,10 +21,10 @@ exit \$?
 __KUTPOD_PAYLOAD__
 HEADER
 # Las bases GeoLite2 (~84 MB) son opcionales; WITH_GEOIP=1 las incluye
-GEO_EXCLUDE=(--exclude='./storage/geoip/*.mmdb'); [ "${WITH_GEOIP:-0}" = 1 ] && GEO_EXCLUDE=()
-( cd "$SRC" && tar "${GEO_EXCLUDE[@]}" --exclude=./.git --exclude=./dist --exclude=./.env --exclude=./storage/kutpod.db \
-    --exclude='./storage/kutpod.db-*' --exclude=./storage/install.lock --exclude=./storage/studio \
-    --exclude=./media --exclude=./installer/container -czf - . )
+GEO_EXCLUDE=(--exclude='./PHP/storage/geoip/*.mmdb'); [ "${WITH_GEOIP:-0}" = 1 ] && GEO_EXCLUDE=()
+( cd "$SRC" && tar "${GEO_EXCLUDE[@]}" --exclude=./.git --exclude=./dist --exclude=./.env --exclude=./PHP/storage/kutpod.db \
+    --exclude='./PHP/storage/kutpod.db-*' --exclude=./PHP/storage/install.lock --exclude=./PHP/storage/studio \
+    --exclude=./PHP/media --exclude=./GO --exclude=./installer/container -czf - . )
 } > "$OUT"
 chmod +x "$OUT"
 echo "Creado $OUT ($(du -h "$OUT" | cut -f1)) · KutPod $VERSION"

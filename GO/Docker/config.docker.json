@@ -1,0 +1,8 @@
+{
+  "listen_addr": "0.0.0.0:8093",
+  "data_dir": "/data",
+  "db_driver": "sqlite",
+  "db_path": "/data/storage/kutpod.db",
+  "base_url": "http://localhost:8093",
+  "site_title": "KutPod"
+}

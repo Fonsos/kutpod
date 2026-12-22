@@ -1,0 +1,22 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:20px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <h3 style="margin:0">Todos los podcasts</h3>
+    <a class="btn btn-accent" href="/admin/new-podcast">+ Nuevo podcast</a>
+  </div>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Título</th><th>Slug</th><th>Episodios</th><th>Descargas</th><th>RSS</th></tr></thead>
+    <tbody>
+      {{range .Podcasts}}
+      <tr>
+        <td><a href="/admin/podcast/{{.Slug}}"><strong>{{.Title}}</strong></a></td>
+        <td>{{.Slug}}</td>
+        <td>{{.EpisodeCount}}</td>
+        <td>{{.Downloads}}</td>
+        <td><a href="/@{{.Slug}}/feed.xml" target="_blank">feed.xml</a></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

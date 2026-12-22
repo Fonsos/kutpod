@@ -1,0 +1,32 @@
+{{template "kp_admin_top" .}}
+{{if .CreatedToken}}
+<div class="card" style="padding:16px;border:1px solid #10b981;margin-bottom:16px">
+  <strong>Nuevo token generado (cópialo ahora, no volverá a mostrarse):</strong>
+  <pre style="margin:8px 0 0;user-select:all">{{.CreatedToken}}</pre>
+</div>
+{{end}}
+<div class="card" style="padding:20px;margin-bottom:20px;max-width:560px">
+  <h3 style="margin:0 0 12px">Crear Token de API</h3>
+  <form method="post" style="display:flex;gap:8px">
+    <input type="hidden" name="action" value="create">
+    <input class="input" type="text" name="label" placeholder="Ej: KutEditor Linux" required>
+    <button class="btn btn-accent" type="submit">Generar</button>
+  </form>
+</div>
+<div class="card" style="padding:20px">
+  <h3 style="margin:0 0 12px">Tokens activos</h3>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Etiqueta</th><th>Prefijo</th><th>Acción</th></tr></thead>
+    <tbody>
+      {{range .Tokens}}
+      <tr>
+        <td>{{.Label}}</td><td><code>{{.Prefix}}...</code></td>
+        <td>
+          <form method="post" style="display:inline"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-ghost" type="submit">Revocar</button></form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

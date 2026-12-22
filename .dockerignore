@@ -3,7 +3,9 @@
 dist
 installer/bazzite
 installer/container
-storage/kutpod.db*
-storage/install.lock
-media
+PHP/storage/kutpod.db*
+PHP/storage/install.lock
+PHP/media
 .env
+GO
+PHP/Docker

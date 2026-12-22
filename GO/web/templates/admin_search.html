@@ -1,0 +1,16 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:20px">
+  <h3 style="margin:0 0 16px">Resultados para "{{.Query}}"</h3>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Episodio</th><th>Podcast</th><th>Estado</th><th>Acción</th></tr></thead>
+    <tbody>
+      {{range .Episodes}}
+      <tr>
+        <td>{{.Title}}</td><td>{{.PodcastTitle}}</td><td><span class="badge">{{.Status}}</span></td>
+        <td><a href="/admin/edit-episode/{{.ID}}">Editar</a></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

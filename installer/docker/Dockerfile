@@ -35,9 +35,8 @@ COPY installer/docker/entrypoint.sh /usr/local/bin/kutpod-entrypoint
 RUN a2enconf kutpod && chmod +x /usr/local/bin/kutpod-entrypoint
 
 # Código de la aplicación. Los datos (BD, ajustes, medios) van en volúmenes: storage/ y media/
-COPY . /var/www/html
-RUN rm -rf /var/www/html/installer /var/www/html/dist /var/www/html/.git /var/www/html/.github \
-    && mkdir -p /var/www/html/media /var/www/html/storage/studio/inbox /cache/huggingface \
+COPY PHP/ /var/www/html
+RUN mkdir -p /var/www/html/media /var/www/html/storage/studio/inbox /cache/huggingface \
     && cp -a /var/www/html/storage /opt/kutpod-storage-seed \
     && rm -rf /opt/kutpod-storage-seed/pages \
     && chown -R www-data:www-data /var/www/html /cache

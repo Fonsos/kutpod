@@ -1,0 +1,79 @@
+{{define "kp_admin_top"}}<!doctype html>
+<html lang="es" data-theme="{{.AdminTheme}}">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{{.Title}} · KutPod</title>
+<link rel="stylesheet" href="/assets/fonts.css"/>
+<link rel="stylesheet" href="/assets/styles.css"/>
+<style>:root { --accent: {{.AdminAccent}}; }</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-info" style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
+        {{if .InstanceLogo}}<img src="{{.InstanceLogo}}" style="width:24px;height:24px;border-radius:6px;object-fit:cover">{{else}}<div class="brand-mark">K</div>{{end}}
+        <div class="brand-text"><div class="brand-name">KutPod</div><div class="brand-sub">Studio Go</div></div>
+      </div>
+      <a href="/" target="_blank" class="btn btn-ghost" style="padding:4px 8px;font-size:11px">Ver sitio</a>
+    </div>
+    <div class="nav-section">
+      <a class="nav-item {{if eq .Page "overview"}}active{{end}}" href="/admin/"><span class="nav-text">Resumen</span></a>
+      <a class="nav-item {{if eq .Page "alerts"}}active{{end}}" href="/admin/alerts">
+        <span class="nav-text">Alertas</span>
+        {{if gt .UnreadAlerts 0}}<span class="badge">{{.UnreadAlerts}}</span>{{end}}
+      </a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Podcasts</div>
+      <a class="nav-item {{if or (eq .Page "podcasts") (eq .Page "podcast")}}active{{end}}" href="/admin/podcasts"><span class="nav-text">Todos los podcasts</span></a>
+      <a class="nav-item {{if eq .Page "new-podcast"}}active{{end}}" href="/admin/new-podcast"><span class="nav-text">Nuevo podcast</span></a>
+      <a class="nav-item {{if eq .Page "new-episode"}}active{{end}}" href="/admin/new-episode"><span class="nav-text">Nuevo episodio</span></a>
+      <a class="nav-item {{if eq .Page "import"}}active{{end}}" href="/admin/import"><span class="nav-text">Importar RSS</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Red y Estadísticas</div>
+      <a class="nav-item {{if eq .Page "analytics"}}active{{end}}" href="/admin/analytics"><span class="nav-text">Estadísticas</span></a>
+      <a class="nav-item {{if eq .Page "fediverse"}}active{{end}}" href="/admin/fediverse"><span class="nav-text">Fediverso</span></a>
+      <a class="nav-item {{if eq .Page "voicemail"}}active{{end}}" href="/admin/voicemail"><span class="nav-text">Voicemail</span></a>
+      <a class="nav-item {{if eq .Page "clips"}}active{{end}}" href="/admin/clips"><span class="nav-text">Clips</span></a>
+      <a class="nav-item {{if eq .Page "premium"}}active{{end}}" href="/admin/premium"><span class="nav-text">Premium</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Administración</div>
+      <a class="nav-item {{if eq .Page "queue"}}active{{end}}" href="/admin/queue"><span class="nav-text">Cola FFmpeg</span></a>
+      <a class="nav-item {{if eq .Page "backups"}}active{{end}}" href="/admin/backups"><span class="nav-text">Respaldos</span></a>
+      <a class="nav-item {{if eq .Page "preferences"}}active{{end}}" href="/admin/preferences"><span class="nav-text">Preferencias</span></a>
+      <a class="nav-item {{if eq .Page "plugins"}}active{{end}}" href="/admin/plugins"><span class="nav-text">Plugins</span></a>
+      <a class="nav-item {{if eq .Page "users"}}active{{end}}" href="/admin/users"><span class="nav-text">Usuarios</span></a>
+      <a class="nav-item {{if eq .Page "api"}}active{{end}}" href="/admin/api"><span class="nav-text">API · Kut Editor</span></a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-row" style="display:flex;align-items:center;gap:10px;flex:1">
+        <div class="avatar">{{.UserInitial}}</div>
+        <div class="user-meta">
+          <div style="font-size:13px;font-weight:500">{{.User.Name}}</div>
+          <div style="font-size:11px;color:var(--text-3)">{{.User.Role}}</div>
+        </div>
+      </div>
+      <a class="kebab logout-btn" href="/admin?action=logout" title="Salir">Salir</a>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="crumbs">
+        <a class="btn btn-ghost" style="padding:4px 8px;font-size:13px" href="/admin/">KutPod</a>
+        <span class="crumb-current">{{.Title}}</span>
+      </div>
+    </div>
+    <div class="page">
+{{end}}
+
+{{define "kp_admin_bottom"}}
+    </div>
+  </main>
+</div>
+</body>
+</html>
+{{end}}

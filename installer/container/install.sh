@@ -71,7 +71,7 @@ exec_app() { podman exec --user "$(id -u)" -w /var/www/html "$NAME" "$@"; }
 sync_code() {
   mkdir -p "$DATA/app" "$DATA/cache"
   # Copia el código conservando los datos (BD, media, .env, proyectos del Estudio)
-  ( cd "$SRC" && tar --exclude=./.git --exclude=./installer --exclude=./.env \
+  ( cd "$SRC/PHP" && tar --exclude=./.git --exclude=./installer --exclude=./.env \
       --exclude=./storage/kutpod.db --exclude='./storage/kutpod.db-*' --exclude=./storage/install.lock \
       --exclude=./storage/studio --exclude=./media -cf - . ) | tar -xf - -C "$DATA/app"
   mkdir -p "$DATA/app/storage/studio/inbox" "$DATA/app/media" "$INBOX"

@@ -1,0 +1,7 @@
+{
+  "id": "voicemail",
+  "name": "Voicemail (Mensajes de Voz)",
+  "version": "1.0.0",
+  "description": "Permite a los oyentes enviar audios (máx. 3 min) con hilos de respuestas debajo de las notas del episodio y borrado en cascada desde el panel de control.",
+  "author": "KutStudio"
+}

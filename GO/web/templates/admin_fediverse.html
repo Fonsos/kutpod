@@ -1,0 +1,13 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:20px">
+  <h3 style="margin:0 0 16px">Seguidores en el Fediverso (ActivityPub)</h3>
+  <table class="table" style="width:100%">
+    <thead><tr><th>Podcast</th><th>Usuario / Handle</th><th>Fecha</th></tr></thead>
+    <tbody>
+      {{range .Followers}}
+      <tr><td>{{.Podcast}}</td><td>{{.Handle}}</td><td>{{.FollowedAt}}</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "kp_admin_bottom" .}}

@@ -92,7 +92,7 @@ ensure_deps() {
 # ── Código y datos ──────────────────────────────────────────────────────────
 sync_code() {
   mkdir -p "$APP" "$INBOX"
-  ( cd "$SRC" && tar --exclude=./.git --exclude=./installer --exclude=./.env \
+  ( cd "$SRC/PHP" && tar --exclude=./.git --exclude=./installer --exclude=./.env \
       --exclude=./storage/kutpod.db --exclude='./storage/kutpod.db-*' --exclude=./storage/install.lock \
       --exclude=./storage/studio --exclude=./media -cf - . ) | tar -xf - -C "$APP"
   mkdir -p "$APP/media" "$APP/storage/studio"
