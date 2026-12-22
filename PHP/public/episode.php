@@ -141,511 +141,466 @@ $showSidebarAlternate = $sbPluginActive && $hasSidebarWidgets && (empty($chapter
 // Determinar si los participantes se muestran en la barra lateral
 $personsInSidebar = $showSidebarAlternate && !empty($sbConfig['show_persons']) && !empty($persons);
 ?>
-<section class="pub-section"><div class="pub-container pub-ep-view-container">
-  <div class="pub-ep-detail-grid">
-    <!-- Fila 1 - Izquierda: Cover con Reflejo -->
-    <div class="pub-ep-grid-hero-cover">
-      <div class="pub-ep-cover-reflection-wrap">
+<?php
+$transcriptCues = !empty($ep['transcript_url']) ? kp_transcript_parse_cues($ep['transcript_url']) : [];
+$hasTranscript = !empty($ep['transcript_url']);
+$hasVoicemailWidget = function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail') && !empty($ep['db_id']);
+if (!function_exists('kp_current_user')) {
+    @require_once __DIR__ . '/../includes/auth.php';
+}
+$clipIsAdmin = function_exists('kp_current_user') ? (bool)kp_current_user() : false;
+$hasClipsWidget = $clipIsAdmin && function_exists('kp_plugin_is_active') && kp_plugin_is_active('clips') && !empty($ep['db_id']);
+?>
+<section class="pub-section" style="--podcast-color:<?= e($p['color']) ?>"><div class="pub-container pub-ep-view-container">
+  <!-- Breadcrumb -->
+  <nav class="pub-ep-breadcrumb" aria-label="Breadcrumb">
+    <a href="/shows"><?= __('pub_shows', 'Shows') ?></a>
+    <span aria-hidden="true">›</span>
+    <a href="/@<?= e($p['id']) ?>"><?= e($p['title']) ?></a>
+    <?php if (!empty($ep['n']) && (int)$ep['n'] > 0): ?>
+      <span aria-hidden="true">›</span>
+      <span><?= __('pub_episode_num', 'Episodio :n', ['n' => (int)$ep['n']]) ?></span>
+    <?php endif; ?>
+  </nav>
+
+  <div class="pub-ep-hybrid-grid">
+    <!-- SIDEBAR IZQUIERDO (Consola de escucha, Capítulos, Participantes & Likes) -->
+    <aside class="pub-ep-hybrid-sidebar">
+      <div class="pub-ep-side-cover-box">
         <?php if ($ep_cover): ?>
-          <img src="<?= e($ep_cover) ?>" alt="<?= e($ep['title']) ?>" class="pub-ep-cover-main">
-          <div class="pub-ep-cover-reflection" aria-hidden="true">
-            <img src="<?= e($ep_cover) ?>" alt="" class="pub-ep-cover-reflected-img">
-            <div class="pub-ep-cover-reflection-fade"></div>
-          </div>
+          <img src="<?= e($ep_cover) ?>" alt="<?= e($ep['title']) ?>" class="pub-ep-side-cover-img">
         <?php else: ?>
-          <div class="pub-ep-cover-main pub-ep-cover-placeholder" style="background:linear-gradient(135deg,<?= e($p['color']) ?>,<?= e($p['color']) ?>88);">
-            <span style="color:rgba(255,255,255,0.35);font-weight:800;font-size:60px;letter-spacing:-0.04em"><?= e($p['initial']) ?></span>
-          </div>
-          <div class="pub-ep-cover-reflection" aria-hidden="true">
-            <div class="pub-ep-cover-reflected-img pub-ep-cover-placeholder" style="background:linear-gradient(135deg,<?= e($p['color']) ?>,<?= e($p['color']) ?>88);">
-              <span style="color:rgba(255,255,255,0.35);font-weight:800;font-size:60px;letter-spacing:-0.04em"><?= e($p['initial']) ?></span>
-            </div>
-            <div class="pub-ep-cover-reflection-fade"></div>
+          <div class="pub-ep-side-cover-img" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,<?= e($p['color']) ?>,<?= e($p['color']) ?>88);">
+            <span style="color:rgba(255,255,255,0.38);font-weight:800;font-size:48px;letter-spacing:-0.04em"><?= e($p['initial']) ?></span>
           </div>
         <?php endif; ?>
-      </div>
-    </div>
 
-    <!-- Fila 1 - Derecha: Título, Player y Compartir -->
-    <div class="pub-ep-grid-hero-info">
-      <a href="/@<?= e($p['id']) ?>" class="pub-ep-detail-show-tag" style="color:<?= e($p['color']) ?>">
-        <?= e($p['title']) ?>
-      </a>
+        <a href="/@<?= e($p['id']) ?>" class="pub-ep-side-show-tag" style="color:<?= e($p['color']) ?>">
+          <?= e($p['title']) ?><?php if (!empty($ep['n']) && (int)$ep['n'] > 0): ?> · <?= __('pub_episode_num', 'Episodio :n', ['n' => (int)$ep['n']]) ?><?php endif; ?>
+        </a>
 
-      <h1 class="pub-ep-detail-title">
-        <?= e($ep['title']) ?>
-        <?php if (($p['parental'] ?? 'clean') === 'explicit'): ?>
-          <span class="pub-badge-e" title="<?= __('pub_explicit_content', 'Contenido explícito') ?>" style="vertical-align:middle;margin-left:8px">E</span>
-        <?php endif; ?>
-        <?php if ((int)kp_get_podcast_meta($p, 'premium_enabled', 0) || (int)kp_get_episode_meta($ep, 'premium_enabled', 0)): ?>
-          <span class="pub-badge-prem" title="<?= __('pub_premium_content', 'Contenido premium') ?>" style="vertical-align:middle;margin-left:4px">$</span>
-        <?php endif; ?>
-      </h1>
-
-      <div class="pub-ep-detail-control-bar">
-        <div class="pub-ep-detail-play-row">
+        <!-- Consola Play + Onda + Duración -->
+        <div class="pub-ep-side-player-row">
           <?php
           ob_start();
-          $play_label = __('pub_play', 'Reproducir') . (!empty($ep['duration']) ? ' · ' . e($ep['duration']) : '');
           ?>
-          <button class="pub-ep-play-pill" style="background:<?= e($p['color']) ?>;color:#fff" aria-label="<?= e(__('pub_play_episode', 'Reproducir :title', ['title' => $ep['title']])) ?>"
+          <button type="button" class="pub-ep-side-play-circle" style="background:<?= e($p['color']) ?>;color:#fff"
+                  aria-label="<?= e(__('pub_play_episode', 'Reproducir :title', ['title' => $ep['title']])) ?>"
                   data-kp-play data-src="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3"
                   data-url="/@<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>"
                   data-title="<?= e($ep['title']) ?>" data-podcast="<?= e($p['title']) ?>"
                   data-color="<?= e($p['color']) ?>" data-initial="<?= e($p['initial']) ?>"
                   data-cover="<?= e($ep['cover'] ?: ($p['cover'] ?? '')) ?>">
-            <?= icon('play', 13) ?>
-            <span><?= $play_label ?></span>
+            <?= icon('play', 16) ?>
           </button>
           <?php
           $play_control = ob_get_clean();
           echo kp_apply_filters('public_episode_play_control', $play_control, $ep, $p);
           ?>
-          
-          <div class="pub-ep-detail-meta">
+          <div class="pub-ep-side-wave-mock" aria-hidden="true">
+            <?php foreach ([35,65,45,85,55,95,40,70,50,90,60,80,45,75,35,60,85,50,40,70,55,80,45,65,30] as $i => $h): ?>
+              <span class="pub-ep-side-wave-bar" style="height:<?= $h ?>%;<?= $i < 6 ? 'background:' . e($p['color']) . ';' : '' ?>"></span>
+            <?php endforeach; ?>
+          </div>
+          <?php if (!empty($ep['duration'])): ?>
+            <span class="pub-ep-side-dur-label"><?= e($ep['duration']) ?></span>
+          <?php endif; ?>
+        </div>
+
+        <!-- Acciones rápidas: Descargar MP3 + Compartir -->
+        <div class="pub-ep-side-quick-actions">
+          <a href="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3" download class="pub-ep-side-quick-btn" title="<?= __('pub_download_mp3_title', 'Descargar archivo MP3') ?>">
+            <?= icon('download', 13) ?>
+            <span>MP3</span>
+          </a>
+          <button type="button" class="pub-ep-side-quick-btn" onclick="kpShareEpisode(this)" data-title="<?= e($ep['title']) ?>">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+            <span class="pub-ep-share-label"><?= __('pub_share', 'Compartir') ?></span>
+          </button>
+        </div>
+
+        <div class="pub-ep-side-meta-line">
+          <?php
+          $epMetaParts = [];
+          if (!empty($ep['s']) && (int)$ep['s'] > 0) {
+              $epMetaParts[] = __('pub_season_num', 'Temporada :s', ['s' => (int)$ep['s']]);
+          }
+          if (!empty($ep['audio_bytes'])) {
+              $epMetaParts[] = human_bytes($ep['audio_bytes']);
+          }
+          if (!empty($ep['date_iso'])) {
+              $epMetaParts[] = '<span data-kp-date="' . e($ep['date_iso']) . '">' . e(kp_relative_time($ep['date_iso'])) . '</span>';
+          }
+          echo implode(' · ', $epMetaParts);
+          ?>
+        </div>
+      </div>
+
+      <!-- Capítulos interactivos -->
+      <?php if (!empty($chapters)): ?>
+        <div class="pub-ep-side-divider"></div>
+        <div class="pub-ep-side-block pub-ep-chapters-block">
+          <h3 class="pub-ep-side-heading" style="margin-bottom:12px"><?= __('pub_episode_chapters', 'Capítulos') ?> (<?= count($chapters) ?>)</h3>
+          <div class="pub-ep-chapters-clean-list">
+            <?php foreach ($chapters as $ch):
+                $sec = (int)($ch['startTime'] ?? 0);
+                $fmt = sprintf('%d:%02d', floor($sec / 60), $sec % 60);
+                $ch_img = !empty($ch['img']) ? $ch['img'] : ($p['cover'] ?? '');
+            ?>
+              <button class="pub-ep-chapter-row" data-time="<?= $sec ?>"
+                      data-src="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3"
+                      data-title="<?= e($ep['title']) ?>" data-podcast="<?= e($p['title']) ?>"
+                      data-color="<?= e($p['color']) ?>" data-initial="<?= e($p['initial']) ?>"
+                      data-cover="<?= e($ep['cover'] ?: ($p['cover'] ?? '')) ?>"
+                      aria-label="<?= e(__('pub_jump_to_minute', 'Saltar al minuto :time', ['time' => $fmt])) ?>">
+                <span class="pub-ep-chapter-time"><?= $fmt ?></span>
+                <span class="pub-ep-chapter-title"><?= e($ch['title']) ?></span>
+                <?php if (!empty($ch['url'])): ?>
+                  <a href="<?= e($ch['url']) ?>" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="<?= e($ch['url']) ?>" style="color:var(--pub-muted);display:inline-flex;align-items:center;margin-left:auto;padding:2px 4px">
+                    <?= icon('externalLink', 13) ?>
+                  </a>
+                <?php endif; ?>
+                <?php if (!empty($ch_img)): ?>
+                  <img class="pub-ep-chapter-thumb" src="<?= e($ch_img) ?>" alt="">
+                <?php endif; ?>
+              </button>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      <?php endif; ?>
+
+      <!-- Participantes (siempre visibles en sidebar si hay) -->
+      <?php if (!empty($persons)): ?>
+        <div class="pub-ep-side-divider"></div>
+        <div class="pub-ep-side-block">
+          <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_persons']) || $sbConfig['title_persons'] === 'Participantes' ? __('pub_participants', 'Participantes') : $sbConfig['title_persons']) ?></h3>
+          <div class="pub-ep-side-persons-list">
+            <?php foreach ($persons as $person): ?>
+              <div class="pub-ep-side-person-item">
+                <div class="pub-ep-side-person-avatar">
+                  <?php if (!empty($person['avatar'])): ?>
+                    <img src="<?= e($person['avatar']) ?>" alt="<?= e($person['name'] ?? '') ?>">
+                  <?php else: ?>
+                    <span><?= e(mb_substr($person['name'] ?? '?', 0, 1)) ?></span>
+                  <?php endif; ?>
+                </div>
+                <div class="pub-ep-side-person-body">
+                  <div class="pub-ep-side-person-name">
+                    <?php if (!empty($person['url'])): ?>
+                      <a href="<?= e($person['url']) ?>" target="_blank" rel="noopener"><?= e($person['name']) ?></a>
+                    <?php else: ?>
+                      <?= e($person['name']) ?>
+                    <?php endif; ?>
+                  </div>
+                  <?php if (!empty($person['role'])): ?>
+                    <span class="pub-ep-side-person-role"><?= e($person['role']) ?></span>
+                  <?php endif; ?>
+                </div>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      <?php endif; ?>
+
+      <!-- Likes del Fediverso -->
+      <?php if (($p['federate'] ?? 1) && (!empty($sbConfig['show_fediverse_likes']) || !$sbPluginActive)): ?>
+        <div class="pub-ep-side-divider"></div>
+        <div class="pub-ep-side-block">
+          <h3 class="pub-ep-side-heading" style="display:flex;align-items:center;justify-content:space-between">
+            <span><?= e(empty($sbConfig['title_fediverse_likes']) || $sbConfig['title_fediverse_likes'] === 'Me gusta en el Fediverso' ? __('pub_fediverse_likes', 'Me gusta en el Fediverso') : $sbConfig['title_fediverse_likes']) ?></span>
+            <span class="pub-ep-side-likes-badge" title="<?= __('pub_likes_received', ':count likes recibidos', ['count' => $likes_count]) ?>">
+              <?= icon('heart', 12) ?>
+              <span><?= $likes_count ?></span>
+            </span>
+          </h3>
+          <div class="pub-ep-side-likes-card">
+            <?php if ($likes_count > 0): ?>
+              <div class="pub-ep-side-likes-summary">
+                <span><strong><?= $likes_count ?></strong> <?= $likes_count === 1 ? __('pub_one_person_liked', 'persona le ha dado me gusta') : __('pub_people_liked', 'personas le han dado me gusta') ?></span>
+              </div>
+              <div class="pub-ep-side-likes-avatars">
+                <?php foreach ($fediverse_likes as $like): ?>
+                  <a href="<?= e($like['actor_url']) ?>" target="_blank" rel="noopener" class="pub-ep-side-like-avatar" title="<?= e($like['actor_name'] ?: $like['actor_handle']) ?> (@<?= e($like['actor_handle']) ?>)">
+                    <?php if (!empty($like['actor_avatar'])): ?>
+                      <img src="<?= e($like['actor_avatar']) ?>" alt="<?= e($like['actor_name'] ?: $like['actor_handle']) ?>" loading="lazy">
+                    <?php else: ?>
+                      <span class="pub-ep-side-like-initial"><?= e(mb_substr($like['actor_name'] ?: $like['actor_handle'] ?: '?', 0, 1)) ?></span>
+                    <?php endif; ?>
+                  </a>
+                <?php endforeach; ?>
+              </div>
+            <?php else: ?>
+              <div class="pub-ep-side-likes-empty">
+                <span class="pub-ep-side-likes-empty-icon"><?= icon('heart', 16) ?></span>
+                <p><?= __('pub_no_fediverse_likes', 'Aún no hay me gusta desde el Fediverso. Interactúa desde Mastodon con la nota de este episodio para aparecer aquí.') ?></p>
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+      <?php endif; ?>
+
+      <!-- Plataformas de escucha / Apoyo / Embed si están activos en sidebar -->
+      <?php if ($sbPluginActive && !empty($sbConfig['show_platforms']) && (!empty($listen_platforms) || !empty($sbConfig['show_rss']))): ?>
+        <div class="pub-ep-side-divider"></div>
+        <div class="pub-ep-side-block">
+          <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_platforms']) || $sbConfig['title_platforms'] === 'Escúchalo en' ? __('pub_listen_on', 'Escúchalo en') : $sbConfig['title_platforms']) ?></h3>
+          <div class="pub-ep-side-platforms-icons" style="--podcast-color:<?= e($p['color']) ?>;">
+            <?php foreach ($listen_platforms as $slug => $plat):
+                $platData = \KutPod\KpPlatforms::DATA['podcasting'][$slug] ?? null;
+                $platLabel = $platData['label'] ?? ucfirst($slug);
+            ?>
+              <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="<?= e($platLabel) ?>" aria-label="<?= e($platLabel) ?>">
+                <?= get_public_platform_svg('podcasting', $slug) ?>
+              </a>
+            <?php endforeach; ?>
+            <?php if (!empty($sbConfig['show_rss'])): ?>
+              <a href="/@<?= e($p['id']) ?>/feed.xml" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="Feed RSS" aria-label="Feed RSS">
+                <?= icon('rss', 26) ?>
+              </a>
+            <?php endif; ?>
+          </div>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($sbPluginActive && !empty($sbConfig['show_support']) && (!empty($funding_platforms) || !empty($social_platforms))): ?>
+        <div class="pub-ep-side-divider"></div>
+        <div class="pub-ep-side-block">
+          <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_support']) || $sbConfig['title_support'] === 'Apoyo y Comunidad' ? __('pub_support_community', 'Apoyo y Comunidad') : $sbConfig['title_support']) ?></h3>
+          <div class="pub-ep-side-links-group">
+            <?php foreach ($funding_platforms as $slug => $plat):
+                $platData = \KutPod\KpPlatforms::DATA['funding'][$slug] ?? null;
+                $fLabel = $platData['label'] ?? ucfirst($slug);
+            ?>
+              <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge pub-ep-side-badge-support" style="--badge-accent:<?= e($p['color']) ?>">
+                <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('funding', $slug) ?></span>
+                <span class="pub-ep-side-plat-label"><?= __('pub_support_on', 'Apoyar en :name', ['name' => $fLabel]) ?></span>
+              </a>
+            <?php endforeach; ?>
+            <?php foreach ($social_platforms as $slug => $plat):
+                $platData = \KutPod\KpPlatforms::DATA['social'][$slug] ?? null;
+                $sLabel = !empty($plat['account_id']) ? $plat['account_id'] : ($platData ? $platData['label'] : ucfirst($slug));
+            ?>
+              <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge">
+                <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('social', $slug) ?></span>
+                <span class="pub-ep-side-plat-label"><?= e($sLabel) ?></span>
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      <?php endif; ?>
+    </aside>
+
+    <!-- COLUMNA PRINCIPAL DERECHA (Tarjeta Editorial con Pestañas) -->
+    <div class="pub-ep-hybrid-main-col">
+      <div class="pub-ep-hybrid-card">
+        <h1 class="pub-ep-hybrid-title">
+          <?= e($ep['title']) ?>
+          <?php if (($p['parental'] ?? 'clean') === 'explicit'): ?>
+            <span class="pub-badge-e" title="<?= __('pub_explicit_content', 'Contenido explícito') ?>" style="vertical-align:middle;margin-left:8px">E</span>
+          <?php endif; ?>
+          <?php if ((int)kp_get_podcast_meta($p, 'premium_enabled', 0) || (int)kp_get_episode_meta($ep, 'premium_enabled', 0)): ?>
+            <span class="pub-badge-prem" title="<?= __('pub_premium_content', 'Contenido premium') ?>" style="vertical-align:middle;margin-left:4px">$</span>
+          <?php endif; ?>
+        </h1>
+
+        <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast') && !empty($ep['db_id'])): ?>
+          <?php
+            require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
+            $vpMedia = vp_get_episode_media(kp_db(), (int)$ep['db_id']);
+            if ($vpMedia && ($vpMedia['status'] ?? '') === 'ready' && !empty($vpMedia['video_source_url'])) {
+                echo '<div style="margin-bottom:22px">' . vp_render_video_player($vpMedia, $ep_cover, (string)($p['id'] ?? '')) . '</div>';
+            }
+          ?>
+        <?php endif; ?>
+
+        <!-- Barra de Pestañas (Notas y Descripción primero) -->
+        <div class="pub-ep-tabs" role="tablist">
+          <button type="button" class="pub-ep-tab-btn is-active" role="tab" aria-selected="true" data-ep-tab="notes">
+            <span><?= __('pub_tab_notes_desc', 'Notas y Descripción') ?></span>
+          </button>
+
+          <?php if ($hasTranscript): ?>
+            <button type="button" class="pub-ep-tab-btn" role="tab" aria-selected="false" data-ep-tab="transcript">
+              <span><?= __('pub_transcript', 'Transcripción') ?></span>
+              <?php if (!empty($transcriptCues)): ?>
+                <span class="pub-ep-tab-count"><?= count($transcriptCues) ?></span>
+              <?php endif; ?>
+            </button>
+          <?php endif; ?>
+
+          <?php if ($hasVoicemailWidget): ?>
+            <button type="button" class="pub-ep-tab-btn" role="tab" aria-selected="false" data-ep-tab="community">
+              <span><?= __('pub_tab_community', 'Comunidad') ?></span>
+            </button>
+          <?php endif; ?>
+
+          <?php if ($hasClipsWidget): ?>
+            <button type="button" class="pub-ep-tab-btn" role="tab" aria-selected="false" data-ep-tab="clips">
+              <span><?= __('pub_tab_create_clip', 'Crear Clip') ?></span>
+            </button>
+          <?php endif; ?>
+        </div>
+
+        <!-- Panel 1: Notas y Descripción -->
+        <div class="pub-ep-tab-panel is-active" data-ep-panel="notes">
+          <div class="pub-ep-detail-desc-block">
+            <h3 class="pub-ep-subheading"><?= __('pub_description', 'Descripción') ?></h3>
+            <div class="pub-prose pub-ep-clean-prose">
+              <?php
+                $md = $ep['notes_md'] ?? '';
+                if (!$md) {
+                  echo '<p>' . __('pub_no_episode_notes', 'Sin notas del episodio.') . '</p>';
+                } else {
+                  echo kp_md_to_html($md);
+                }
+                if ($hasVoicemailWidget) {
+                  echo '<p class="kp-vm-notes-cta" style="margin-top:14px">🎙️ ' . e(__('vm_notes_cta_prefix', '¿Qué opinas?')) . ' <a href="#kp-voicemail" data-switch-ep-tab="community" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">' . e(__('vm_notes_cta_link', 'Deja tu mensaje de voz')) . '</a></p>';
+                }
+              ?>
+            </div>
+          </div>
+
+          <?php if ($fixed_notes): ?>
+            <div class="pub-ep-detail-notes-block">
+              <h3 class="pub-ep-subheading"><?= __('pub_podcast_notes', 'Notas del podcast') ?></h3>
+              <div class="pub-prose pub-ep-clean-prose" style="--podcast-color: <?= e($p['color']) ?>;">
+                <?= kp_md_to_html($fixed_notes) ?>
+              </div>
+            </div>
+          <?php endif; ?>
+        </div>
+
+        <!-- Panel 2: Transcripción Sincronizada (Propuesta 1) -->
+        <?php if ($hasTranscript): ?>
+          <div class="pub-ep-tab-panel" data-ep-panel="transcript">
+            <div class="pub-ep-transcript-toolbar">
+              <?php if (!empty($transcriptCues)): ?>
+                <input type="search" class="pub-ep-transcript-search" placeholder="<?= e(__('pub_search_transcript', 'Buscar en la transcripción...')) ?>"
+                       oninput="const q=this.value.toLowerCase();document.getElementById('kpTranscriptList').querySelectorAll('[data-cue-text]').forEach(el=>{el.style.display=!q||el.getAttribute('data-cue-text').includes(q)?'':'none';});">
+              <?php endif; ?>
+              <a href="<?= e($ep['transcript_url']) ?>" target="_blank" class="pub-ep-side-quick-btn" style="flex:0 0 auto;padding:8px 12px">
+                <?= icon('download', 13) ?>
+                <span><?= __('pub_view_download_transcript', 'Ver o descargar') ?></span>
+              </a>
+            </div>
+
+            <?php if (!empty($transcriptCues)): ?>
+              <div id="kpTranscriptList" class="pub-ep-transcript-timeline">
+                <?php foreach ($transcriptCues as $cue): ?>
+                  <button type="button" class="pub-ep-chapter-row pub-ep-cue-item" data-time="<?= (int)$cue['start'] ?>"
+                          data-src="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3"
+                          data-title="<?= e($ep['title']) ?>" data-podcast="<?= e($p['title']) ?>"
+                          data-color="<?= e($p['color']) ?>" data-initial="<?= e($p['initial']) ?>"
+                          data-cover="<?= e($ep['cover'] ?: ($p['cover'] ?? '')) ?>"
+                          data-cue-text="<?= e(mb_strtolower($cue['text'], 'UTF-8')) ?>">
+                    <span class="pub-ep-cue-time"><?= e($cue['label']) ?></span>
+                    <span class="pub-ep-cue-text"><?= e($cue['text']) ?></span>
+                  </button>
+                <?php endforeach; ?>
+              </div>
+            <?php else: ?>
+              <p style="font-size:14px;color:var(--pub-muted)"><?= __('pub_transcript_download_only', 'Puedes ver o descargar el archivo completo de transcripción desde el botón superior.') ?></p>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
+
+        <!-- Panel 3: Comunidad (Mensajes de Voz) -->
+        <?php if ($hasVoicemailWidget): ?>
+          <div class="pub-ep-tab-panel" data-ep-panel="community">
             <?php
-            $epMetaParts = [];
-            if (!empty($ep['n']) && (int)$ep['n'] > 0) {
-              $epMetaParts[] = '<span>' . __('pub_episode_num', 'Episodio :n', ['n' => (int)$ep['n']]) . '</span>';
-            }
-            if (!empty($ep['s']) && (int)$ep['s'] > 0) {
-              $epMetaParts[] = '<span>' . __('pub_season_num', 'Temporada :s', ['s' => (int)$ep['s']]) . '</span>';
-            }
-            if (!empty($ep['date_iso'])) {
-              $epMetaParts[] = '<span data-kp-date="' . e($ep['date_iso']) . '">' . __('pub_published_time', 'Publicado :time', ['time' => e(kp_relative_time($ep['date_iso']))]) . '</span>';
-            }
-            echo implode('<span class="pub-ep-meta-sep" aria-hidden="true">·</span>', $epMetaParts);
+              require_once __DIR__ . '/../plugins/voicemail/voicemail.php';
+              echo vm_render_widget((int)$ep['db_id']);
             ?>
           </div>
-        </div>
-
-        <button type="button" class="pub-ep-share-btn" onclick="kpShareEpisode(this)" data-title="<?= e($ep['title']) ?>">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
-          <span class="pub-ep-share-label"><?= __('pub_share', 'Compartir') ?></span>
-        </button>
-      </div>
-
-      <?php if (!empty($ep['transcript_url'])):
-        $transcriptCues = kp_transcript_parse_cues($ep['transcript_url']);
-      ?>
-        <div style="margin-top:20px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--pub-surface);border:1px solid var(--pub-border);border-radius:10px;width:fit-content">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--pub-muted)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-          <div style="font-size:13px">
-            <span style="font-weight:600;color:var(--pub-text)"><?= __('pub_transcript', 'Transcripción') ?>:</span>
-            <a href="<?= e($ep['transcript_url']) ?>" target="_blank" style="color:<?= e($p['color']) ?>;text-decoration:none;margin-left:4px" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'"><?= __('pub_view_download_transcript', 'Ver o descargar') ?></a>
-          </div>
-        </div>
-        <?php if (!empty($transcriptCues)): ?>
-          <details style="margin-top:12px;background:var(--pub-surface);border:1px solid var(--pub-border);border-radius:12px;padding:12px 14px">
-            <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--pub-text);user-select:none">
-              <?= __('pub_interactive_transcript', 'Transcripción interactiva') ?> (<?= count($transcriptCues) ?>)
-            </summary>
-            <input type="search" placeholder="<?= e(__('pub_search_transcript', 'Buscar en la transcripción...')) ?>"
-                   oninput="const q=this.value.toLowerCase();this.nextElementSibling.querySelectorAll('[data-cue-text]').forEach(el=>{el.style.display=!q||el.getAttribute('data-cue-text').includes(q)?'':'none';});"
-                   style="width:100%;margin:10px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--pub-border);background:var(--pub-bg);color:var(--pub-text);font-size:13px">
-            <div style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
-              <?php foreach ($transcriptCues as $cue): ?>
-                <button type="button" class="pub-ep-chapter-row" data-time="<?= (int)$cue['start'] ?>"
-                        data-src="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3"
-                        data-title="<?= e($ep['title']) ?>" data-podcast="<?= e($p['title']) ?>"
-                        data-color="<?= e($p['color']) ?>" data-initial="<?= e($p['initial']) ?>"
-                        data-cover="<?= e($ep['cover'] ?: ($p['cover'] ?? '')) ?>"
-                        data-cue-text="<?= e(mb_strtolower($cue['text'], 'UTF-8')) ?>"
-                        style="text-align:left;align-items:flex-start">
-                  <span class="pub-ep-chapter-time"><?= e($cue['label']) ?></span>
-                  <span class="pub-ep-chapter-title" style="white-space:normal;line-height:1.45"><?= e($cue['text']) ?></span>
-                </button>
-              <?php endforeach; ?>
-            </div>
-          </details>
         <?php endif; ?>
-      <?php endif; ?>
-    </div>
 
-    <!-- Fila 2 - Izquierda: Columna Lateral Unificada (Capítulos y/o Widgets) -->
-    <?php if (!empty($chapters) || $showSidebarAlternate): ?>
-      <div class="pub-ep-grid-sidebar">
-        <!-- Bloque de Capítulos si existen -->
-        <?php if (!empty($chapters)): ?>
-          <div class="pub-ep-side-block pub-ep-chapters-block">
-            <h3 class="pub-ep-subheading" style="margin-bottom:20px"><?= __('pub_episode_chapters', 'Capítulos del episodio') ?></h3>
-            <div class="pub-ep-chapters-clean-list">
-              <?php foreach ($chapters as $ch): 
-                  $sec = (int)($ch['startTime'] ?? 0);
-                  $fmt = sprintf('%d:%02d', floor($sec / 60), $sec % 60);
-                  $ch_img = !empty($ch['img']) ? $ch['img'] : ($p['cover'] ?? '');
-              ?>
-                <button class="pub-ep-chapter-row" data-time="<?= $sec ?>"
-                        data-src="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3"
-                        data-title="<?= e($ep['title']) ?>" data-podcast="<?= e($p['title']) ?>"
-                        data-color="<?= e($p['color']) ?>" data-initial="<?= e($p['initial']) ?>"
-                        data-cover="<?= e($ep['cover'] ?: ($p['cover'] ?? '')) ?>"
-                        aria-label="<?= e(__('pub_jump_to_minute', 'Saltar al minuto :time', ['time' => $fmt])) ?>">
-                  <span class="pub-ep-chapter-time"><?= $fmt ?></span>
-                  <span class="pub-ep-chapter-title"><?= e($ch['title']) ?></span>
-                  <?php if (!empty($ch['url'])): ?>
-                    <a href="<?= e($ch['url']) ?>" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="<?= e($ch['url']) ?>" style="color:var(--pub-muted);display:inline-flex;align-items:center;margin-left:auto;padding:2px 4px">
-                      <?= icon('externalLink', 13) ?>
-                    </a>
-                  <?php endif; ?>
-                  <?php if (!empty($ch_img)): ?>
-                    <img class="pub-ep-chapter-thumb" src="<?= e($ch_img) ?>" alt="">
-                  <?php endif; ?>
-                </button>
-              <?php endforeach; ?>
-            </div>
+        <!-- Panel 4: Crear Clip -->
+        <?php if ($hasClipsWidget): ?>
+          <div class="pub-ep-tab-panel" data-ep-panel="clips">
+            <?php
+              require_once __DIR__ . '/../plugins/clips/clips.php';
+              echo clips_render_widget((int)$ep['db_id'], true);
+            ?>
           </div>
         <?php endif; ?>
-
-        <!-- Widgets del Plugin si están activos en el orden configurado -->
-        <?php if ($showSidebarAlternate): ?>
-          <?php
-            $orderedWidgets = $sbConfig['widgets_order'] ?? ['platforms', 'navigation', 'persons', 'meta', 'support', 'fediverse_likes', 'embed'];
-            foreach ($orderedWidgets as $widgetKey):
-              switch ($widgetKey):
-                case 'platforms':
-                  if (!empty($sbConfig['show_platforms']) && (!empty($listen_platforms) || !empty($sbConfig['show_rss']))): ?>
-                    <!-- Plataformas de Escucha -->
-                    <div class="pub-ep-side-block">
-                      <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_platforms']) || $sbConfig['title_platforms'] === 'Escúchalo en' ? __('pub_listen_on', 'Escúchalo en') : $sbConfig['title_platforms']) ?></h3>
-                      <div class="pub-ep-side-platforms-icons" style="--podcast-color:<?= e($p['color']) ?>;">
-                        <?php foreach ($listen_platforms as $slug => $plat):
-                            $platData = \KutPod\KpPlatforms::DATA['podcasting'][$slug] ?? null;
-                            $platLabel = $platData['label'] ?? ucfirst($slug);
-                        ?>
-                          <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="<?= e($platLabel) ?>" aria-label="<?= e($platLabel) ?>">
-                            <?= get_public_platform_svg('podcasting', $slug) ?>
-                          </a>
-                        <?php endforeach; ?>
-                        <?php if (!empty($sbConfig['show_rss'])): ?>
-                          <a href="/@<?= e($p['id']) ?>/feed.xml" target="_blank" rel="noopener" class="pub-ep-side-platform-icon" title="Feed RSS" aria-label="Feed RSS">
-                            <?= icon('rss', 26) ?>
-                          </a>
-                        <?php endif; ?>
-                      </div>
-                    </div>
-                  <?php endif;
-                  break;
-
-                case 'navigation':
-                  if (!empty($sbConfig['show_navigation']) && ($prevEp || $nextEp)): ?>
-                    <!-- Navegación entre episodios -->
-                    <div class="pub-ep-side-block">
-                      <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_navigation']) || $sbConfig['title_navigation'] === 'Navegación' ? __('pub_navigation', 'Navegación') : $sbConfig['title_navigation']) ?></h3>
-                      <div class="pub-ep-side-nav-group">
-                        <?php if ($nextEp): ?>
-                          <a href="/@<?= e($p['id']) ?>/<?= e($nextEp['id']) ?>" class="pub-ep-side-nav-card" title="<?= e(__('pub_next_episode', 'Siguiente episodio: :title', ['title' => $nextEp['title']])) ?>">
-                            <div class="pub-ep-side-nav-meta">
-                              <span class="pub-ep-side-nav-arrow"><?= icon('arrowUp', 12) ?></span>
-                              <span><?= __('pub_next_episode_label', 'Siguiente episodio') ?></span>
-                            </div>
-                            <div class="pub-ep-side-nav-title"><?= e($nextEp['title']) ?></div>
-                          </a>
-                        <?php endif; ?>
-                        <?php if ($prevEp): ?>
-                          <a href="/@<?= e($p['id']) ?>/<?= e($prevEp['id']) ?>" class="pub-ep-side-nav-card" title="<?= e(__('pub_prev_episode', 'Episodio anterior: :title', ['title' => $prevEp['title']])) ?>">
-                            <div class="pub-ep-side-nav-meta">
-                              <span class="pub-ep-side-nav-arrow"><?= icon('arrowDown', 12) ?></span>
-                              <span><?= __('pub_prev_episode_label', 'Episodio anterior') ?></span>
-                            </div>
-                            <div class="pub-ep-side-nav-title"><?= e($prevEp['title']) ?></div>
-                          </a>
-                        <?php endif; ?>
-                      </div>
-                    </div>
-                  <?php endif;
-                  break;
-
-                case 'persons':
-                  if ($personsInSidebar): ?>
-                    <!-- Participantes del episodio -->
-                    <div class="pub-ep-side-block">
-                      <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_persons']) || $sbConfig['title_persons'] === 'Participantes' ? __('pub_participants', 'Participantes') : $sbConfig['title_persons']) ?></h3>
-                      <div class="pub-ep-side-persons-list">
-                        <?php foreach ($persons as $person): ?>
-                          <div class="pub-ep-side-person-item">
-                            <div class="pub-ep-side-person-avatar">
-                              <?php if (!empty($person['avatar'])): ?>
-                                <img src="<?= e($person['avatar']) ?>" alt="<?= e($person['name'] ?? '') ?>">
-                              <?php else: ?>
-                                <span><?= e(mb_substr($person['name'] ?? '?', 0, 1)) ?></span>
-                              <?php endif; ?>
-                            </div>
-                            <div class="pub-ep-side-person-body">
-                              <div class="pub-ep-side-person-name">
-                                <?php if (!empty($person['url'])): ?>
-                                  <a href="<?= e($person['url']) ?>" target="_blank" rel="noopener"><?= e($person['name']) ?></a>
-                                <?php else: ?>
-                                  <?= e($person['name']) ?>
-                                <?php endif; ?>
-                              </div>
-                              <?php if (!empty($person['role'])): ?>
-                                <span class="pub-ep-side-person-role"><?= e($person['role']) ?></span>
-                              <?php endif; ?>
-                            </div>
-                          </div>
-                        <?php endforeach; ?>
-                      </div>
-                    </div>
-                  <?php endif;
-                  break;
-
-                case 'meta':
-                  if (!empty($sbConfig['show_meta'])): ?>
-                    <!-- Ficha técnica y Descarga -->
-                    <div class="pub-ep-side-block">
-                      <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_meta']) || $sbConfig['title_meta'] === 'Detalles del episodio' ? __('pub_episode_details', 'Detalles del episodio') : $sbConfig['title_meta']) ?></h3>
-                      <div class="pub-ep-side-meta-card">
-                        <div class="pub-ep-side-meta-row">
-                          <span class="pub-ep-side-meta-k"><?= __('pub_meta_duration', 'Duración') ?></span>
-                          <span class="pub-ep-side-meta-v"><?= e($ep['duration'] ?: kp_fmt_duration((int)($ep['duration_secs'] ?? 0))) ?></span>
-                        </div>
-                        <?php if (!empty($ep['audio_bytes'])): ?>
-                          <div class="pub-ep-side-meta-row">
-                            <span class="pub-ep-side-meta-k"><?= __('pub_meta_size', 'Tamaño') ?></span>
-                            <span class="pub-ep-side-meta-v"><?= human_bytes($ep['audio_bytes']) ?></span>
-                          </div>
-                        <?php endif; ?>
-                        <?php if (!empty($ep['type']) && $ep['type'] !== 'full'): ?>
-                          <div class="pub-ep-side-meta-row">
-                            <span class="pub-ep-side-meta-k"><?= __('pub_meta_type', 'Tipo') ?></span>
-                            <span class="pub-ep-side-meta-v"><?= ucfirst(e($ep['type'])) ?></span>
-                          </div>
-                        <?php endif; ?>
-                        <?php if (!empty($ep['date_iso'])): ?>
-                          <div class="pub-ep-side-meta-row">
-                            <span class="pub-ep-side-meta-k"><?= __('pub_meta_published', 'Publicado') ?></span>
-                            <span class="pub-ep-side-meta-v" data-kp-date="<?= e($ep['date_iso']) ?>"><?= e(kp_relative_time($ep['date_iso'])) ?></span>
-                          </div>
-                        <?php endif; ?>
-                      </div>
-
-                      <?php if (!empty($sbConfig['show_download']) || (!empty($sbConfig['show_transcript']) && !empty($ep['transcript_url']))): ?>
-                        <div class="pub-ep-side-actions">
-                          <?php if (!empty($sbConfig['show_download'])): ?>
-                            <a href="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3" download class="pub-ep-side-dl-btn" title="<?= __('pub_download_mp3_title', 'Descargar archivo MP3') ?>">
-                              <?= icon('download', 14) ?>
-                              <span><?= __('pub_download_mp3', 'Descargar MP3') ?></span>
-                            </a>
-                          <?php endif; ?>
-                          <?php if (!empty($sbConfig['show_transcript']) && !empty($ep['transcript_url'])): ?>
-                            <a href="<?= e($ep['transcript_url']) ?>" target="_blank" class="pub-ep-side-transcript-btn" title="<?= __('pub_view_transcript_title', 'Ver o descargar transcripción') ?>">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                              <span><?= __('pub_view_transcript', 'Ver transcripción') ?></span>
-                            </a>
-                          <?php endif; ?>
-                        </div>
-                      <?php endif; ?>
-                    </div>
-                  <?php endif;
-                  break;
-
-                case 'support':
-                  if (!empty($sbConfig['show_support']) && (!empty($funding_platforms) || !empty($social_platforms))): ?>
-                    <!-- Apoyo y Comunidad -->
-                    <div class="pub-ep-side-block">
-                      <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_support']) || $sbConfig['title_support'] === 'Apoyo y Comunidad' ? __('pub_support_community', 'Apoyo y Comunidad') : $sbConfig['title_support']) ?></h3>
-                      <div class="pub-ep-side-links-group">
-                        <?php foreach ($funding_platforms as $slug => $plat):
-                            $platData = \KutPod\KpPlatforms::DATA['funding'][$slug] ?? null;
-                            $fLabel = $platData['label'] ?? ucfirst($slug);
-                        ?>
-                          <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge pub-ep-side-badge-support" style="--badge-accent:<?= e($p['color']) ?>">
-                            <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('funding', $slug) ?></span>
-                            <span class="pub-ep-side-plat-label"><?= __('pub_support_on', 'Apoyar en :name', ['name' => $fLabel]) ?></span>
-                          </a>
-                        <?php endforeach; ?>
-                        <?php foreach ($social_platforms as $slug => $plat):
-                            $platData = \KutPod\KpPlatforms::DATA['social'][$slug] ?? null;
-                            $sLabel = !empty($plat['account_id']) ? $plat['account_id'] : ($platData ? $platData['label'] : ucfirst($slug));
-                        ?>
-                          <a href="<?= e($plat['link']) ?>" target="_blank" rel="noopener" class="pub-ep-side-plat-badge">
-                            <span class="pub-ep-side-plat-icon"><?= get_public_platform_svg('social', $slug) ?></span>
-                            <span class="pub-ep-side-plat-label"><?= e($sLabel) ?></span>
-                          </a>
-                        <?php endforeach; ?>
-                      </div>
-                    </div>
-                  <?php endif;
-                  break;
-
-                case 'fediverse_likes':
-                  if (!empty($sbConfig['show_fediverse_likes']) && ($p['federate'] ?? 1)): ?>
-                    <!-- Likes del Fediverso (ActivityPub) -->
-                    <div class="pub-ep-side-block">
-                      <h3 class="pub-ep-side-heading" style="display:flex;align-items:center;justify-content:space-between">
-                        <span><?= e(empty($sbConfig['title_fediverse_likes']) || $sbConfig['title_fediverse_likes'] === 'Me gusta en el Fediverso' ? __('pub_fediverse_likes', 'Me gusta en el Fediverso') : $sbConfig['title_fediverse_likes']) ?></span>
-                        <span class="pub-ep-side-likes-badge" title="<?= __('pub_likes_received', ':count likes recibidos', ['count' => $likes_count]) ?>">
-                          <?= icon('heart', 12) ?>
-                          <span><?= $likes_count ?></span>
-                        </span>
-                      </h3>
-                      <div class="pub-ep-side-likes-card">
-                        <?php if ($likes_count > 0): ?>
-                          <div class="pub-ep-side-likes-summary">
-                            <span><strong><?= $likes_count ?></strong> <?= $likes_count === 1 ? __('pub_one_person_liked', 'persona le ha dado me gusta') : __('pub_people_liked', 'personas le han dado me gusta') ?></span>
-                          </div>
-                          <div class="pub-ep-side-likes-avatars">
-                            <?php foreach ($fediverse_likes as $like): ?>
-                              <a href="<?= e($like['actor_url']) ?>" target="_blank" rel="noopener" class="pub-ep-side-like-avatar" title="<?= e($like['actor_name'] ?: $like['actor_handle']) ?> (@<?= e($like['actor_handle']) ?>)">
-                                <?php if (!empty($like['actor_avatar'])): ?>
-                                  <img src="<?= e($like['actor_avatar']) ?>" alt="<?= e($like['actor_name'] ?: $like['actor_handle']) ?>" loading="lazy">
-                                <?php else: ?>
-                                  <span class="pub-ep-side-like-initial"><?= e(mb_substr($like['actor_name'] ?: $like['actor_handle'] ?: '?', 0, 1)) ?></span>
-                                <?php endif; ?>
-                              </a>
-                            <?php endforeach; ?>
-                          </div>
-                        <?php else: ?>
-                          <div class="pub-ep-side-likes-empty">
-                            <span class="pub-ep-side-likes-empty-icon"><?= icon('heart', 16) ?></span>
-                            <p><?= __('pub_no_fediverse_likes', 'Aún no hay me gusta desde el Fediverso. Interactúa desde Mastodon con la nota de este episodio para aparecer aquí.') ?></p>
-                          </div>
-                        <?php endif; ?>
-                      </div>
-                    </div>
-                  <?php endif;
-                  break;
-
-                  case 'embed':
-                  if (!empty($sbConfig['show_embed'])):
-                    $podcastSlug = $p['id'] ?? ($ep['podcast'] ?? '');
-                    $episodeSlug = $ep['id'] ?? '';
-                    $embedUrl = kp_base_url() . '/embed/@' . rawurlencode($podcastSlug) . '/' . rawurlencode($episodeSlug);
-                    $iframeCode = '<iframe src="' . e($embedUrl) . '" width="100%" height="160" frameborder="0" scrolling="no" allow="encrypted-media; fullscreen"></iframe>';
-                  ?>
-                    <!-- Incrustar reproductor -->
-                    <div class="pub-ep-side-block">
-                      <h3 class="pub-ep-side-heading"><?= e(empty($sbConfig['title_embed']) || $sbConfig['title_embed'] === 'Incrustar reproductor' ? __('pub_embed_player', 'Incrustar reproductor') : $sbConfig['title_embed']) ?></h3>
-                      <div class="pub-ep-side-embed-card">
-                        <p class="pub-ep-side-embed-desc"><?= __('pub_embed_copy_desc', 'Copia el código para incluir este reproductor en tu sitio web o blog:') ?></p>
-                        <div class="pub-ep-side-embed-box">
-                          <input type="text" readonly class="pub-ep-side-embed-input" value="<?= e($iframeCode) ?>" id="kpEmbedCode">
-                          <button type="button" class="pub-ep-side-embed-copy-btn" onclick="kpCopyEmbedCode(this)" title="<?= __('pub_copy_html_code', 'Copiar código HTML') ?>">
-                            <?= icon('copy', 13) ?>
-                            <span class="kp-copy-text"><?= __('btn_copy', 'Copiar') ?></span>
-                          </button>
-                        </div>
-                        <div class="pub-ep-side-embed-links">
-                          <a href="<?= e($embedUrl) ?>" target="_blank" rel="noopener" class="pub-ep-side-embed-preview">
-                            <?= icon('externalLink', 12) ?> <?= __('pub_embed_preview', 'Vista previa del reproductor') ?>
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  <?php endif;
-                  break;
-              endswitch;
-            endforeach;
-          ?>
-        <?php endif; ?>
-      </div>
-    <?php endif; ?>
-
-    <!-- Fila 2 - Derecha: Descripción y Notas del Podcast -->
-    <div class="pub-ep-grid-body">
-      <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast') && !empty($ep['db_id'])): ?>
-        <?php
-          require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
-          $vpMedia = vp_get_episode_media(kp_db(), (int)$ep['db_id']);
-          if ($vpMedia && ($vpMedia['status'] ?? '') === 'ready' && !empty($vpMedia['video_source_url'])) {
-              echo vp_render_video_player($vpMedia, $ep_cover, (string)($p['id'] ?? ''));
-          }
-        ?>
-      <?php endif; ?>
-      <!-- Sección Descripción -->
-      <div class="pub-ep-detail-desc-block">
-        <h3 class="pub-ep-subheading"><?= __('pub_description', 'Descripción') ?></h3>
-        <div class="pub-prose pub-ep-clean-prose">
-          <?php
-            $md = $ep['notes_md'] ?? '';
-            if (!$md) {
-              echo '<p>' . __('pub_no_episode_notes', 'Sin notas del episodio.') . '</p>';
-            } else {
-              echo kp_md_to_html($md);
-            }
-            if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail') && !empty($ep['db_id'])) {
-              echo '<p class="kp-vm-notes-cta" style="margin-top:14px">🎙️ ' . e(__('vm_notes_cta_prefix', '¿Qué opinas?')) . ' <a href="#kp-voicemail" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">' . e(__('vm_notes_cta_link', 'Deja tu mensaje de voz')) . '</a></p>';
-            }
-          ?>
-        </div>
       </div>
 
-      <!-- Sección Notas del Podcast -->
-      <?php if ($fixed_notes): ?>
-      <div class="pub-ep-detail-notes-block">
-        <h3 class="pub-ep-subheading"><?= __('pub_podcast_notes', 'Notas del podcast') ?></h3>
-        <div class="pub-prose pub-ep-clean-prose" style="--podcast-color: <?= e($p['color']) ?>;">
-          <?= kp_md_to_html($fixed_notes) ?>
-        </div>
-      </div>
-      <?php endif; ?>
-
-      <!-- Plugin Audio Clips: fragmentos compartibles del episodio (solo usuarios autenticados con permiso) -->
-      <?php
-        if (!function_exists('kp_current_user')) {
-          @require_once __DIR__ . '/../includes/auth.php';
-        }
-        $clipIsAdmin = function_exists('kp_current_user') ? (bool)kp_current_user() : false;
-        if ($clipIsAdmin && function_exists('kp_plugin_is_active') && kp_plugin_is_active('clips') && !empty($ep['db_id'])):
-          require_once __DIR__ . '/../plugins/clips/clips.php';
-          echo clips_render_widget((int)$ep['db_id'], true);
-        endif;
-      ?>
-
-      <!-- Plugin Voicemail: Mensajes de voz de oyentes -->
-      <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('voicemail') && !empty($ep['db_id'])): ?>
-        <?php
-          require_once __DIR__ . '/../plugins/voicemail/voicemail.php';
-          echo vm_render_widget((int)$ep['db_id']);
-        ?>
-      <?php endif; ?>
-    </div>
-
-    <!-- Fila 3 - Ancho Completo: Participantes (solo si NO se están mostrando ya en la barra lateral) -->
-    <?php if (!$personsInSidebar && !empty($persons)): ?>
-    <div class="pub-ep-grid-persons">
-      <h3 class="pub-ep-subheading"><?= __('pub_participated_in_ep', 'En este episodio participó:') ?></h3>
-      <div class="pub-ep-persons-grid">
-        <?php foreach ($persons as $person): ?>
-          <div class="pub-ep-person-card">
-            <div class="pub-ep-person-avatar">
-              <?php if (!empty($person['avatar'])): ?>
-                <img src="<?= e($person['avatar']) ?>" alt="<?= e($person['name']) ?>">
-              <?php else: ?>
-                <span><?= e(mb_substr($person['name'], 0, 1)) ?></span>
-              <?php endif; ?>
-            </div>
-            <div class="pub-ep-person-info">
-              <div class="pub-ep-person-head">
-                <span class="pub-ep-person-name">
-                  <?php if (!empty($person['url'])): ?>
-                    <a href="<?= e($person['url']) ?>" target="_blank"><?= e($person['name']) ?></a>
-                  <?php else: ?>
-                    <?= e($person['name']) ?>
-                  <?php endif; ?>
-                </span>
-                <span class="pub-ep-person-role"><?= e($person['role']) ?></span>
+      <!-- Navegación inferior entre episodios -->
+      <?php if ($prevEp || $nextEp): ?>
+        <div class="pub-ep-footer-nav">
+          <?php if ($prevEp): ?>
+            <a href="/@<?= e($p['id']) ?>/<?= e($prevEp['id']) ?>" class="pub-ep-side-nav-card" title="<?= e(__('pub_prev_episode', 'Episodio anterior: :title', ['title' => $prevEp['title']])) ?>">
+              <div class="pub-ep-side-nav-meta">
+                <span>← <?= __('pub_prev_episode_label', 'Episodio anterior') ?></span>
               </div>
-              <?php if (!empty($person['bio'])): ?>
-                <p class="pub-ep-person-bio"><?= e($person['bio']) ?></p>
-              <?php endif; ?>
-              <?php if (!empty($person['url'])): ?>
-                <a href="<?= e($person['url']) ?>" target="_blank" class="pub-ep-person-link" style="color:<?= e($p['color']) ?>">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-                  <?= __('pub_visit_link', 'Visitar enlace') ?>
-                </a>
-              <?php endif; ?>
-            </div>
-          </div>
-        <?php endforeach; ?>
-      </div>
+              <div class="pub-ep-side-nav-title"><?= e($prevEp['title']) ?></div>
+            </a>
+          <?php endif; ?>
+          <?php if ($nextEp): ?>
+            <a href="/@<?= e($p['id']) ?>/<?= e($nextEp['id']) ?>" class="pub-ep-side-nav-card" style="text-align:right" title="<?= e(__('pub_next_episode', 'Siguiente episodio: :title', ['title' => $nextEp['title']])) ?>">
+              <div class="pub-ep-side-nav-meta" style="justify-content:flex-end">
+                <span><?= __('pub_next_episode_label', 'Siguiente episodio') ?> →</span>
+              </div>
+              <div class="pub-ep-side-nav-title"><?= e($nextEp['title']) ?></div>
+            </a>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
     </div>
-    <?php endif; ?>
   </div>
 </div></section>
 
 <script>
+(function() {
+  function activateEpTab(tabName) {
+    document.querySelectorAll('.pub-ep-tab-btn').forEach(function(btn) {
+      const active = btn.getAttribute('data-ep-tab') === tabName;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.pub-ep-tab-panel').forEach(function(panel) {
+      panel.classList.toggle('is-active', panel.getAttribute('data-ep-panel') === tabName);
+    });
+  }
+
+  document.querySelectorAll('.pub-ep-tab-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      activateEpTab(btn.getAttribute('data-ep-tab'));
+    });
+  });
+
+  document.querySelectorAll('[data-switch-ep-tab]').forEach(function(link) {
+    link.addEventListener('click', function() {
+      activateEpTab(link.getAttribute('data-switch-ep-tab'));
+    });
+  });
+
+  if (window.location.hash === '#kp-voicemail') {
+    activateEpTab('community');
+  } else if (window.location.hash === '#kp-transcript') {
+    activateEpTab('transcript');
+  }
+
+  // Sincronizar resaltado de transcripción con el reproductor de audio global
+  const cueItems = Array.from(document.querySelectorAll('#kpTranscriptList .pub-ep-cue-item'));
+  if (cueItems.length > 0) {
+    setInterval(function() {
+      const audio = document.querySelector('audio');
+      if (!audio || audio.paused || !isFinite(audio.currentTime)) return;
+      const now = audio.currentTime;
+      let current = null;
+      for (let i = 0; i < cueItems.length; i++) {
+        const t = parseFloat(cueItems[i].getAttribute('data-time') || '0');
+        if (t <= now) current = cueItems[i];
+        else break;
+      }
+      cueItems.forEach(function(el) {
+        el.classList.toggle('is-current', el === current);
+      });
+    }, 500);
+  }
+})();
+
 function kpShareEpisode(btn) {
   const url = window.location.href;
   const title = btn.getAttribute('data-title') || document.title;
