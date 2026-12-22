@@ -5,7 +5,7 @@
     try {
       window.dispatchEvent(new CustomEvent('kp:playerstate', {
         detail: {
-          src: audio.currentSrc || audio.src || '',
+          src: audio.src || audio.currentSrc || '',
           currentTime: isFinite(audio.currentTime) ? audio.currentTime : 0,
           duration: isFinite(audio.duration) ? audio.duration : 0,
           paused: audio.paused,
@@ -18,13 +18,13 @@
     audio.addEventListener(ev, emitPlayerState);
   });
   window.kpGetPlayerState = () => ({
-    src: audio.currentSrc || audio.src || '',
+    src: audio.src || audio.currentSrc || '',
     currentTime: isFinite(audio.currentTime) ? audio.currentTime : 0,
     duration: isFinite(audio.duration) ? audio.duration : 0,
     paused: audio.paused,
     speed: audio.playbackRate || 1
   });
-  window.kpIsSameTrack = (s) => isSameTrack(audio.currentSrc || audio.src || '', s);
+  window.kpIsSameTrack = (s) => isSameTrack(audio.src || '', s) || isSameTrack(audio.currentSrc || '', s);
   window.kpPausePlayer = () => {
     try {
       if (!audio.paused) audio.pause();
