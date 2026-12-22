@@ -179,32 +179,31 @@ $hasClipsWidget = $clipIsAdmin && function_exists('kp_plugin_is_active') && kp_p
           <?= e($p['title']) ?><?php if (!empty($ep['n']) && (int)$ep['n'] > 0): ?> · <?= __('pub_episode_num', 'Episodio :n', ['n' => (int)$ep['n']]) ?><?php endif; ?>
         </a>
 
-        <!-- Consola Play + Onda + Duración -->
+        <!-- Consola Play + Onda Interactiva + Duración -->
         <div class="pub-ep-side-player-row">
           <?php
           ob_start();
           ?>
-          <button type="button" class="pub-ep-side-play-circle" style="background:<?= e($p['color']) ?>;color:#fff"
+          <button type="button" id="kpSidePlayBtn" class="pub-ep-side-play-circle" style="background:<?= e($p['color']) ?>;color:#fff"
                   aria-label="<?= e(__('pub_play_episode', 'Reproducir :title', ['title' => $ep['title']])) ?>"
                   data-kp-play data-src="/r/<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>/audio.mp3"
                   data-url="/@<?= urlencode($p['id']) ?>/<?= urlencode($ep['id']) ?>"
                   data-title="<?= e($ep['title']) ?>" data-podcast="<?= e($p['title']) ?>"
                   data-color="<?= e($p['color']) ?>" data-initial="<?= e($p['initial']) ?>"
                   data-cover="<?= e($ep['cover'] ?: ($p['cover'] ?? '')) ?>">
-            <?= icon('play', 16) ?>
+            <span class="kp-side-play-ico" style="display:inline-flex"><?= icon('play', 16) ?></span>
+            <span class="kp-side-pause-ico" style="display:none;font-size:13px;font-weight:800;line-height:1">❚❚</span>
           </button>
           <?php
           $play_control = ob_get_clean();
           echo kp_apply_filters('public_episode_play_control', $play_control, $ep, $p);
           ?>
-          <div class="pub-ep-side-wave-mock" aria-hidden="true">
-            <?php foreach ([35,65,45,85,55,95,40,70,50,90,60,80,45,75,35,60,85,50,40,70,55,80,45,65,30] as $i => $h): ?>
-              <span class="pub-ep-side-wave-bar" style="height:<?= $h ?>%;<?= $i < 6 ? 'background:' . e($p['color']) . ';' : '' ?>"></span>
+          <div id="kpSideWave" class="pub-ep-side-wave-mock" role="slider" aria-label="<?= __('pub_seek_audio', 'Posición de reproducción') ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" style="cursor:pointer">
+            <?php foreach ([35,65,45,85,55,95,40,70,50,90,60,80,45,75,35,60,85,50,40,70,55,80,45,65,30] as $h): ?>
+              <span class="pub-ep-side-wave-bar" style="height:<?= $h ?>%"></span>
             <?php endforeach; ?>
           </div>
-          <?php if (!empty($ep['duration'])): ?>
-            <span class="pub-ep-side-dur-label"><?= e($ep['duration']) ?></span>
-          <?php endif; ?>
+          <span id="kpSideDurLabel" class="pub-ep-side-dur-label" data-total-dur="<?= e($ep['duration'] ?? '') ?>"><?= e($ep['duration'] ?? '0:00') ?></span>
         </div>
 
         <!-- Acciones rápidas: Descargar MP3 + Compartir -->
@@ -581,23 +580,108 @@ $hasClipsWidget = $clipIsAdmin && function_exists('kp_plugin_is_active') && kp_p
     activateEpTab('transcript');
   }
 
-  // Sincronizar resaltado de transcripción con el reproductor de audio global
+  // Sincronizar reproductor lateral (Play/Pausa, onda interactiva, tiempo) y transcripción con el reproductor global
+  const sideBtn = document.getElementById('kpSidePlayBtn');
+  const sideWave = document.getElementById('kpSideWave');
+  const sideDur = document.getElementById('kpSideDurLabel');
+  const sideBars = sideWave ? Array.from(sideWave.querySelectorAll('.pub-ep-side-wave-bar')) : [];
+  const accentColor = <?= json_encode($p['color']) ?>;
+  const epAudioSrc = sideBtn ? (sideBtn.getAttribute('data-src') || '') : '';
+  const epDurationSecs = <?= (int)($ep['duration_secs'] ?? 0) ?>;
   const cueItems = Array.from(document.querySelectorAll('#kpTranscriptList .pub-ep-cue-item'));
-  if (cueItems.length > 0) {
-    setInterval(function() {
-      const audio = document.querySelector('audio');
-      if (!audio || audio.paused || !isFinite(audio.currentTime)) return;
-      const now = audio.currentTime;
+
+  function fmtShort(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    return m + ':' + String(sec).padStart(2, '0');
+  }
+
+  function syncEpisodeUI(st) {
+    if (!st) return;
+    const sameTrack = typeof window.kpIsSameTrack === 'function' ? window.kpIsSameTrack(epAudioSrc) : false;
+    const isPlayingThis = sameTrack && !st.paused;
+
+    if (sideBtn) {
+      const playIco = sideBtn.querySelector('.kp-side-play-ico');
+      const pauseIco = sideBtn.querySelector('.kp-side-pause-ico');
+      if (playIco && pauseIco) {
+        playIco.style.display = isPlayingThis ? 'none' : 'inline-flex';
+        pauseIco.style.display = isPlayingThis ? 'inline' : 'none';
+      }
+    }
+
+    const totalDur = (sameTrack && st.duration > 0) ? st.duration : epDurationSecs;
+    const curTime = sameTrack ? st.currentTime : 0;
+    const pct = (totalDur > 0) ? Math.max(0, Math.min(1, curTime / totalDur)) : 0;
+
+    if (sideWave && sideBars.length > 0) {
+      const activeCount = Math.round(pct * sideBars.length);
+      sideBars.forEach(function(bar, idx) {
+        bar.style.background = idx < activeCount ? accentColor : '';
+      });
+      sideWave.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+    }
+
+    if (sideDur) {
+      if (sameTrack && curTime > 0) {
+        sideDur.textContent = fmtShort(curTime);
+      } else {
+        sideDur.textContent = sideDur.getAttribute('data-total-dur') || fmtShort(epDurationSecs);
+      }
+    }
+
+    if (cueItems.length > 0 && sameTrack) {
       let current = null;
       for (let i = 0; i < cueItems.length; i++) {
         const t = parseFloat(cueItems[i].getAttribute('data-time') || '0');
-        if (t <= now) current = cueItems[i];
+        if (t <= curTime) current = cueItems[i];
         else break;
       }
       cueItems.forEach(function(el) {
         el.classList.toggle('is-current', el === current);
       });
-    }, 500);
+    }
+  }
+
+  if (sideWave && sideBtn) {
+    let waveDragging = false;
+    const seekFromWave = function(clientX) {
+      const r = sideWave.getBoundingClientRect();
+      if (r.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      const st = typeof window.kpGetPlayerState === 'function' ? window.kpGetPlayerState() : null;
+      const sameTrack = typeof window.kpIsSameTrack === 'function' ? window.kpIsSameTrack(epAudioSrc) : false;
+      const dur = (sameTrack && st && st.duration > 0) ? st.duration : epDurationSecs;
+      if (!sameTrack) {
+        sideBtn.click();
+      }
+      if (dur > 0 && typeof window.kpSeekPlayer === 'function') {
+        window.kpSeekPlayer(ratio * dur);
+      }
+    };
+    sideWave.addEventListener('pointerdown', function(e) {
+      waveDragging = true;
+      sideWave.setPointerCapture(e.pointerId);
+      seekFromWave(e.clientX);
+    });
+    sideWave.addEventListener('pointermove', function(e) {
+      if (waveDragging) seekFromWave(e.clientX);
+    });
+    sideWave.addEventListener('pointerup', function(e) {
+      waveDragging = false;
+      try { sideWave.releasePointerCapture(e.pointerId); } catch (err) {}
+    });
+    sideWave.addEventListener('pointercancel', function() { waveDragging = false; });
+  }
+
+  window.addEventListener('kp:playerstate', function(e) {
+    syncEpisodeUI(e.detail);
+  });
+  if (typeof window.kpGetPlayerState === 'function') {
+    syncEpisodeUI(window.kpGetPlayerState());
   }
 })();
 
