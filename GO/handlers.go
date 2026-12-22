@@ -61,6 +61,19 @@ func NewApp(cfg *Config, store *Store) *App {
 			}
 			return fmt.Sprintf("%d:%02d", m, s)
 		},
+		"fmtBytes": func(b int64) string {
+			if b <= 0 {
+				return ""
+			}
+			if b >= 1024*1024 {
+				return fmt.Sprintf("%.1f MB", float64(b)/(1024*1024))
+			}
+			if b >= 1024 {
+				return fmt.Sprintf("%d KB", b/1024)
+			}
+			return fmt.Sprintf("%d B", b)
+		},
+		"lower": strings.ToLower,
 	}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(tmplFS, "web/templates/*.html"))
 	return &App{
@@ -344,10 +357,33 @@ func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		vm, _ := app.store.GetEpisodeMedia(ep.ID)
+		chapters := app.loadEpisodeChapters(ep.ChaptersURL)
+		cues := app.loadTranscriptCues(ep.TranscriptURL)
+		var prevEp, nextEp *Episode
+		if allEps, err := app.store.ListEpisodes(pod.ID, true, "", "", 200); err == nil {
+			for idx := range allEps {
+				if allEps[idx].ID == ep.ID {
+					if idx+1 < len(allEps) {
+						pCopy := allEps[idx+1]
+						prevEp = &pCopy
+					}
+					if idx > 0 {
+						nCopy := allEps[idx-1]
+						nextEp = &nCopy
+					}
+					break
+				}
+			}
+		}
 		app.renderPublic(w, "episode.html", map[string]any{
 			"Podcast":        pod,
 			"Episode":        ep,
 			"VideoMedia":     vm,
+			"Chapters":       chapters,
+			"TranscriptCues": cues,
+			"HasTranscript":  ep.TranscriptURL != "",
+			"PrevEp":         prevEp,
+			"NextEp":         nextEp,
 			"HasVoicemail":   app.IsPluginActive("voicemail"),
 			"CanCreateClips": app.IsPluginActive("clips") && app.store.CurrentAdminUser(r) != nil,
 		})
@@ -643,4 +679,114 @@ func (app *App) handleCreateEpisode(w http.ResponseWriter, r *http.Request, pod 
 		"audio_url":  audioURL,
 		"podcast_id": pod.ID,
 	})
+}
+
+
+type EpisodeChapter struct {
+	StartTime int    `json:"startTime"`
+	TimeLabel string `json:"-"`
+	Title     string `json:"title"`
+	Img       string `json:"img"`
+	URL       string `json:"url"`
+}
+
+type TranscriptCue struct {
+	Start int
+	Label string
+	Text  string
+}
+
+func (app *App) resolveLocalAssetPath(relURL string) string {
+	rel := strings.TrimSpace(relURL)
+	if rel == "" || strings.HasPrefix(rel, "http://") || strings.HasPrefix(rel, "https://") {
+		return ""
+	}
+	rel = strings.TrimPrefix(rel, "/")
+	candidates := []string{
+		filepath.Join(app.cfg.DataDir, rel),
+		filepath.Join(app.cfg.DataDir, "storage", rel),
+	}
+	if strings.HasPrefix(rel, "media/") {
+		candidates = append(candidates, filepath.Join(app.cfg.DataDir, "storage", "media", strings.TrimPrefix(rel, "media/")))
+	}
+	for _, c := range candidates {
+		if info, err := os.Stat(c); err == nil && !info.IsDir() {
+			return c
+		}
+	}
+	return ""
+}
+
+func (app *App) loadEpisodeChapters(chaptersURL string) []EpisodeChapter {
+	p := app.resolveLocalAssetPath(chaptersURL)
+	if p == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	var payload struct {
+		Chapters []EpisodeChapter `json:"chapters"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return nil
+	}
+	for i := range payload.Chapters {
+		sec := payload.Chapters[i].StartTime
+		if sec < 0 {
+			sec = 0
+		}
+		payload.Chapters[i].TimeLabel = fmt.Sprintf("%d:%02d", sec/60, sec%60)
+	}
+	return payload.Chapters
+}
+
+var vttTimeRe = regexp.MustCompile(`^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,]\d+)?\s+-->`)
+
+func parseCueSec(m []string) int {
+	h, _ := strconv.Atoi(m[1])
+	min, _ := strconv.Atoi(m[2])
+	sec, _ := strconv.Atoi(m[3])
+	return h*3600 + min*60 + sec
+}
+
+func (app *App) loadTranscriptCues(transcriptURL string) []TranscriptCue {
+	p := app.resolveLocalAssetPath(transcriptURL)
+	if p == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
+	var cues []TranscriptCue
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		m := vttTimeRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		sec := parseCueSec(m)
+		var textParts []string
+		for j := i + 1; j < len(lines); j++ {
+			t := strings.TrimSpace(lines[j])
+			if t == "" {
+				i = j
+				break
+			}
+			textParts = append(textParts, t)
+			i = j
+		}
+		text := strings.TrimSpace(strings.Join(textParts, " "))
+		if text != "" {
+			lbl := fmt.Sprintf("%d:%02d", sec/60, sec%60)
+			if sec >= 3600 {
+				lbl = fmt.Sprintf("%d:%02d:%02d", sec/3600, (sec%3600)/60, sec%60)
+			}
+			cues = append(cues, TranscriptCue{Start: sec, Label: lbl, Text: text})
+		}
+	}
+	return cues
 }

@@ -159,7 +159,20 @@ func (app *App) enqueueFFmpegJob(ep *Episode) {
 	ffmpegMu.Unlock()
 
 	go func() {
-		cmd := exec.Command("ffmpeg", "-y", "-i", inPath, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-codec:a", "libmp3lame", "-b:a", "192k", outPath)
+		ffmpegBin, ffErr := findMediaBin("ffmpeg")
+		if ffErr != nil {
+			ffmpegMu.Lock()
+			for i := range ffmpegJobs {
+				if ffmpegJobs[i].ID == id {
+					ffmpegJobs[i].Status = "failed"
+					ffmpegJobs[i].Error = ffErr.Error()
+					break
+				}
+			}
+			ffmpegMu.Unlock()
+			return
+		}
+		cmd := exec.Command(ffmpegBin, "-y", "-i", inPath, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-codec:a", "libmp3lame", "-b:a", "192k", outPath)
 		out, err := cmd.CombinedOutput()
 		ffmpegMu.Lock()
 		defer ffmpegMu.Unlock()

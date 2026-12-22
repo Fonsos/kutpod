@@ -113,7 +113,7 @@ func (app *App) handleClipsCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ffmpeg, err := exec.LookPath("ffmpeg")
+	ffmpeg, err := findMediaBin("ffmpeg")
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "FFmpeg no instalado"})
 		return

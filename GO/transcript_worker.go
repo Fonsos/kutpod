@@ -146,7 +146,13 @@ func (app *App) processNextTranscriptJob() bool {
 	defer os.RemoveAll(tmpDir)
 
 	tmpWav := filepath.Join(tmpDir, "audio_16k.wav")
-	if out, err := exec.Command("ffmpeg", "-y", "-i", src, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", tmpWav).CombinedOutput(); err != nil {
+	ffmpegBin, err := findMediaBin("ffmpeg")
+	if err != nil {
+		_, _ = app.store.db.Exec(app.store.rebind(`UPDATE transcript_jobs SET status = 'failed', error_log = ?, updated_at = datetime('now') WHERE id = ?`),
+			"ffmpeg no encontrado: "+err.Error(), id)
+		return true
+	}
+	if out, err := exec.Command(ffmpegBin, "-y", "-i", src, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", tmpWav).CombinedOutput(); err != nil {
 		_, _ = app.store.db.Exec(app.store.rebind(`UPDATE transcript_jobs SET status = 'failed', error_log = ?, updated_at = datetime('now') WHERE id = ?`),
 			"ffmpeg error: "+string(out), id)
 		return true

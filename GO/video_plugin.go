@@ -163,7 +163,7 @@ func probeMediaFile(path string) (ffprobeResult, error) {
 	if fi, err := os.Stat(path); err == nil {
 		res.Size = fi.Size()
 	}
-	ffprobe, err := exec.LookPath("ffprobe")
+	ffprobe, err := findMediaBin("ffprobe")
 	if err != nil {
 		return res, fmt.Errorf("ffprobe no instalado en el sistema")
 	}
@@ -273,7 +273,7 @@ func (app *App) processNextVideoJob(ctx context.Context) {
 		failJob("archivo de entrada no encontrado: " + err.Error())
 		return
 	}
-	ffmpeg, err := exec.LookPath("ffmpeg")
+	ffmpeg, err := findMediaBin("ffmpeg")
 	if err != nil {
 		failJob("ffmpeg no está instalado en el servidor")
 		return

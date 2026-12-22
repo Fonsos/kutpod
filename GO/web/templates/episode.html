@@ -1,367 +1,705 @@
 {{template "pub_top" .}}
-<section class="pub-section"><div class="pub-container" style="max-width:860px">
-  <div style="margin-bottom:20px"><a class="pub-nav-link" href="/@{{.Podcast.Slug}}">← {{.Podcast.Title}}</a></div>
-  <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-bottom:28px">
-    {{if .Episode.Cover}}<img src="{{.Episode.Cover}}" alt="{{.Episode.Title}}" style="width:140px;height:140px;border-radius:16px;object-fit:cover">{{end}}
-    <div style="flex:1;min-width:240px">
-      <div class="pub-eyebrow">{{.Podcast.Title}} · {{.Episode.PublishedAt}}</div>
-      <h1 class="pub-h1" style="margin:6px 0 14px">{{.Episode.Title}}</h1>
-      <button class="pub-btn pub-btn-primary" style="background:{{.Podcast.Color}};border-color:{{.Podcast.Color}};color:#fff"
-        data-kp-play
-        data-src="/r/{{.Podcast.Slug}}/{{.Episode.Slug}}/audio.mp3"
-        data-url="/@{{.Podcast.Slug}}/{{.Episode.Slug}}"
-        data-title="{{.Episode.Title}}"
-        data-podcast="{{.Podcast.Title}}"
-        data-color="{{.Podcast.Color}}"
-        data-cover="{{.Episode.Cover}}">
-        ▶ Reproducir {{if .Episode.DurationSecs}}· {{fmtDur .Episode.DurationSecs}}{{end}}
-      </button>
+<section class="pub-section" style="--podcast-color:{{.Podcast.Color}}"><div class="pub-container pub-ep-view-container">
+  <!-- Breadcrumb -->
+  <nav class="pub-ep-breadcrumb" aria-label="Breadcrumb">
+    <a href="/">Shows</a>
+    <span aria-hidden="true">›</span>
+    <a href="/@{{.Podcast.Slug}}">{{.Podcast.Title}}</a>
+    {{if gt .Episode.Number 0}}
+      <span aria-hidden="true">›</span>
+      <span>Episodio {{.Episode.Number}}</span>
+    {{end}}
+  </nav>
+
+  <div class="pub-ep-hybrid-grid">
+    <!-- SIDEBAR IZQUIERDO (Consola de escucha + Capítulos) -->
+    <aside class="pub-ep-hybrid-sidebar">
+      <div class="pub-ep-side-cover-box">
+        {{if .Episode.Cover}}
+          <img src="{{.Episode.Cover}}" alt="{{.Episode.Title}}" class="pub-ep-side-cover-img">
+        {{else if .Podcast.Cover}}
+          <img src="{{.Podcast.Cover}}" alt="{{.Episode.Title}}" class="pub-ep-side-cover-img">
+        {{else}}
+          <div class="pub-ep-side-cover-img" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,{{.Podcast.Color}},{{.Podcast.Color}}88);">
+            <span style="color:rgba(255,255,255,0.45);font-weight:800;font-size:48px">{{.Podcast.Title}}</span>
+          </div>
+        {{end}}
+
+        <a href="/@{{.Podcast.Slug}}" class="pub-ep-side-show-tag" style="color:{{.Podcast.Color}}">
+          {{.Podcast.Title}}{{if gt .Episode.Number 0}} · Episodio {{.Episode.Number}}{{end}}
+        </a>
+
+        <!-- Consola Play + Onda Interactiva + Duración -->
+        <div class="pub-ep-side-player-row">
+          <button type="button" id="kpSidePlayBtn" class="pub-ep-side-play-circle" style="background:{{.Podcast.Color}};color:#fff"
+                  aria-label="Reproducir {{.Episode.Title}}"
+                  data-kp-play
+                  data-src="/r/{{.Podcast.Slug}}/{{.Episode.Slug}}/audio.mp3"
+                  data-url="/@{{.Podcast.Slug}}/{{.Episode.Slug}}"
+                  data-title="{{.Episode.Title}}"
+                  data-podcast="{{.Podcast.Title}}"
+                  data-color="{{.Podcast.Color}}"
+                  data-cover="{{if .Episode.Cover}}{{.Episode.Cover}}{{else}}{{.Podcast.Cover}}{{end}}">
+            <span class="kp-side-play-ico" style="display:inline-flex">▶</span>
+            <span class="kp-side-pause-ico" style="display:none;font-size:13px;font-weight:800;line-height:1">❚❚</span>
+          </button>
+          <div id="kpSideWave" class="pub-ep-side-wave-mock" role="slider" aria-label="Posición de reproducción" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" style="cursor:pointer">
+            <span class="pub-ep-side-wave-bar" style="height:35%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:65%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:45%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:85%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:55%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:95%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:40%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:70%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:50%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:90%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:60%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:80%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:45%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:75%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:35%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:60%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:85%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:50%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:40%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:70%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:55%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:80%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:45%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:65%"></span>
+            <span class="pub-ep-side-wave-bar" style="height:30%"></span>
+          </div>
+          <span id="kpSideDurLabel" class="pub-ep-side-dur-label" data-total-dur="{{if .Episode.DurationSecs}}{{fmtDur .Episode.DurationSecs}}{{end}}">{{if .Episode.DurationSecs}}{{fmtDur .Episode.DurationSecs}}{{else}}0:00{{end}}</span>
+        </div>
+
+        <!-- Acciones rápidas: Descargar MP3 + Compartir -->
+        <div class="pub-ep-side-quick-actions">
+          <a href="/r/{{.Podcast.Slug}}/{{.Episode.Slug}}/audio.mp3" download class="pub-ep-side-quick-btn">
+            <span>↓ MP3</span>
+          </a>
+          <button type="button" class="pub-ep-side-quick-btn" onclick="kpGoShareEpisode(this)" data-title="{{.Episode.Title}}">
+            <span class="pub-ep-share-label">Compartir</span>
+          </button>
+        </div>
+
+        <div class="pub-ep-side-meta-line">
+          {{if gt .Episode.Season 0}}Temporada {{.Episode.Season}} · {{end}}{{if gt .Episode.AudioBytes 0}}{{fmtBytes .Episode.AudioBytes}} · {{end}}{{.Episode.PublishedAt}}
+        </div>
+      </div>
+
+      {{if .Chapters}}
+        <div class="pub-ep-side-divider"></div>
+        <div class="pub-ep-side-block pub-ep-chapters-block">
+          <h3 class="pub-ep-side-heading" style="margin-bottom:12px">Capítulos ({{len .Chapters}})</h3>
+          <div class="pub-ep-chapters-clean-list">
+            {{range .Chapters}}
+              <button type="button" class="pub-ep-chapter-row" data-time="{{.StartTime}}"
+                      data-src="/r/{{$.Podcast.Slug}}/{{$.Episode.Slug}}/audio.mp3"
+                      data-title="{{$.Episode.Title}}" data-podcast="{{$.Podcast.Title}}"
+                      data-color="{{$.Podcast.Color}}"
+                      data-cover="{{if $.Episode.Cover}}{{$.Episode.Cover}}{{else}}{{$.Podcast.Cover}}{{end}}">
+                <span class="pub-ep-chapter-time">{{.TimeLabel}}</span>
+                <span class="pub-ep-chapter-title">{{.Title}}</span>
+                {{if .URL}}
+                  <a href="{{.URL}}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="{{.URL}}" style="color:var(--pub-muted);margin-left:auto;padding:2px 4px">↗</a>
+                {{end}}
+                {{if .Img}}<img class="pub-ep-chapter-thumb" src="{{.Img}}" alt="">{{end}}
+              </button>
+            {{end}}
+          </div>
+        </div>
+      {{end}}
+    </aside>
+
+    <!-- COLUMNA PRINCIPAL DERECHA (Tarjeta Editorial con Pestañas) -->
+    <div class="pub-ep-hybrid-main-col">
+      <div class="pub-ep-hybrid-card">
+        <h1 class="pub-ep-hybrid-title">{{.Episode.Title}}</h1>
+
+        {{if .VideoMedia}}{{if eq .VideoMedia.Status "ready"}}
+        <section id="kp-video-section" style="margin-bottom:22px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+            <strong style="font-size:15px">Video del episodio</strong>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <a href="/feed/{{.Podcast.Slug}}/video.xml" target="_blank" rel="noopener" class="pub-btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none">RSS Video</a>
+              <a href="{{.VideoMedia.VideoSourceURL}}" download class="pub-btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none">MP4</a>
+              <button type="button" id="kp-toggle-mode" class="pub-btn" style="padding:6px 12px;font-size:13px">Cambiar a solo audio</button>
+            </div>
+          </div>
+          <video id="kp-video-player" controls playsinline preload="metadata" style="display:block;width:100%;aspect-ratio:16/9;max-height:480px;border-radius:12px;background:#000;object-fit:contain" poster="{{.Episode.Cover}}" src="{{.VideoMedia.VideoSourceURL}}" data-hls="{{.VideoMedia.HLSManifestURL}}" data-mp4="{{.VideoMedia.VideoSourceURL}}"></video>
+          <script>
+          (function(){
+            var vid = document.getElementById('kp-video-player');
+            var btn = document.getElementById('kp-toggle-mode');
+            if (!vid) return;
+            var hlsSrc = vid.getAttribute('data-hls');
+            var mp4Src = vid.getAttribute('data-mp4');
+            if (hlsSrc && vid.canPlayType('application/vnd.apple.mpegurl')) {
+              vid.src = hlsSrc;
+            } else if (hlsSrc && window.Hls && window.Hls.isSupported()) {
+              var hls = new window.Hls();
+              hls.loadSource(hlsSrc);
+              hls.attachMedia(vid);
+            } else if (mp4Src) {
+              vid.src = mp4Src;
+            }
+            vid.addEventListener('play', function(){
+              if (typeof window.kpPausePlayer === 'function') {
+                try { window.kpPausePlayer(); } catch (e) {}
+              }
+            });
+            if (btn) {
+              btn.addEventListener('click', function(){
+                var hiding = vid.style.display !== 'none';
+                if (hiding) {
+                  var wasPlaying = !vid.paused;
+                  var pos = isFinite(vid.currentTime) ? vid.currentTime : 0;
+                  try { vid.pause(); } catch (e) {}
+                  vid.style.display = 'none';
+                  btn.textContent = 'Mostrar video';
+                  if (wasPlaying) {
+                    var playBtn = document.querySelector('[data-kp-play]');
+                    if (playBtn) playBtn.click();
+                  }
+                  if (pos > 0 && typeof window.kpSeekPlayer === 'function') {
+                    window.kpSeekPlayer(pos);
+                  }
+                } else {
+                  var aPos = (typeof window.kpGetPlayerTime === 'function') ? window.kpGetPlayerTime() : 0;
+                  if (typeof window.kpPausePlayer === 'function') {
+                    try { window.kpPausePlayer(); } catch (e) {}
+                  }
+                  vid.style.display = 'block';
+                  btn.textContent = 'Cambiar a solo audio';
+                  if (aPos > 0) {
+                    var applySeek = function(){ try { vid.currentTime = aPos; } catch (e) {} };
+                    if (vid.readyState >= 1) applySeek();
+                    else vid.addEventListener('loadedmetadata', applySeek, { once: true });
+                  }
+                }
+              });
+            }
+          })();
+          </script>
+        </section>
+        {{end}}{{end}}
+
+        <!-- Barra de Pestañas (Notas y Descripción primero) -->
+        <div class="pub-ep-tabs" role="tablist">
+          <button type="button" class="pub-ep-tab-btn is-active" role="tab" aria-selected="true" data-ep-tab="notes">
+            <span>Notas y Descripción</span>
+          </button>
+
+          {{if .HasTranscript}}
+            <button type="button" class="pub-ep-tab-btn" role="tab" aria-selected="false" data-ep-tab="transcript">
+              <span>Transcripción</span>
+              {{if .TranscriptCues}}<span class="pub-ep-tab-count">{{len .TranscriptCues}}</span>{{end}}
+            </button>
+          {{end}}
+
+          {{if .HasVoicemail}}
+            <button type="button" class="pub-ep-tab-btn" role="tab" aria-selected="false" data-ep-tab="community">
+              <span>Comunidad</span>
+            </button>
+          {{end}}
+
+          {{if .CanCreateClips}}
+            <button type="button" class="pub-ep-tab-btn" role="tab" aria-selected="false" data-ep-tab="clips">
+              <span>Crear Clip</span>
+            </button>
+          {{end}}
+        </div>
+
+        <!-- Panel 1: Notas y Descripción -->
+        <div class="pub-ep-tab-panel is-active" data-ep-panel="notes">
+          <article class="pub-notes pub-prose pub-ep-clean-prose" style="line-height:1.8">{{renderMD .Episode.NotesMD}}{{if .HasVoicemail}}<p class="kp-vm-notes-cta" style="margin:14px 0 0">🎙️ ¿Qué opinas? <a href="#kp-voicemail" data-switch-ep-tab="community" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">Deja tu mensaje de voz</a></p>{{end}}</article>
+        </div>
+
+        <!-- Panel 2: Transcripción Sincronizada -->
+        {{if .HasTranscript}}
+          <div class="pub-ep-tab-panel" data-ep-panel="transcript">
+            <div class="pub-ep-transcript-toolbar">
+              {{if .TranscriptCues}}
+                <input type="search" class="pub-ep-transcript-search" placeholder="Buscar en la transcripción..."
+                       oninput="var q=this.value.toLowerCase();document.getElementById('kpTranscriptList').querySelectorAll('[data-cue-text]').forEach(function(el){el.style.display=!q||el.getAttribute('data-cue-text').indexOf(q)!==-1?'':'none';});">
+              {{end}}
+              <a href="{{.Episode.TranscriptURL}}" target="_blank" class="pub-ep-side-quick-btn" style="flex:0 0 auto;padding:8px 12px">
+                <span>↓ Ver o descargar</span>
+              </a>
+            </div>
+            {{if .TranscriptCues}}
+              <div id="kpTranscriptList" class="pub-ep-transcript-timeline">
+                {{range .TranscriptCues}}
+                  <button type="button" class="pub-ep-chapter-row pub-ep-cue-item" data-time="{{.Start}}"
+                          data-src="/r/{{$.Podcast.Slug}}/{{$.Episode.Slug}}/audio.mp3"
+                          data-title="{{$.Episode.Title}}" data-podcast="{{$.Podcast.Title}}"
+                          data-color="{{$.Podcast.Color}}"
+                          data-cover="{{if $.Episode.Cover}}{{$.Episode.Cover}}{{else}}{{$.Podcast.Cover}}{{end}}"
+                          data-cue-text="{{lower .Text}}">
+                    <span class="pub-ep-cue-time">{{.Label}}</span>
+                    <span class="pub-ep-cue-text">{{.Text}}</span>
+                  </button>
+                {{end}}
+              </div>
+            {{else}}
+              <p style="font-size:14px;color:var(--pub-muted)">Puedes ver o descargar el archivo completo de transcripción desde el botón superior.</p>
+            {{end}}
+          </div>
+        {{end}}
+
+        <!-- Panel 3: Comunidad (Mensajes de voz) -->
+        {{if .HasVoicemail}}
+          <div class="pub-ep-tab-panel" data-ep-panel="community">
+            <section id="kp-voicemail" style="background:rgba(15,23,42,0.04);border:1px solid var(--pub-border);border-radius:14px;padding:20px">
+              <div style="margin-bottom:14px">
+                <h2 style="margin:0;font-size:18px">Déjame un mensaje de voz</h2>
+                <p style="margin:4px 0 0;font-size:13px;color:var(--pub-muted)">Graba o sube un audio de hasta 3 minutos. Puedes responder a otros mensajes.</p>
+              </div>
+              <form id="kp-vm-form" style="display:grid;gap:10px;margin-bottom:20px">
+                <input type="hidden" name="episode_id" value="{{.Episode.ID}}">
+                <input type="hidden" name="parent_id" id="kp-vm-parent" value="">
+                <div id="kp-vm-reply-chip" style="display:none;font-size:12px;color:#6366f1"></div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <input type="text" name="author_name" placeholder="Tu nombre" required style="flex:1;min-width:160px;padding:9px 12px;border-radius:10px;border:1px solid var(--pub-border);background:var(--pub-bg);color:var(--pub-text)">
+                  <input type="file" name="audio" id="kp-vm-file" accept="audio/*" style="flex:1;min-width:180px;font-size:13px">
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <button type="button" id="kp-vm-rec" class="pub-btn" style="padding:8px 14px;font-size:13px">🎙 Grabar audio</button>
+                  <button type="button" id="kp-vm-dictate" class="pub-btn" style="padding:8px 14px;font-size:13px">🗣️ Dictar (texto)</button>
+                  <span id="kp-vm-timer" style="font-family:monospace;font-size:13px;color:var(--pub-muted)">00:00 / 03:00</span>
+                  <button type="submit" class="pub-btn pub-btn-primary" style="margin-left:auto;padding:8px 16px;font-size:13px">Enviar mensaje</button>
+                </div>
+                <textarea id="kp-vm-text" name="transcript_text" rows="2" maxlength="2000" placeholder="Dicta o escribe tu comentario..." style="display:none;width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid var(--pub-border);background:var(--pub-bg);color:var(--pub-text);resize:vertical"></textarea>
+                <div id="kp-vm-status" style="font-size:13px;color:var(--pub-muted)"></div>
+              </form>
+              <div id="kp-vm-list" style="display:grid;gap:12px"></div>
+            </section>
+            <script>
+            (function(){
+              var epID = {{.Episode.ID}};
+              var listEl = document.getElementById('kp-vm-list');
+              var form = document.getElementById('kp-vm-form');
+              var statusEl = document.getElementById('kp-vm-status');
+              var parentInp = document.getElementById('kp-vm-parent');
+              var chip = document.getElementById('kp-vm-reply-chip');
+              var recBtn = document.getElementById('kp-vm-rec');
+              var dictateBtn = document.getElementById('kp-vm-dictate');
+              var textEl = document.getElementById('kp-vm-text');
+              var timerEl = document.getElementById('kp-vm-timer');
+              var mediaRec, chunks = [], recBlob = null, recSec = 0, recInt = null;
+              var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+              var recognition = null, isDictating = false;
+              if (dictateBtn && textEl) {
+                dictateBtn.addEventListener('click', function(){
+                  textEl.style.display = 'block';
+                  if (!SpeechRec) { textEl.focus(); statusEl.textContent = 'Tu navegador no soporta dictado directo; escribe tu comentario.'; return; }
+                  if (isDictating && recognition) { try { recognition.stop(); } catch (e) {} return; }
+                  recognition = new SpeechRec();
+                  recognition.lang = 'es-ES';
+                  recognition.interimResults = true;
+                  recognition.continuous = true;
+                  var baseText = textEl.value ? (textEl.value.trim() + ' ') : '';
+                  recognition.onstart = function(){ isDictating = true; dictateBtn.textContent = '⏹ Detener dictado'; statusEl.textContent = 'Escuchando...'; };
+                  recognition.onresult = function(ev){
+                    var tr = '';
+                    for (var i = 0; i < ev.results.length; i++) tr += ev.results[i][0].transcript;
+                    textEl.value = (baseText + tr).trim();
+                  };
+                  recognition.onerror = function(){ isDictating = false; dictateBtn.textContent = '🗣️ Dictar (texto)'; };
+                  recognition.onend = function(){ isDictating = false; dictateBtn.textContent = '🗣️ Dictar (texto)'; statusEl.textContent = ''; };
+                  try { recognition.start(); } catch (e) { textEl.focus(); }
+                });
+              }
+
+              function fmt(s){ var m = Math.floor(s/60), r = s%60; return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
+              function esc(s){ var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+              function renderNode(m, depth){
+                var pad = depth ? 'margin-left:24px;border-left:2px solid rgba(129,140,248,0.3);padding-left:14px;' : '';
+                var author = (m.author_name && String(m.author_name).trim()) ? String(m.author_name).trim() : 'Oyente';
+                var prefix = depth ? '↳ ' : '';
+                var h = '<div style="'+pad+'background:var(--pub-bg);border:1px solid var(--pub-border);border-radius:12px;padding:12px">';
+                h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>'+prefix+esc(author)+'</strong><span style="font-size:12px;color:var(--pub-muted)">'+fmt(m.duration_secs||0)+'</span></div>';
+                if (m.audio_url) {
+                  var dur = parseInt(m.duration_secs||0,10)||0;
+                  h += '<div class="kp-go-mp" data-dur="'+dur+'" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:var(--pub-surface);border:1px solid var(--pub-border)">'+
+                    '<button type="button" class="kp-go-mp-play" style="width:32px;height:32px;border-radius:50%;border:0;background:var(--accent,#ea580c);color:#fff;cursor:pointer;flex-shrink:0;font-size:12px">▶</button>'+
+                    '<div class="kp-go-mp-scrub" style="flex:1;height:6px;border-radius:999px;background:var(--pub-border);cursor:pointer;overflow:hidden"><div class="kp-go-mp-fill" style="height:100%;width:0%;background:var(--accent,#ea580c)"></div></div>'+
+                    '<span class="kp-go-mp-tm" style="font-family:monospace;font-size:11.5px;color:var(--pub-muted);white-space:nowrap">00:00 / '+fmt(dur)+'</span>'+
+                    '<audio preload="none" src="'+esc(m.audio_url)+'"></audio></div>';
+                }
+                if (m.transcript_text && String(m.transcript_text).trim()) {
+                  h += '<blockquote style="margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--accent,#ea580c);background:var(--pub-surface);border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.5;color:var(--pub-text)">'+esc(String(m.transcript_text).trim())+'</blockquote>';
+                }
+                h += '<button type="button" data-reply="'+m.id+'" data-author="'+esc(author)+'" style="margin-top:6px;background:none;border:0;color:#6366f1;cursor:pointer;font-size:12px;padding:0">Responder</button>';
+                if (m.replies && m.replies.length) {
+                  h += '<div style="margin-top:10px;display:grid;gap:8px">' + m.replies.map(function(c){ return renderNode(c, depth+1); }).join('') + '</div>';
+                }
+                return h + '</div>';
+              }
+
+              function load(){
+                fetch('/voicemail/list?episode_id='+epID).then(function(r){ return r.json(); }).then(function(d){
+                  var msgs = d.messages || [];
+                  listEl.innerHTML = msgs.length ? msgs.map(function(m){ return renderNode(m, 0); }).join('') : '<div style="font-size:13px;color:var(--pub-muted)">Sé el primero en dejar un mensaje de voz.</div>';
+                  listEl.querySelectorAll('.kp-go-mp').forEach(function(box){
+                    var a=box.querySelector('audio'), b=box.querySelector('.kp-go-mp-play'), sc=box.querySelector('.kp-go-mp-scrub'), fl=box.querySelector('.kp-go-mp-fill'), tm=box.querySelector('.kp-go-mp-tm'), dh=parseInt(box.getAttribute('data-dur')||'0',10)||0;
+                    b.onclick=function(){
+                      if(a.paused){
+                        if(typeof window.kpPausePlayer==='function') try{window.kpPausePlayer();}catch(e){}
+                        document.querySelectorAll('audio, video').forEach(function(el){ if(el!==a&&!el.paused) try{el.pause();}catch(e){} });
+                        a.play().catch(function(){});
+                      } else a.pause();
+                    };
+                    a.onplay=function(){ b.textContent='❚❚'; };
+                    a.onpause=a.onended=function(){ b.textContent='▶'; };
+                    a.ontimeupdate=function(){ var d=(isFinite(a.duration)&&a.duration>0)?a.duration:(dh||1), c=a.currentTime||0; fl.style.width=Math.min(100,(c/d)*100)+'%'; tm.textContent=fmt(Math.floor(c))+' / '+fmt(Math.floor(d)); };
+                    sc.onclick=function(ev){ var r=sc.getBoundingClientRect(), d=(isFinite(a.duration)&&a.duration>0)?a.duration:dh; if(d>0) a.currentTime=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*d; };
+                  });
+                  listEl.querySelectorAll('[data-reply]').forEach(function(b){
+                    b.addEventListener('click', function(){
+                      parentInp.value = b.getAttribute('data-reply');
+                      chip.style.display = 'block';
+                      chip.innerHTML = 'Respondiendo a <strong>'+esc(b.getAttribute('data-author'))+'</strong> · <a href="#" id="kp-vm-cancel-reply" style="color:#f87171">Cancelar</a>';
+                      document.getElementById('kp-vm-cancel-reply').onclick = function(e){ e.preventDefault(); parentInp.value=''; chip.style.display='none'; };
+                      form.scrollIntoView({behavior:'smooth', block:'center'});
+                    });
+                  });
+                });
+              }
+
+              function pauseAllPlayback(){
+                if (typeof window.kpPausePlayer === 'function') {
+                  try { window.kpPausePlayer(); } catch (e) {}
+                }
+                document.querySelectorAll('audio, video').forEach(function(el){
+                  try { if (!el.paused) el.pause(); } catch (e) {}
+                });
+              }
+
+              if (recBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                recBtn.addEventListener('click', function(){
+                  if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); return; }
+                  pauseAllPlayback();
+                  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+                    chunks = []; recSec = 0; recBlob = null;
+                    mediaRec = new MediaRecorder(stream);
+                    mediaRec.ondataavailable = function(e){ if (e.data.size) chunks.push(e.data); };
+                    mediaRec.onstop = function(){
+                      clearInterval(recInt);
+                      stream.getTracks().forEach(function(t){ t.stop(); });
+                      recBlob = new Blob(chunks, {type:'audio/webm'});
+                      recBtn.textContent = '🎙 Grabar audio';
+                      statusEl.textContent = 'Audio grabado ('+fmt(recSec)+'). Pulsa Enviar mensaje.';
+                    };
+                    pauseAllPlayback();
+                    mediaRec.start();
+                    recBtn.textContent = '⏹ Detener';
+                    recInt = setInterval(function(){
+                      recSec++;
+                      timerEl.textContent = fmt(recSec)+' / 03:00';
+                      if (recSec >= 180) mediaRec.stop();
+                    }, 1000);
+                  }).catch(function(){ statusEl.textContent = 'No se pudo acceder al micrófono.'; });
+                });
+              }
+
+              if (form) {
+                form.addEventListener('submit', function(e){
+                  e.preventDefault();
+                  var fd = new FormData(form);
+                  if (recBlob) {
+                    fd.set('audio', recBlob, 'voicemail.webm');
+                    fd.set('duration_secs', String(recSec));
+                  }
+                  statusEl.textContent = 'Enviando...';
+                  fetch('/voicemail/submit', {method:'POST', body:fd}).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); }).then(function(res){
+                    if (!res.ok) { statusEl.textContent = res.j.error || 'Error al enviar'; return; }
+                    form.reset(); recBlob = null; recSec = 0; parentInp.value = ''; chip.style.display = 'none'; timerEl.textContent = '00:00 / 03:00';
+                    statusEl.textContent = '¡Mensaje enviado!';
+                    load();
+                  });
+                });
+              }
+              load();
+            })();
+            </script>
+          </div>
+        {{end}}
+
+        <!-- Panel 4: Crear Clip -->
+        {{if .CanCreateClips}}
+          <div class="pub-ep-tab-panel" data-ep-panel="clips">
+            <section id="kp-clips" style="background:rgba(15,23,42,0.04);border:1px solid var(--pub-border);border-radius:14px;padding:20px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+                <h3 style="margin:0;font-size:17px">✂️ Clips de audio</h3>
+                <span style="font-size:12px;color:var(--pub-muted)">Crea un fragmento corto (máx. 90s) para compartir</span>
+              </div>
+              <div style="display:grid;gap:10px;margin-bottom:14px">
+                <input id="kp-clip-title" class="input" type="text" maxlength="100" placeholder="Título del clip (opcional)">
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+                  <label style="font-size:12px;color:var(--pub-muted);flex:1;min-width:100px">Inicio (mm:ss)<input id="kp-clip-start" class="input" type="text" value="00:00"></label>
+                  <label style="font-size:12px;color:var(--pub-muted);flex:1;min-width:100px">Fin (mm:ss)<input id="kp-clip-end" class="input" type="text" value="00:30"></label>
+                  <button type="button" id="kp-clip-now" class="pub-btn" style="padding:8px 12px;font-size:12.5px">Usar posición actual</button>
+                  <button type="button" id="kp-clip-create" class="pub-btn pub-btn-primary" style="padding:8px 14px;font-size:13px">Crear clip</button>
+                </div>
+                <div id="kp-clip-status" style="font-size:13px;color:var(--pub-muted)"></div>
+              </div>
+              <div id="kp-clip-list" style="display:grid;gap:10px"></div>
+            </section>
+            <script>
+            (function(){
+              var epID = {{.Episode.ID}};
+              var titleEl = document.getElementById('kp-clip-title');
+              var startEl = document.getElementById('kp-clip-start');
+              var endEl = document.getElementById('kp-clip-end');
+              var nowBtn = document.getElementById('kp-clip-now');
+              var createBtn = document.getElementById('kp-clip-create');
+              var statusEl = document.getElementById('kp-clip-status');
+              var listEl = document.getElementById('kp-clip-list');
+              function parseT(v){ var s=String(v||'').trim(); if(/^\d+$/.test(s)) return parseInt(s,10); var p=s.split(':').map(function(n){return parseInt(n,10)||0;}); return p.length===2?p[0]*60+p[1]:(p.length===3?p[0]*3600+p[1]*60+p[2]:0); }
+              function fmt(s){ s=Math.max(0,parseInt(s,10)||0); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+              function esc(s){ var d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+              if(nowBtn) nowBtn.onclick=function(){
+                var cur=0, vid=document.getElementById('kp-video-player');
+                if(vid && !vid.paused && isFinite(vid.currentTime)) cur=Math.floor(vid.currentTime);
+                else if(typeof window.kpGetPlayerTime==='function') cur=Math.floor(window.kpGetPlayerTime()||0);
+                startEl.value=fmt(cur); endEl.value=fmt(cur+30);
+              };
+              function miniPlayerHTML(src, dur){
+                return '<div class="kp-go-mp" data-dur="'+(dur||0)+'" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:var(--pub-surface);border:1px solid var(--pub-border)">'+
+                  '<button type="button" class="kp-go-mp-play" style="width:32px;height:32px;border-radius:50%;border:0;background:var(--accent,#ea580c);color:#fff;cursor:pointer;flex-shrink:0;font-size:12px">▶</button>'+
+                  '<div class="kp-go-mp-scrub" style="flex:1;height:6px;border-radius:999px;background:var(--pub-border);cursor:pointer;overflow:hidden"><div class="kp-go-mp-fill" style="height:100%;width:0%;background:var(--accent,#ea580c)"></div></div>'+
+                  '<span class="kp-go-mp-tm" style="font-family:monospace;font-size:11.5px;color:var(--pub-muted);white-space:nowrap">00:00 / '+fmt(dur||0)+'</span>'+
+                  '<audio preload="none" src="'+esc(src)+'"></audio></div>';
+              }
+              function bindMiniPlayers(root){
+                root.querySelectorAll('.kp-go-mp').forEach(function(box){
+                  var a=box.querySelector('audio'), b=box.querySelector('.kp-go-mp-play'), sc=box.querySelector('.kp-go-mp-scrub'), fl=box.querySelector('.kp-go-mp-fill'), tm=box.querySelector('.kp-go-mp-tm'), dh=parseInt(box.getAttribute('data-dur')||'0',10)||0;
+                  b.onclick=function(){
+                    if(a.paused){
+                      if(typeof window.kpPausePlayer==='function') try{window.kpPausePlayer();}catch(e){}
+                      document.querySelectorAll('audio, video').forEach(function(el){ if(el!==a&&!el.paused) try{el.pause();}catch(e){} });
+                      a.play().catch(function(){});
+                    } else a.pause();
+                  };
+                  a.onplay=function(){ b.textContent='❚❚'; };
+                  a.onpause=a.onended=function(){ b.textContent='▶'; };
+                  a.ontimeupdate=function(){ var d=(isFinite(a.duration)&&a.duration>0)?a.duration:(dh||1), c=a.currentTime||0; fl.style.width=Math.min(100,(c/d)*100)+'%'; tm.textContent=fmt(Math.floor(c))+' / '+fmt(Math.floor(d)); };
+                  sc.onclick=function(ev){ var r=sc.getBoundingClientRect(), d=(isFinite(a.duration)&&a.duration>0)?a.duration:dh; if(d>0) a.currentTime=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*d; };
+                });
+              }
+              function loadClips(){
+                fetch('/clips/list?episode_id='+epID).then(function(r){return r.json();}).then(function(d){
+                  var clips=(d&&d.clips)||[];
+                  var isAdmin=!!(d&&d.is_admin);
+                  listEl.innerHTML=clips.length?clips.map(function(c){
+                    var delBtn = isAdmin ? '<button type="button" data-del-clip="'+c.id+'" style="background:none;border:0;color:#f87171;cursor:pointer;font-size:12px;padding:0">Eliminar</button>' : '';
+                    return '<div style="background:var(--pub-bg);border:1px solid var(--pub-border);border-radius:10px;padding:10px 12px">'+
+                      '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><strong>'+esc(c.title)+'</strong><span style="color:var(--pub-muted)">'+fmt(c.start_sec)+' – '+fmt(c.end_sec)+' ('+c.duration_secs+'s)</span></div>'+
+                      miniPlayerHTML(c.audio_url, c.duration_secs)+
+                      '<div style="display:flex;gap:12px;justify-content:flex-end;margin-top:6px"><a href="/clip/'+c.id+'" style="color:#6366f1;font-size:12px">Abrir</a>'+delBtn+'</div></div>';
+                  }).join(''):'<div style="font-size:13px;color:var(--pub-muted)">Aún no hay clips para este episodio.</div>';
+                  bindMiniPlayers(listEl);
+                  listEl.querySelectorAll('[data-del-clip]').forEach(function(b){
+                    b.onclick=function(){
+                      var df=new FormData(); df.append('id', b.getAttribute('data-del-clip'));
+                      fetch('/clips/delete',{method:'POST',body:df}).then(loadClips);
+                    };
+                  });
+                });
+              }
+              if(createBtn) createBtn.onclick=function(){
+                var s=parseT(startEl.value), e=parseT(endEl.value);
+                if(e<=s||(e-s)>90){ statusEl.textContent='La duración debe ser de 1 a 90 segundos.'; return; }
+                createBtn.disabled=true; statusEl.textContent='Generando clip MP3...';
+                var fd=new FormData(); fd.append('episode_id',String(epID)); fd.append('title',(titleEl.value||'').trim()); fd.append('start_sec',String(s)); fd.append('end_sec',String(e));
+                fetch('/clips/create',{method:'POST',body:fd}).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});}).then(function(res){
+                  createBtn.disabled=false;
+                  if(!res.ok){ statusEl.textContent=(res.j&&res.j.error)||'Error'; return; }
+                  titleEl.value=''; statusEl.textContent='¡Clip creado!'; loadClips();
+                }).catch(function(){ createBtn.disabled=false; statusEl.textContent='Error de red'; });
+              };
+              loadClips();
+            })();
+            </script>
+          </div>
+        {{end}}
+      </div>
+
+      <!-- Navegación inferior entre episodios -->
+      {{if or .PrevEp .NextEp}}
+        <div class="pub-ep-footer-nav">
+          {{if .PrevEp}}
+            <a href="/@{{.Podcast.Slug}}/{{.PrevEp.Slug}}" class="pub-ep-side-nav-card">
+              <div class="pub-ep-side-nav-meta"><span>← Episodio anterior</span></div>
+              <div class="pub-ep-side-nav-title">{{.PrevEp.Title}}</div>
+            </a>
+          {{end}}
+          {{if .NextEp}}
+            <a href="/@{{.Podcast.Slug}}/{{.NextEp.Slug}}" class="pub-ep-side-nav-card" style="text-align:right">
+              <div class="pub-ep-side-nav-meta" style="justify-content:flex-end"><span>Siguiente episodio →</span></div>
+              <div class="pub-ep-side-nav-title">{{.NextEp.Title}}</div>
+            </a>
+          {{end}}
+        </div>
+      {{end}}
     </div>
   </div>
-  <article class="pub-notes" style="line-height:1.8">{{renderMD .Episode.NotesMD}}{{if .HasVoicemail}}<p class="kp-vm-notes-cta" style="margin:14px 0 0">🎙️ ¿Qué opinas? <a href="#kp-voicemail" style="font-weight:600;color:var(--accent,#ea580c);text-decoration:underline">Deja tu mensaje de voz</a></p>{{end}}</article>
-
-  {{if .VideoMedia}}{{if eq .VideoMedia.Status "ready"}}
-  <section id="kp-video-section" style="margin-top:28px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:18px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
-      <strong style="font-size:15px">Video del episodio</strong>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-        <a href="/feed/{{.Podcast.Slug}}/video.xml" target="_blank" rel="noopener" class="pub-btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none">RSS Video</a>
-        <a href="{{.VideoMedia.VideoSourceURL}}" download class="pub-btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none">MP4</a>
-        <button type="button" id="kp-toggle-mode" class="pub-btn" style="padding:6px 12px;font-size:13px">Cambiar a solo audio</button>
-      </div>
-    </div>
-    <video id="kp-video-player" controls playsinline preload="metadata" style="display:block;width:100%;aspect-ratio:16/9;max-height:480px;border-radius:12px;background:#000;object-fit:contain" poster="{{.Episode.Cover}}" src="{{.VideoMedia.VideoSourceURL}}" data-hls="{{.VideoMedia.HLSManifestURL}}" data-mp4="{{.VideoMedia.VideoSourceURL}}"></video>
-    <script>
-    (function(){
-      var vid = document.getElementById('kp-video-player');
-      var btn = document.getElementById('kp-toggle-mode');
-      if (!vid) return;
-      var hlsSrc = vid.getAttribute('data-hls');
-      var mp4Src = vid.getAttribute('data-mp4');
-      if (hlsSrc && vid.canPlayType('application/vnd.apple.mpegurl')) {
-        vid.src = hlsSrc;
-      } else if (hlsSrc && window.Hls && window.Hls.isSupported()) {
-        var hls = new window.Hls();
-        hls.loadSource(hlsSrc);
-        hls.attachMedia(vid);
-      } else if (mp4Src) {
-        vid.src = mp4Src;
-      }
-      vid.addEventListener('play', function(){
-        if (typeof window.kpPausePlayer === 'function') {
-          try { window.kpPausePlayer(); } catch (e) {}
-        }
-      });
-      if (btn) {
-        btn.addEventListener('click', function(){
-          var hiding = vid.style.display !== 'none';
-          if (hiding) {
-            var wasPlaying = !vid.paused;
-            var pos = isFinite(vid.currentTime) ? vid.currentTime : 0;
-            try { vid.pause(); } catch (e) {}
-            vid.style.display = 'none';
-            btn.textContent = 'Mostrar video';
-            if (wasPlaying) {
-              var playBtn = document.querySelector('[data-kp-play]');
-              if (playBtn) playBtn.click();
-            }
-            if (pos > 0 && typeof window.kpSeekPlayer === 'function') {
-              window.kpSeekPlayer(pos);
-            }
-          } else {
-            var aPos = (typeof window.kpGetPlayerTime === 'function') ? window.kpGetPlayerTime() : 0;
-            if (typeof window.kpPausePlayer === 'function') {
-              try { window.kpPausePlayer(); } catch (e) {}
-            }
-            vid.style.display = 'block';
-            btn.textContent = 'Cambiar a solo audio';
-            if (aPos > 0) {
-              var applySeek = function(){ try { vid.currentTime = aPos; } catch (e) {} };
-              if (vid.readyState >= 1) applySeek();
-              else vid.addEventListener('loadedmetadata', applySeek, { once: true });
-            }
-          }
-        });
-      }
-    })();
-    </script>
-  </section>
-  {{end}}{{end}}
-
-  <!-- Audio Clips (solo usuarios autenticados con permiso) -->
-  {{if .CanCreateClips}}
-  <section id="kp-clips" style="margin-top:28px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px">
-      <h3 style="margin:0;font-size:17px">✂️ Clips de audio</h3>
-      <span style="font-size:12px;color:#94a3b8">Crea un fragmento corto (máx. 90s) para compartir</span>
-    </div>
-    <div style="display:grid;gap:10px;margin-bottom:14px">
-      <input id="kp-clip-title" class="input" type="text" maxlength="100" placeholder="Título del clip (opcional)">
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
-        <label style="font-size:12px;color:#94a3b8;flex:1;min-width:100px">Inicio (mm:ss)<input id="kp-clip-start" class="input" type="text" value="00:00"></label>
-        <label style="font-size:12px;color:#94a3b8;flex:1;min-width:100px">Fin (mm:ss)<input id="kp-clip-end" class="input" type="text" value="00:30"></label>
-        <button type="button" id="kp-clip-now" class="pub-btn" style="padding:8px 12px;font-size:12.5px">Usar posición actual</button>
-        <button type="button" id="kp-clip-create" class="pub-btn pub-btn-primary" style="padding:8px 14px;font-size:13px">Crear clip</button>
-      </div>
-      <div id="kp-clip-status" style="font-size:13px;color:#94a3b8"></div>
-    </div>
-    <div id="kp-clip-list" style="display:grid;gap:10px"></div>
-  </section>
-  <script>
-  (function(){
-    var epID = {{.Episode.ID}};
-    var titleEl = document.getElementById('kp-clip-title');
-    var startEl = document.getElementById('kp-clip-start');
-    var endEl = document.getElementById('kp-clip-end');
-    var nowBtn = document.getElementById('kp-clip-now');
-    var createBtn = document.getElementById('kp-clip-create');
-    var statusEl = document.getElementById('kp-clip-status');
-    var listEl = document.getElementById('kp-clip-list');
-    function parseT(v){ var s=String(v||'').trim(); if(/^\d+$/.test(s)) return parseInt(s,10); var p=s.split(':').map(function(n){return parseInt(n,10)||0;}); return p.length===2?p[0]*60+p[1]:(p.length===3?p[0]*3600+p[1]*60+p[2]:0); }
-    function fmt(s){ s=Math.max(0,parseInt(s,10)||0); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
-    function esc(s){ var d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
-    if(nowBtn) nowBtn.onclick=function(){
-      var cur=0, vid=document.getElementById('kp-video-player');
-      if(vid && !vid.paused && isFinite(vid.currentTime)) cur=Math.floor(vid.currentTime);
-      else if(typeof window.kpGetPlayerTime==='function') cur=Math.floor(window.kpGetPlayerTime()||0);
-      startEl.value=fmt(cur); endEl.value=fmt(cur+30);
-    };
-    function miniPlayerHTML(src, dur){
-      return '<div class="kp-go-mp" data-dur="'+(dur||0)+'" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2)">'+
-        '<button type="button" class="kp-go-mp-play" style="width:32px;height:32px;border-radius:50%;border:0;background:var(--accent,#ea580c);color:#fff;cursor:pointer;flex-shrink:0;font-size:12px">▶</button>'+
-        '<div class="kp-go-mp-scrub" style="flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,0.25);cursor:pointer;overflow:hidden"><div class="kp-go-mp-fill" style="height:100%;width:0%;background:var(--accent,#ea580c)"></div></div>'+
-        '<span class="kp-go-mp-tm" style="font-family:monospace;font-size:11.5px;color:#94a3b8;white-space:nowrap">00:00 / '+fmt(dur||0)+'</span>'+
-        '<audio preload="none" src="'+esc(src)+'"></audio></div>';
-    }
-    function bindMiniPlayers(root){
-      root.querySelectorAll('.kp-go-mp').forEach(function(box){
-        var a=box.querySelector('audio'), b=box.querySelector('.kp-go-mp-play'), sc=box.querySelector('.kp-go-mp-scrub'), fl=box.querySelector('.kp-go-mp-fill'), tm=box.querySelector('.kp-go-mp-tm'), dh=parseInt(box.getAttribute('data-dur')||'0',10)||0;
-        b.onclick=function(){
-          if(a.paused){
-            if(typeof window.kpPausePlayer==='function') try{window.kpPausePlayer();}catch(e){}
-            document.querySelectorAll('audio, video').forEach(function(el){ if(el!==a&&!el.paused) try{el.pause();}catch(e){} });
-            a.play().catch(function(){});
-          } else a.pause();
-        };
-        a.onplay=function(){ b.textContent='❚❚'; };
-        a.onpause=a.onended=function(){ b.textContent='▶'; };
-        a.ontimeupdate=function(){ var d=(isFinite(a.duration)&&a.duration>0)?a.duration:(dh||1), c=a.currentTime||0; fl.style.width=Math.min(100,(c/d)*100)+'%'; tm.textContent=fmt(Math.floor(c))+' / '+fmt(Math.floor(d)); };
-        sc.onclick=function(ev){ var r=sc.getBoundingClientRect(), d=(isFinite(a.duration)&&a.duration>0)?a.duration:dh; if(d>0) a.currentTime=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*d; };
-      });
-    }
-    function loadClips(){
-      fetch('/clips/list?episode_id='+epID).then(function(r){return r.json();}).then(function(d){
-        var clips=(d&&d.clips)||[];
-        var isAdmin=!!(d&&d.is_admin);
-        listEl.innerHTML=clips.length?clips.map(function(c){
-          var delBtn = isAdmin ? '<button type="button" data-del-clip="'+c.id+'" style="background:none;border:0;color:#f87171;cursor:pointer;font-size:12px;padding:0">Eliminar</button>' : '';
-          return '<div style="background:rgba(30,41,59,0.5);border-radius:10px;padding:10px 12px">'+
-            '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><strong>'+esc(c.title)+'</strong><span style="color:#94a3b8">'+fmt(c.start_sec)+' – '+fmt(c.end_sec)+' ('+c.duration_secs+'s)</span></div>'+
-            miniPlayerHTML(c.audio_url, c.duration_secs)+
-            '<div style="display:flex;gap:12px;justify-content:flex-end;margin-top:6px"><a href="/clip/'+c.id+'" style="color:#818cf8;font-size:12px">Abrir</a>'+delBtn+'</div></div>';
-        }).join(''):'<div style="font-size:13px;color:#64748b">Aún no hay clips para este episodio.</div>';
-        bindMiniPlayers(listEl);
-        listEl.querySelectorAll('[data-del-clip]').forEach(function(b){
-          b.onclick=function(){
-            var df=new FormData(); df.append('id', b.getAttribute('data-del-clip'));
-            fetch('/clips/delete',{method:'POST',body:df}).then(loadClips);
-          };
-        });
-      });
-    }
-    if(createBtn) createBtn.onclick=function(){
-      var s=parseT(startEl.value), e=parseT(endEl.value);
-      if(e<=s||(e-s)>90){ statusEl.textContent='La duración debe ser de 1 a 90 segundos.'; return; }
-      createBtn.disabled=true; statusEl.textContent='Generando clip MP3...';
-      var fd=new FormData(); fd.append('episode_id',String(epID)); fd.append('title',(titleEl.value||'').trim()); fd.append('start_sec',String(s)); fd.append('end_sec',String(e));
-      fetch('/clips/create',{method:'POST',body:fd}).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});}).then(function(res){
-        createBtn.disabled=false;
-        if(!res.ok){ statusEl.textContent=(res.j&&res.j.error)||'Error'; return; }
-        titleEl.value=''; statusEl.textContent='¡Clip creado!'; loadClips();
-      }).catch(function(){ createBtn.disabled=false; statusEl.textContent='Error de red'; });
-    };
-    loadClips();
-  })();
-  </script>
-  {{end}}
-
-  {{if .HasVoicemail}}
-  <section id="kp-voicemail" style="margin-top:32px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:22px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
-      <div>
-        <h2 style="margin:0;font-size:18px">Déjame un mensaje de voz</h2>
-        <p style="margin:4px 0 0;font-size:13px;color:#94a3b8">Graba o sube un audio de hasta 3 minutos. Puedes responder a otros mensajes.</p>
-      </div>
-    </div>
-    <form id="kp-vm-form" style="display:grid;gap:10px;margin-bottom:20px">
-      <input type="hidden" name="episode_id" value="{{.Episode.ID}}">
-      <input type="hidden" name="parent_id" id="kp-vm-parent" value="">
-      <div id="kp-vm-reply-chip" style="display:none;font-size:12px;color:#a5b4fc"></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <input type="text" name="author_name" placeholder="Tu nombre" required style="flex:1;min-width:160px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.25);background:#0f172a;color:#f8fafc">
-        <input type="file" name="audio" id="kp-vm-file" accept="audio/*" style="flex:1;min-width:180px;font-size:13px">
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button type="button" id="kp-vm-rec" class="pub-btn" style="padding:8px 14px;font-size:13px">🎙 Grabar audio</button>
-        <button type="button" id="kp-vm-dictate" class="pub-btn" style="padding:8px 14px;font-size:13px">🗣️ Dictar (texto)</button>
-        <span id="kp-vm-timer" style="font-family:monospace;font-size:13px;color:#94a3b8">00:00 / 03:00</span>
-        <button type="submit" class="pub-btn pub-btn-primary" style="margin-left:auto;padding:8px 16px;font-size:13px">Enviar mensaje</button>
-      </div>
-      <textarea id="kp-vm-text" name="transcript_text" rows="2" maxlength="2000" placeholder="Dicta o escribe tu comentario..." style="display:none;width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.25);background:#0f172a;color:#f8fafc;resize:vertical"></textarea>
-      <div id="kp-vm-status" style="font-size:13px;color:#94a3b8"></div>
-    </form>
-    <div id="kp-vm-list" style="display:grid;gap:12px"></div>
-  </section>
-  <script>
-  (function(){
-    var epID = {{.Episode.ID}};
-    var listEl = document.getElementById('kp-vm-list');
-    var form = document.getElementById('kp-vm-form');
-    var statusEl = document.getElementById('kp-vm-status');
-    var parentInp = document.getElementById('kp-vm-parent');
-    var chip = document.getElementById('kp-vm-reply-chip');
-    var recBtn = document.getElementById('kp-vm-rec');
-    var dictateBtn = document.getElementById('kp-vm-dictate');
-    var textEl = document.getElementById('kp-vm-text');
-    var timerEl = document.getElementById('kp-vm-timer');
-    var mediaRec, chunks = [], recBlob = null, recSec = 0, recInt = null;
-    var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var recognition = null, isDictating = false;
-    if (dictateBtn && textEl) {
-      dictateBtn.addEventListener('click', function(){
-        textEl.style.display = 'block';
-        if (!SpeechRec) { textEl.focus(); statusEl.textContent = 'Tu navegador no soporta dictado directo; escribe tu comentario.'; return; }
-        if (isDictating && recognition) { try { recognition.stop(); } catch (e) {} return; }
-        recognition = new SpeechRec();
-        recognition.lang = 'es-ES';
-        recognition.interimResults = true;
-        recognition.continuous = true;
-        var baseText = textEl.value ? (textEl.value.trim() + ' ') : '';
-        recognition.onstart = function(){ isDictating = true; dictateBtn.textContent = '⏹ Detener dictado'; statusEl.textContent = 'Escuchando...'; };
-        recognition.onresult = function(ev){
-          var tr = '';
-          for (var i = 0; i < ev.results.length; i++) tr += ev.results[i][0].transcript;
-          textEl.value = (baseText + tr).trim();
-        };
-        recognition.onerror = function(){ isDictating = false; dictateBtn.textContent = '🗣️ Dictar (texto)'; };
-        recognition.onend = function(){ isDictating = false; dictateBtn.textContent = '🗣️ Dictar (texto)'; statusEl.textContent = ''; };
-        try { recognition.start(); } catch (e) { textEl.focus(); }
-      });
-    }
-
-    function fmt(s){ var m = Math.floor(s/60), r = s%60; return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
-    function esc(s){ var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-
-    function renderNode(m, depth){
-      var pad = depth ? 'margin-left:24px;border-left:2px solid rgba(129,140,248,0.3);padding-left:14px;' : '';
-      var author = (m.author_name && String(m.author_name).trim()) ? String(m.author_name).trim() : 'Oyente';
-      var prefix = depth ? '↳ ' : '';
-      var h = '<div style="'+pad+'background:rgba(30,41,59,0.5);border-radius:12px;padding:12px">';
-      h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>'+prefix+esc(author)+'</strong><span style="font-size:12px;color:#94a3b8">'+fmt(m.duration_secs||0)+'</span></div>';
-      if (m.audio_url) {
-        var dur = parseInt(m.duration_secs||0,10)||0;
-        h += '<div class="kp-go-mp" data-dur="'+dur+'" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2)">'+
-          '<button type="button" class="kp-go-mp-play" style="width:32px;height:32px;border-radius:50%;border:0;background:var(--accent,#ea580c);color:#fff;cursor:pointer;flex-shrink:0;font-size:12px">▶</button>'+
-          '<div class="kp-go-mp-scrub" style="flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,0.25);cursor:pointer;overflow:hidden"><div class="kp-go-mp-fill" style="height:100%;width:0%;background:var(--accent,#ea580c)"></div></div>'+
-          '<span class="kp-go-mp-tm" style="font-family:monospace;font-size:11.5px;color:#94a3b8;white-space:nowrap">00:00 / '+fmt(dur)+'</span>'+
-          '<audio preload="none" src="'+esc(m.audio_url)+'"></audio></div>';
-      }
-      if (m.transcript_text && String(m.transcript_text).trim()) {
-        h += '<blockquote style="margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--accent,#ea580c);background:rgba(15,23,42,0.4);border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.5;color:#cbd5e1">'+esc(String(m.transcript_text).trim())+'</blockquote>';
-      }
-      h += '<button type="button" data-reply="'+m.id+'" data-author="'+esc(author)+'" style="margin-top:6px;background:none;border:0;color:#818cf8;cursor:pointer;font-size:12px;padding:0">Responder</button>';
-      if (m.replies && m.replies.length) {
-        h += '<div style="margin-top:10px;display:grid;gap:8px">' + m.replies.map(function(c){ return renderNode(c, depth+1); }).join('') + '</div>';
-      }
-      return h + '</div>';
-    }
-
-    function load(){
-      fetch('/voicemail/list?episode_id='+epID).then(function(r){ return r.json(); }).then(function(d){
-        var msgs = d.messages || [];
-        listEl.innerHTML = msgs.length ? msgs.map(function(m){ return renderNode(m, 0); }).join('') : '<div style="font-size:13px;color:#64748b">Sé el primero en dejar un mensaje de voz.</div>';
-        listEl.querySelectorAll('.kp-go-mp').forEach(function(box){
-          var a=box.querySelector('audio'), b=box.querySelector('.kp-go-mp-play'), sc=box.querySelector('.kp-go-mp-scrub'), fl=box.querySelector('.kp-go-mp-fill'), tm=box.querySelector('.kp-go-mp-tm'), dh=parseInt(box.getAttribute('data-dur')||'0',10)||0;
-          b.onclick=function(){
-            if(a.paused){
-              if(typeof window.kpPausePlayer==='function') try{window.kpPausePlayer();}catch(e){}
-              document.querySelectorAll('audio, video').forEach(function(el){ if(el!==a&&!el.paused) try{el.pause();}catch(e){} });
-              a.play().catch(function(){});
-            } else a.pause();
-          };
-          a.onplay=function(){ b.textContent='❚❚'; };
-          a.onpause=a.onended=function(){ b.textContent='▶'; };
-          a.ontimeupdate=function(){ var d=(isFinite(a.duration)&&a.duration>0)?a.duration:(dh||1), c=a.currentTime||0; fl.style.width=Math.min(100,(c/d)*100)+'%'; tm.textContent=fmt(Math.floor(c))+' / '+fmt(Math.floor(d)); };
-          sc.onclick=function(ev){ var r=sc.getBoundingClientRect(), d=(isFinite(a.duration)&&a.duration>0)?a.duration:dh; if(d>0) a.currentTime=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*d; };
-        });
-        listEl.querySelectorAll('[data-reply]').forEach(function(b){
-          b.addEventListener('click', function(){
-            parentInp.value = b.getAttribute('data-reply');
-            chip.style.display = 'block';
-            chip.innerHTML = 'Respondiendo a <strong>'+esc(b.getAttribute('data-author'))+'</strong> · <a href="#" id="kp-vm-cancel-reply" style="color:#f87171">Cancelar</a>';
-            document.getElementById('kp-vm-cancel-reply').onclick = function(e){ e.preventDefault(); parentInp.value=''; chip.style.display='none'; };
-            form.scrollIntoView({behavior:'smooth', block:'center'});
-          });
-        });
-      });
-    }
-
-    function pauseAllPlayback(){
-      if (typeof window.kpPausePlayer === 'function') {
-        try { window.kpPausePlayer(); } catch (e) {}
-      }
-      document.querySelectorAll('audio, video').forEach(function(el){
-        try { if (!el.paused) el.pause(); } catch (e) {}
-      });
-    }
-
-    if (recBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      recBtn.addEventListener('click', function(){
-        if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); return; }
-        pauseAllPlayback();
-        navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-          chunks = []; recSec = 0; recBlob = null;
-          mediaRec = new MediaRecorder(stream);
-          mediaRec.ondataavailable = function(e){ if (e.data.size) chunks.push(e.data); };
-          mediaRec.onstop = function(){
-            clearInterval(recInt);
-            stream.getTracks().forEach(function(t){ t.stop(); });
-            recBlob = new Blob(chunks, {type:'audio/webm'});
-            recBtn.textContent = '🎙 Grabar audio';
-            statusEl.textContent = 'Audio grabado ('+fmt(recSec)+'). Pulsa Enviar mensaje.';
-          };
-          pauseAllPlayback();
-          mediaRec.start();
-          recBtn.textContent = '⏹ Detener';
-          recInt = setInterval(function(){
-            recSec++;
-            timerEl.textContent = fmt(recSec)+' / 03:00';
-            if (recSec >= 180) mediaRec.stop();
-          }, 1000);
-        }).catch(function(){ statusEl.textContent = 'No se pudo acceder al micrófono.'; });
-      });
-    }
-
-    if (form) {
-      form.addEventListener('submit', function(e){
-        e.preventDefault();
-        var fd = new FormData(form);
-        if (recBlob) {
-          fd.set('audio', recBlob, 'voicemail.webm');
-          fd.set('duration_secs', String(recSec));
-        }
-        statusEl.textContent = 'Enviando...';
-        fetch('/voicemail/submit', {method:'POST', body:fd}).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); }).then(function(res){
-          if (!res.ok) { statusEl.textContent = res.j.error || 'Error al enviar'; return; }
-          form.reset(); recBlob = null; recSec = 0; parentInp.value = ''; chip.style.display = 'none'; timerEl.textContent = '00:00 / 03:00';
-          statusEl.textContent = '¡Mensaje enviado!';
-          load();
-        });
-      });
-    }
-    load();
-  })();
-  </script>
-  {{end}}
 </div></section>
+
+<script>
+(function() {
+  function activateEpTab(tabName) {
+    document.querySelectorAll('.pub-ep-tab-btn').forEach(function(btn) {
+      var active = btn.getAttribute('data-ep-tab') === tabName;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.pub-ep-tab-panel').forEach(function(panel) {
+      panel.classList.toggle('is-active', panel.getAttribute('data-ep-panel') === tabName);
+    });
+  }
+
+  if (!window.__kpEpTabsDelegated) {
+    window.__kpEpTabsDelegated = true;
+    document.addEventListener('click', function(e) {
+      var tabBtn = e.target.closest('.pub-ep-tab-btn');
+      if (tabBtn) {
+        activateEpTab(tabBtn.getAttribute('data-ep-tab'));
+        return;
+      }
+      var switchLink = e.target.closest('[data-switch-ep-tab]');
+      if (switchLink) {
+        activateEpTab(switchLink.getAttribute('data-switch-ep-tab'));
+      }
+    });
+  }
+
+  if (window.location.hash === '#kp-voicemail') {
+    activateEpTab('community');
+  } else if (window.location.hash === '#kp-transcript') {
+    activateEpTab('transcript');
+  }
+
+  var sideBtn = document.getElementById('kpSidePlayBtn');
+  var sideWave = document.getElementById('kpSideWave');
+  var sideDur = document.getElementById('kpSideDurLabel');
+  var sideBars = sideWave ? Array.from(sideWave.querySelectorAll('.pub-ep-side-wave-bar')) : [];
+  var accentColor = "{{.Podcast.Color}}";
+  var epAudioSrc = sideBtn ? (sideBtn.getAttribute('data-src') || '') : '';
+  var epDurationSecs = {{.Episode.DurationSecs}};
+  var cueItems = Array.from(document.querySelectorAll('#kpTranscriptList .pub-ep-cue-item'));
+
+  function fmtShort(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var sec = s % 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    return m + ':' + String(sec).padStart(2, '0');
+  }
+
+  function syncEpisodeUI(st) {
+    if (!st) return;
+    var sameTrack = typeof window.kpIsSameTrack === 'function' ? window.kpIsSameTrack(epAudioSrc) : false;
+    var isPlayingThis = sameTrack && !st.paused;
+
+    if (sideBtn) {
+      var playIco = sideBtn.querySelector('.kp-side-play-ico');
+      var pauseIco = sideBtn.querySelector('.kp-side-pause-ico');
+      if (playIco && pauseIco) {
+        playIco.style.display = isPlayingThis ? 'none' : 'inline-flex';
+        pauseIco.style.display = isPlayingThis ? 'inline' : 'none';
+      }
+    }
+
+    var totalDur = (sameTrack && st.duration > 0) ? st.duration : epDurationSecs;
+    var curTime = sameTrack ? st.currentTime : 0;
+    var pct = (totalDur > 0) ? Math.max(0, Math.min(1, curTime / totalDur)) : 0;
+
+    if (sideWave && sideBars.length > 0) {
+      var activeCount = Math.round(pct * sideBars.length);
+      sideBars.forEach(function(bar, idx) {
+        bar.style.background = idx < activeCount ? accentColor : '';
+      });
+      sideWave.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+    }
+
+    if (sideDur) {
+      if (sameTrack && curTime > 0) {
+        sideDur.textContent = fmtShort(curTime);
+      } else {
+        sideDur.textContent = sideDur.getAttribute('data-total-dur') || fmtShort(epDurationSecs);
+      }
+    }
+
+    if (cueItems.length > 0 && sameTrack) {
+      var current = null;
+      for (var i = 0; i < cueItems.length; i++) {
+        var t = parseFloat(cueItems[i].getAttribute('data-time') || '0');
+        if (t <= curTime) current = cueItems[i];
+        else break;
+      }
+      cueItems.forEach(function(el) {
+        el.classList.toggle('is-current', el === current);
+      });
+    }
+  }
+
+  if (sideWave && sideBtn) {
+    var waveDragging = false;
+    var seekFromWave = function(clientX) {
+      var r = sideWave.getBoundingClientRect();
+      if (r.width <= 0) return;
+      var ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      var st = typeof window.kpGetPlayerState === 'function' ? window.kpGetPlayerState() : null;
+      var sameTrack = typeof window.kpIsSameTrack === 'function' ? window.kpIsSameTrack(epAudioSrc) : false;
+      var dur = (sameTrack && st && st.duration > 0) ? st.duration : epDurationSecs;
+      if (!sameTrack) sideBtn.click();
+      if (dur > 0 && typeof window.kpSeekPlayer === 'function') {
+        window.kpSeekPlayer(ratio * dur);
+      }
+    };
+    sideWave.addEventListener('pointerdown', function(e) {
+      waveDragging = true;
+      sideWave.setPointerCapture(e.pointerId);
+      seekFromWave(e.clientX);
+    });
+    sideWave.addEventListener('pointermove', function(e) {
+      if (waveDragging) seekFromWave(e.clientX);
+    });
+    sideWave.addEventListener('pointerup', function(e) {
+      waveDragging = false;
+      try { sideWave.releasePointerCapture(e.pointerId); } catch (err) {}
+    });
+    sideWave.addEventListener('pointercancel', function() { waveDragging = false; });
+  }
+
+  window.addEventListener('kp:playerstate', function(e) {
+    syncEpisodeUI(e.detail);
+  });
+  if (typeof window.kpGetPlayerState === 'function') {
+    syncEpisodeUI(window.kpGetPlayerState());
+  }
+})();
+
+function kpGoShareEpisode(btn) {
+  var url = window.location.href;
+  var title = btn.getAttribute('data-title') || document.title;
+  var label = btn.querySelector('.pub-ep-share-label');
+  if (navigator.share) {
+    navigator.share({ title: title, url: url }).catch(function(){});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(function() {
+      if (label) {
+        var orig = label.textContent;
+        label.textContent = '¡Enlace copiado!';
+        setTimeout(function() { label.textContent = orig; }, 2000);
+      }
+    }).catch(function(){});
+  }
+}
+</script>
 {{template "pub_bottom" .}}
