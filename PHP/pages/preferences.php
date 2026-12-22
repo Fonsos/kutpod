@@ -67,6 +67,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'ffmpeg
   header('Location: /admin/preferences#ffmpeg'); exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'whisper_episodes') {
+  $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $set->execute(['transcript_episodes_enabled', !empty($_POST['transcript_episodes_enabled']) ? '1' : '0']);
+  setcookie('kp_flash', 'Preferencia de transcripción de episodios guardada', time() + 30, '/');
+  header('Location: /admin/preferences#ffmpeg'); exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'security_ip') {
   $rawIps = trim((string)($_POST['admin_ip_allowlist'] ?? ''));
   if ($rawIps !== '' && !kp_ip_in_allowlist(kp_client_ip(), $rawIps)) {
@@ -448,6 +455,24 @@ $inst = kp_instance();
         </label>
       </label>
       <button type="submit" class="btn btn-sm" <?= $has_ffmpeg ? '' : 'disabled' ?>><?= __('save_changes', 'Guardar cambios') ?></button>
+    </form>
+
+    <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
+
+    <form method="post">
+      <?= kp_csrf_field() ?>
+      <input type="hidden" name="_form" value="whisper_episodes">
+      <label class="toggle-row" style="margin-bottom:10px">
+        <span>
+          <strong>Transcripción automática de episodios (Whisper)</strong><br>
+          <span class="help">Activa o desactiva de forma independiente la transcripción automática de episodios con Whisper (configurable luego por cada podcast, sin depender del plugin Voicemail).</span>
+        </span>
+        <label class="toggle">
+          <input type="checkbox" name="transcript_episodes_enabled" value="1" <?= kp_setting('transcript_episodes_enabled', '1') === '1' ? 'checked' : '' ?>>
+          <span class="toggle-track"></span>
+        </label>
+      </label>
+      <button type="submit" class="btn btn-sm"><?= __('save_changes', 'Guardar cambios') ?></button>
     </form>
   </div>
 

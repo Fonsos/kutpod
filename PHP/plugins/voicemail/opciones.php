@@ -17,10 +17,8 @@ vm_ensure_schema($pdo);
 $notice = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['vm_action'] ?? '') === 'save_prefs') {
     $vmTr = !empty($_POST['transcript_voicemail_enabled']) ? '1' : '0';
-    $epTr = !empty($_POST['transcript_episodes_enabled']) ? '1' : '0';
     $setStmt = $pdo->prepare("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = datetime('now')");
     $setStmt->execute(['transcript_voicemail_enabled', $vmTr]);
-    $setStmt->execute(['transcript_episodes_enabled', $epTr]);
     $notice = 'Preferencias de transcripción guardadas.';
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['vm_action'] ?? '') === 'delete') {
@@ -34,23 +32,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['vm_action'] ?? '')
 require_once dirname(__DIR__, 2) . '/includes/transcript.php';
 kp_transcript_ensure_schema($pdo);
 $vmTrEnabled = kp_transcript_setting($pdo, 'transcript_voicemail_enabled', '1') === '1';
-$epTrEnabled = kp_transcript_setting($pdo, 'transcript_episodes_enabled', '1') === '1';
 
 $rows = $pdo->query('SELECT id, episode_id, parent_id, author_name, audio_url, duration_secs, created_at FROM voicemail_messages ORDER BY episode_id DESC, id ASC')->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <div class="card" style="padding:20px;margin-bottom:16px">
   <h3 style="margin-top:0">Transcripción automática (Whisper)</h3>
-  <p style="color:#94a3b8;font-size:13px;margin-top:4px">Activa o desactiva la transcripción automática con Whisper. Si activas los episodios, cada podcast tendrá su propia opción para habilitar o deshabilitar la transcripción.</p>
+  <p style="color:#94a3b8;font-size:13px;margin-top:4px">Activa o desactiva la transcripción automática con Whisper para las notas de voz de los oyentes. (La transcripción de episodios se configura en Preferencias).</p>
   <form method="POST" style="display:flex;flex-direction:column;gap:10px">
     <?php if (function_exists('kp_csrf_field')) echo kp_csrf_field(); ?>
     <input type="hidden" name="vm_action" value="save_prefs">
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
       <input type="checkbox" name="transcript_voicemail_enabled" value="1" <?= $vmTrEnabled ? 'checked' : '' ?>>
       <span>Transcribir notas de voz (Voicemail)</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-      <input type="checkbox" name="transcript_episodes_enabled" value="1" <?= $epTrEnabled ? 'checked' : '' ?>>
-      <span>Transcribir episodios de podcasts (configurable por podcast)</span>
     </label>
     <div>
       <button type="submit" class="btn btn-primary" style="padding:7px 14px;border-radius:6px;cursor:pointer">Guardar preferencias</button>
