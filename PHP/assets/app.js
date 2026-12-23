@@ -284,4 +284,76 @@
     });
   });
 
+  // Pestañas adaptativas + Drop List móvil + barra de cambios sin guardar
+  document.querySelectorAll('.kp-pref-shell[data-auto-tabs="1"]').forEach((shell) => {
+    const tabs = Array.from(shell.querySelectorAll('.kp-pref-tab'));
+    const panels = Array.from(shell.querySelectorAll('.kp-pref-panel'));
+    const select = shell.querySelector('.kp-pref-select');
+    const bar = shell.querySelector('.kp-unsaved-bar');
+    const discardBtn = shell.querySelector('[data-kp-discard]');
+    const form = shell.closest('form') || shell.querySelector('form');
+    if (!tabs.length || !panels.length) return;
+
+    function activateTab(id, scrollTab) {
+      const target = panels.find((p) => p.dataset.panel === id) || panels[0];
+      if (!target) return;
+      const activeId = target.dataset.panel;
+      tabs.forEach((t) => {
+        const isAct = t.dataset.tab === activeId;
+        t.classList.toggle('active', isAct);
+        t.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        if (isAct && scrollTab) {
+          t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+      panels.forEach((p) => p.classList.toggle('active', p.dataset.panel === activeId));
+      if (select && select.value !== activeId) select.value = activeId;
+      if (window.location.hash !== '#' + activeId) {
+        history.replaceState(null, '', '#' + activeId);
+      }
+    }
+
+    tabs.forEach((t) => {
+      t.addEventListener('click', (e) => {
+        e.preventDefault();
+        activateTab(t.dataset.tab, true);
+      });
+    });
+
+    if (select) {
+      select.addEventListener('change', () => activateTab(select.value, false));
+    }
+
+    window.addEventListener('hashchange', () => {
+      const h = window.location.hash.replace('#', '');
+      if (h && panels.some((p) => p.dataset.panel === h)) activateTab(h, true);
+    });
+
+    if (form) {
+      form.addEventListener('invalid', (e) => {
+        const panel = e.target && e.target.closest ? e.target.closest('.kp-pref-panel') : null;
+        if (panel && !panel.classList.contains('active')) {
+          activateTab(panel.dataset.panel, true);
+        }
+      }, true);
+
+      if (bar) {
+        const markDirty = () => bar.classList.add('visible');
+        form.addEventListener('input', markDirty);
+        form.addEventListener('change', markDirty);
+        if (discardBtn) {
+          discardBtn.addEventListener('click', () => {
+            form.reset();
+            bar.classList.remove('visible');
+          });
+        }
+      }
+    }
+
+    const initial = window.location.hash.replace('#', '');
+    if (initial && panels.some((p) => p.dataset.panel === initial)) {
+      activateTab(initial, false);
+    }
+  });
+
 })();

@@ -248,13 +248,44 @@ $title = $crumbLeaf;
       <h1 class="page-title"><?= $mode === 'create' ? __('pod_new_show', 'Nuevo podcast') : __('pod_edit_show', 'Editar podcast') ?></h1>
       <p class="page-sub"><?= $mode === 'create' ? __('pod_new_sub', 'Configura tu nuevo show en 8 secciones.') : __('pod_edit_sub', 'Edita la configuración del podcast.') ?></p>
     </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" type="submit" name="status" value="published"><?= icon('check',13) ?> <?= __('save', 'Guardar') ?></button>
+      <button class="btn" type="submit" name="status" value="draft" formnovalidate><?= icon('file',13) ?> <?= __('ep_draft_btn', 'Guardar borrador') ?></button>
+      <?php if ($mode === 'edit' && $p): ?>
+        <a class="btn" href="/@<?= e($p['slug'] ?? $p['id']) ?>" target="_blank" rel="noopener"><?= icon('externalLink',13) ?> <?= __('pod_go_to_podcast', 'Ir al Podcast') ?></a>
+      <?php endif; ?>
+      <a class="btn" href="/admin/podcasts"><?= __('cancel', 'Cancelar') ?></a>
+      <?php if ($mode === 'edit'): ?>
+        <button class="btn btn-danger" style="color:var(--red,#ef4444);border:1px solid var(--red,#ef4444)" type="submit" name="action" value="delete" formnovalidate onclick="return confirm('<?= e(__('pod_confirm_delete', '¿Estás seguro de que quieres eliminar este podcast y TODOS sus episodios?')) ?>')"><?= icon('x',13) ?> <?= __('delete', 'Eliminar') ?></button>
+      <?php endif; ?>
+    </div>
   </div>
 
-  <div class="grid-12" style="gap:24px">
-    <div class="span-9 col" style="gap:24px">
+  <?php
+    $podIcons = ['s1-1'=>'mic','s1-2'=>'grid','s1-3'=>'users','s1-9'=>'users','s1-6'=>'chart','s1-7'=>'mapPin','s1-8'=>'settings'];
+    $firstPodSec = array_key_first($sections);
+  ?>
+  <div class="kp-pref-shell" data-auto-tabs="1">
+    <div class="kp-pref-tabs-wrap">
+      <nav class="kp-pref-tabs" role="tablist">
+        <?php foreach ($sections as $anchor => $label):
+          $cleanLbl = html_entity_decode((string)$label, ENT_QUOTES, 'UTF-8');
+          $ico = $podIcons[$anchor] ?? 'settings';
+        ?>
+          <a href="#<?= e($anchor) ?>" class="kp-pref-tab <?= $anchor === $firstPodSec ? 'active' : '' ?>" data-tab="<?= e($anchor) ?>" role="tab"><?= icon($ico, 14) ?> <span><?= e($cleanLbl) ?></span></a>
+        <?php endforeach; ?>
+      </nav>
+      <div class="kp-pref-select-wrap">
+        <select class="select kp-pref-select" aria-label="<?= __('pod_sections', 'Secciones') ?>">
+          <?php foreach ($sections as $anchor => $label): ?>
+            <option value="<?= e($anchor) ?>"><?= e(html_entity_decode((string)$label, ENT_QUOTES, 'UTF-8')) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </div>
 
       <!-- 1.1 Identidad -->
-      <section id="s1-1" class="card card-lg">
+      <section id="s1-1" class="card card-lg kp-pref-panel active" data-panel="s1-1">
         <header class="section-head"><h2>Identidad del Podcast</h2></header>
         <div class="row" style="gap:24px;align-items:flex-start;flex-wrap:wrap">
           <div class="cover-upload-container" style="flex:0 0 200px">
@@ -299,7 +330,7 @@ $title = $crumbLeaf;
       </section>
 
       <!-- 1.2 Clasificación -->
-      <section id="s1-2" class="card card-lg">
+      <section id="s1-2" class="card card-lg kp-pref-panel" data-panel="s1-2">
         <header class="section-head"><h2>Clasificación</h2></header>
         <div class="field-row">
           <div class="field"><label class="label">Idioma <span class="req">*</span></label>
@@ -360,7 +391,7 @@ $title = $crumbLeaf;
       </section>
 
       <!-- 1.3 Autor & Licencia -->
-      <section id="s1-3" class="card card-lg">
+      <section id="s1-3" class="card card-lg kp-pref-panel" data-panel="s1-3">
         <header class="section-head"><h2><?= __('pod_author_license_title', 'Autor & Licencia') ?></h2></header>
         <div class="field-row">
           <div class="field"><label class="label"><?= __('pod_author_name', 'Nombre del autor') ?></label><input class="input" id="podcast_author" name="author" value="<?= e($p['author'] ?? kp_setting('owner_name', '')) ?>"></div>
@@ -423,7 +454,7 @@ $title = $crumbLeaf;
 
 
       <!-- 1.9 Equipo -->
-      <section id="s1-9" class="card card-lg">
+      <section id="s1-9" class="card card-lg kp-pref-panel" data-panel="s1-9">
         <header class="section-head"><h2><?= __('pod_team_permissions', 'Equipo y Permisos') ?></h2></header>
         <?php if (empty($team_users)): ?>
           <div class="help" style="margin-top:14px"><?= __('pod_no_team_users', 'No hay usuarios con el rol de Editor o Autor en la plataforma.') ?></div>
@@ -454,7 +485,7 @@ $title = $crumbLeaf;
       </section>
 
       <!-- 1.6 OP3 -->
-      <section id="s1-6" class="card card-lg">
+      <section id="s1-6" class="card card-lg kp-pref-panel" data-panel="s1-6">
         <header class="section-head"><h2><?= __('pod_op3_stats_title', 'Estadísticas · OP3') ?></h2></header>
         <label class="toggle-row"><span><strong><?= __('pod_op3_audit', 'Auditoría con OP3') ?></strong><br><span class="help"><?= __('pod_op3_help', 'Antepone el prefijo <code>op3.dev/e/</code> a las URLs de audio del feed para auditar descargas.') ?></span></span><label class="toggle"><input type="checkbox" name="op3" <?= (is_array($p) ? ($p['op3'] ?? 1) : 1) ? 'checked' : '' ?>><span class="toggle-track"></span></label></label>
         <div class="field" style="margin-top:14px">
@@ -477,7 +508,7 @@ $title = $crumbLeaf;
       </section>
 
       <!-- 1.7 Ubicación -->
-      <section id="s1-7" class="card card-lg">
+      <section id="s1-7" class="card card-lg kp-pref-panel" data-panel="s1-7">
         <header class="section-head">
           <h2><?= __('pod_location_title', 'Ubicación') ?></h2>
         </header>
@@ -520,7 +551,7 @@ $title = $crumbLeaf;
       </section>
 
       <!-- 1.8 Avanzados -->
-      <section id="s1-8" class="card card-lg">
+      <section id="s1-8" class="card card-lg kp-pref-panel" data-panel="s1-8">
         <header class="section-head"><h2><?= __('pod_advanced_title', 'Parámetros avanzados') ?></h2></header>
 
         <div class="field" style="margin-top:14px"><label class="label">Custom tags (RSS XML)</label><textarea class="textarea" name="custom_tags" rows="4" placeholder="&lt;itunes:keywords&gt;...&lt;/itunes:keywords&gt;" style="font-family:ui-monospace,monospace;font-size:12.5px"><?= e($p['custom_tags'] ?? '') ?></textarea></div>
@@ -538,26 +569,13 @@ $title = $crumbLeaf;
         </div>
       </section>
 
-    </div>
-    
-    <aside class="span-3 form-toc" style="position:sticky; top:90px; align-self:start">
-      <?php foreach ($sections as $anchor => $label): ?>
-        <a href="#<?= $anchor ?>" class="form-toc-item"><?= e(html_entity_decode((string)$label, ENT_QUOTES, 'UTF-8')) ?></a>
-      <?php endforeach; ?>
-      
-      <div style="margin-top:32px;display:flex;flex-direction:column;gap:10px">
-        <button class="btn btn-primary" type="submit" name="status" value="published" style="width:100%;justify-content:center;padding:10px"><?= icon('check',13) ?> <?= __('save', 'Guardar') ?></button>
-        <button class="btn" type="submit" name="status" value="draft" formnovalidate style="width:100%;justify-content:center"><?= icon('file',13) ?> <?= __('ep_draft_btn', 'Guardar borrador') ?></button>
-        <?php if ($mode === 'edit' && $p): ?>
-          <a class="btn" href="/@<?= e($p['slug'] ?? $p['id']) ?>" target="_blank" rel="noopener" style="width:100%;justify-content:center"><?= icon('externalLink',13) ?> <?= __('pod_go_to_podcast', 'Ir al Podcast') ?></a>
-        <?php endif; ?>
-        <a class="btn" href="/admin/podcasts" style="width:100%;justify-content:center"><?= __('cancel', 'Cancelar') ?></a>
-        <?php if ($mode === 'edit'): ?>
-          <button class="btn btn-danger" style="color:var(--red,#ef4444);border:1px solid var(--red,#ef4444);width:100%;justify-content:center" type="submit" name="action" value="delete" formnovalidate onclick="return confirm('<?= e(__('pod_confirm_delete', '¿Estás seguro de que quieres eliminar este podcast y TODOS sus episodios?')) ?>')"><?= icon('x',13) ?> <?= __('delete', 'Eliminar') ?></button>
-        <?php endif; ?>
+    <div class="kp-unsaved-bar" role="status" aria-live="polite">
+      <span class="kp-unsaved-text"><?= __('pref_unsaved_changes', 'Tienes cambios sin guardar') ?></span>
+      <div class="kp-unsaved-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-kp-discard><?= __('pref_discard', 'Descartar') ?></button>
+        <button type="submit" name="status" value="published" class="btn btn-primary btn-sm"><?= __('save', 'Guardar') ?></button>
       </div>
-    </aside>
-
+    </div>
   </div>
 </form>
 
