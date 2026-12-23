@@ -313,9 +313,78 @@ input, textarea, select { font-family: inherit; color: inherit; }
   }
 }
 
+.mobile-admin-bar,
+.mobile-nav-close,
+.sidebar-backdrop {
+  display: none;
+}
+
 @media (max-width: 920px) {
   .sidebar-toggle {
     display: none !important;
+  }
+  .mobile-admin-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 120;
+  }
+  .mobile-admin-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mobile-nav-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 290;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  body.mobile-nav-open .sidebar-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body.mobile-nav-open {
+    overflow: hidden;
   }
 }
 
@@ -1301,25 +1370,21 @@ input, textarea, select { font-family: inherit; color: inherit; }
 @media (max-width: 920px) {
   .app { display: flex; flex-direction: column; min-height: 100vh; }
   .sidebar { 
-    position: sticky; top: 0; z-index: 100;
-    height: auto; padding: 12px;
-    flex-direction: row; align-items: center; justify-content: flex-start;
-    border-right: none; border-bottom: 1px solid var(--border);
-    overflow-x: auto; gap: 12px;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 300;
+    width: 272px; max-width: 85vw; height: 100vh;
+    padding: 16px 14px;
+    flex-direction: column; align-items: stretch; justify-content: flex-start;
+    border-right: 1px solid var(--border); border-bottom: none;
+    overflow-y: auto; gap: 14px;
+    transform: translateX(-100%);
+    transition: transform 0.22s cubic-bezier(.4,0,.2,1);
   }
-  .sidebar::-webkit-scrollbar { display: none; }
+  body.mobile-nav-open .sidebar {
+    transform: translateX(0);
+    box-shadow: 18px 0 48px rgba(0, 0, 0, 0.45);
+  }
   
-  .brand { border-bottom: none; padding: 0; padding-right: 12px; border-right: 1px solid var(--border); flex-shrink: 0; }
-  .brand-name, .brand-sub { display: none; }
-  
-  .nav-section { flex-direction: row; padding: 0; gap: 6px; flex-shrink: 0; }
-  .nav-label { display: none; }
-  .nav-item { width: auto; white-space: nowrap; padding: 8px 14px; flex-shrink: 0; border-radius: 99px; }
-  
-  .sidebar-footer { margin-left: auto; margin-top: 0; padding: 0; border: none; background: transparent; flex-shrink: 0; }
-  .sidebar-footer > div { display: none; }
-  
-  .main { padding: 20px 16px 60px; }
+  .main { padding: 16px 16px 60px; }
   .topbar { flex-wrap: wrap; margin-bottom: 20px; }
   .search { width: 100%; margin: 0; }
   .search:focus-within { width: 100%; }
@@ -2288,6 +2353,14 @@ textarea.block-input { resize: vertical; line-height: 1.5; }
 }
 .kp-pref-tabs::-webkit-scrollbar { display: none; }
 
+.kp-pref-select-wrap {
+  display: none;
+}
+.kp-pref-select {
+  width: 100%;
+  font-weight: 600;
+}
+
 .kp-pref-tab {
   display: inline-flex;
   align-items: center;
@@ -2398,6 +2471,14 @@ textarea.block-input { resize: vertical; line-height: 1.5; }
   .kp-pref-tabs-wrap {
     position: relative;
     top: auto;
+    border-bottom: none;
+    padding: 0;
+  }
+  .kp-pref-tabs {
+    display: none;
+  }
+  .kp-pref-select-wrap {
+    display: block;
   }
   .kp-pref-grid-2 {
     grid-template-columns: 1fr;

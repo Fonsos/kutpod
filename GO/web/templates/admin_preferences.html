@@ -14,6 +14,13 @@
       <a href="#correo" class="kp-pref-tab" data-tab="correo" role="tab">Correo SMTP y Alertas<span class="kp-tab-dot"></span></a>
       <a href="#whisper" class="kp-pref-tab" data-tab="whisper" role="tab">Transcripción (Whisper)<span class="kp-tab-dot"></span></a>
     </nav>
+    <div class="kp-pref-select-wrap">
+      <select id="kp-pref-select" class="select kp-pref-select" aria-label="Preferencias">
+        <option value="apariencia">Instancia y Apariencia</option>
+        <option value="correo">Correo SMTP y Alertas</option>
+        <option value="whisper">Transcripción (Whisper)</option>
+      </select>
+    </div>
   </div>
 
   <div class="card kp-pref-panel active" data-panel="apariencia">
@@ -139,6 +146,7 @@
   const form = document.getElementById('kp-go-pref-form');
   const tabs = Array.from(document.querySelectorAll('.kp-pref-tab'));
   const panels = Array.from(document.querySelectorAll('.kp-pref-panel'));
+  const prefSelect = document.getElementById('kp-pref-select');
   const bar = document.getElementById('kp-unsaved-bar');
   const discardBtn = document.getElementById('kp-unsaved-discard');
 
@@ -152,6 +160,7 @@
       if (isAct && scrollTab) t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     });
     panels.forEach(p => p.classList.toggle('active', p.dataset.panel === activeId));
+    if (prefSelect && prefSelect.value !== activeId) prefSelect.value = activeId;
     if (window.location.hash !== '#' + activeId) history.replaceState(null, '', '#' + activeId);
   }
 
@@ -159,6 +168,10 @@
     e.preventDefault();
     activateTab(this.dataset.tab, true);
   }));
+
+  prefSelect?.addEventListener('change', function() {
+    activateTab(this.value, false);
+  });
 
   window.addEventListener('hashchange', function() {
     const h = window.location.hash.replace('#', '');

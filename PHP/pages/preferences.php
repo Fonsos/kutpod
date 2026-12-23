@@ -179,6 +179,20 @@ $inst = kp_instance();
       <a href="#migracion" class="kp-pref-tab" data-tab="migracion" role="tab"><?= icon('arrowRight', 14) ?> <span><?= __('pref_migr_header', 'Migración URL') ?></span></a>
       <a href="#seguridad" class="kp-pref-tab" data-tab="seguridad" role="tab"><?= icon('shield', 14) ?> <span><?= __('pref_tab_security', 'Seguridad') ?></span><span class="kp-tab-dot"></span></a>
     </nav>
+    <div class="kp-pref-select-wrap">
+      <select id="kp-pref-select" class="select kp-pref-select" aria-label="<?= __('nav_preferences') ?>">
+        <option value="apariencia"><?= __('pref_tab_appearance', 'Apariencia') ?></option>
+        <option value="instancia"><?= __('pref_tab_instance', 'Instancia') ?></option>
+        <option value="correo"><?= __('pref_smtp_header', 'Correo Electrónico') ?></option>
+        <option value="api"><?= __('nav_api', 'API') ?></option>
+        <option value="update-token"><?= __('nav_update', 'Actualizaciones') ?></option>
+        <option value="ffmpeg"><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></option>
+        <option value="op3">OP3 (<?= __('nav_analytics', 'Métricas') ?>)</option>
+        <option value="mantenimiento"><?= __('pref_maint_header', 'Mantenimiento') ?></option>
+        <option value="migracion"><?= __('pref_migr_header', 'Migración URL') ?></option>
+        <option value="seguridad"><?= __('pref_tab_security', 'Seguridad') ?></option>
+      </select>
+    </div>
   </div>
 
   <form id="apariencia" class="card kp-pref-panel active" data-panel="apariencia" data-track-dirty="1" method="POST">
@@ -719,6 +733,7 @@ function kpRewriteBaseUrl(dry){
 (function() {
   const tabs = Array.from(document.querySelectorAll('.kp-pref-tab'));
   const panels = Array.from(document.querySelectorAll('.kp-pref-panel'));
+  const prefSelect = document.getElementById('kp-pref-select');
   const bar = document.getElementById('kp-unsaved-bar');
   const saveBtn = document.getElementById('kp-unsaved-save');
   const discardBtn = document.getElementById('kp-unsaved-discard');
@@ -740,6 +755,9 @@ function kpRewriteBaseUrl(dry){
     panels.forEach(p => {
       p.classList.toggle('active', p.dataset.panel === activeId);
     });
+    if (prefSelect && prefSelect.value !== activeId) {
+      prefSelect.value = activeId;
+    }
     if (window.location.hash !== '#' + activeId) {
       history.replaceState(null, '', '#' + activeId);
     }
@@ -759,6 +777,10 @@ function kpRewriteBaseUrl(dry){
       e.preventDefault();
       activateTab(this.dataset.tab, true);
     });
+  });
+
+  prefSelect?.addEventListener('change', function() {
+    activateTab(this.value, false);
   });
 
   window.addEventListener('hashchange', function() {
