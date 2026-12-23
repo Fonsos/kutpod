@@ -119,14 +119,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'smtp')
   }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'update_token') {
-  $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
-  $token = trim($_POST['update_github_token'] ?? '');
-  $set->execute(['update_github_token', $token]);
-  setcookie('kp_flash', $token ? 'Token de GitHub guardado' : 'Token de GitHub eliminado', time() + 30, '/');
-  header('Location: /admin/preferences#update-token'); exit;
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'cache_settings') {
   $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
   $enable = !empty($_POST['enable_cache']) ? '1' : '0';
@@ -172,7 +164,6 @@ $inst = kp_instance();
       <a href="#instancia" class="kp-pref-tab" data-tab="instancia" role="tab"><?= icon('globe', 14) ?> <span><?= __('pref_tab_instance', 'Instancia') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#correo" class="kp-pref-tab" data-tab="correo" role="tab"><?= icon('inbox', 14) ?> <span><?= __('pref_smtp_header', 'Correo Electrónico') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#api" class="kp-pref-tab" data-tab="api" role="tab"><?= icon('share', 14) ?> <span><?= __('nav_api', 'API') ?></span></a>
-      <a href="#update-token" class="kp-pref-tab" data-tab="update-token" role="tab"><?= icon('refreshCw', 14) ?> <span><?= __('nav_update', 'Actualizaciones') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#ffmpeg" class="kp-pref-tab" data-tab="ffmpeg" role="tab"><?= icon('cpu', 14) ?> <span><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#op3" class="kp-pref-tab" data-tab="op3" role="tab"><?= icon('chart', 14) ?> <span>OP3 (<?= __('nav_analytics', 'Métricas') ?>)</span></a>
       <a href="#mantenimiento" class="kp-pref-tab" data-tab="mantenimiento" role="tab"><?= icon('archive', 14) ?> <span><?= __('pref_maint_header', 'Mantenimiento') ?></span><span class="kp-tab-dot"></span></a>
@@ -185,7 +176,6 @@ $inst = kp_instance();
         <option value="instancia"><?= __('pref_tab_instance', 'Instancia') ?></option>
         <option value="correo"><?= __('pref_smtp_header', 'Correo Electrónico') ?></option>
         <option value="api"><?= __('nav_api', 'API') ?></option>
-        <option value="update-token"><?= __('nav_update', 'Actualizaciones') ?></option>
         <option value="ffmpeg"><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></option>
         <option value="op3">OP3 (<?= __('nav_analytics', 'Métricas') ?>)</option>
         <option value="mantenimiento"><?= __('pref_maint_header', 'Mantenimiento') ?></option>
@@ -419,21 +409,6 @@ $inst = kp_instance();
       </div>
     </div>
   </div>
-
-  <form class="card kp-pref-panel" data-panel="update-token" data-track-dirty="1" method="POST" id="update-token">
-    <?= kp_csrf_field() ?>
-    <input type="hidden" name="_form" value="update_token">
-    <div class="card-title" style="margin-bottom:14px"><?= icon('refreshCw',16) ?> <?= __('pref_updates_header', 'Actualizaciones (GitHub · Opcional para desarrollo)') ?></div>
-    <div style="font-size:12.5px;color:var(--text-3);margin-bottom:12px"><?= __('pref_updates_desc') ?></div>
-    <div class="field">
-      <div class="label"><?= __('pref_updates_pat_label') ?> <span style="font-weight:normal;color:var(--text-3);font-size:11px"><?= __('pref_updates_pat_help') ?></span></div>
-      <input class="input" name="update_github_token" value="<?= e(kp_setting('update_github_token', '')) ?>" placeholder="github_pat_xxxxxxxxxxxxxxxxx" style="font-family:ui-monospace,monospace">
-    </div>
-    <div class="row" style="gap:10px;margin-top:14px">
-      <button class="btn btn-primary" type="submit"><?= __('pref_updates_save_token', 'Guardar token') ?></button>
-      <a class="btn" href="/admin/update"><?= icon('search',13) ?> <?= __('pref_updates_go_btn', 'Ir a Actualizaciones') ?></a>
-    </div>
-  </form>
 
   <div id="ffmpeg" class="card kp-pref-panel" data-panel="ffmpeg">
     <div class="card-head">

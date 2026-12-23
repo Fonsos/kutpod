@@ -5,7 +5,17 @@
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/updater.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../version.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'update_token') {
+  kp_require_role('owner', 'admin');
+  $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $token = trim($_POST['update_github_token'] ?? '');
+  $set->execute(['update_github_token', $token]);
+  setcookie('kp_flash', $token ? 'Token de GitHub guardado' : 'Token de GitHub eliminado', time() + 30, '/');
+  header('Location: /admin/update#update-token'); exit;
+}
 
 $hasToken = !empty(kp_setting('update_github_token', ''));
 $rollbackVersion = kp_setting('update_rollback_version', '');
@@ -45,7 +55,7 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
   <?= stat_card(__('upd_installed_version', 'Versión instalada'), 'v' . KUTPOD_VERSION, '', ['sub' => __('upd_current_compilation', 'Compilación actual')]) ?>
   <?= stat_card(__('upd_channel', 'Canal'), $hasToken ? __('upd_channel_github', 'GitHub Directo') : __('upd_channel_cloud', 'KutStudio Cloud'), '',
        $hasToken
-         ? ['sub' => __('upd_sub_token_active', 'Token de desarrollo activo'), 'foot' => '<div style="margin-top:8px"><a href="/admin/preferences#update-token" style="color:var(--accent);font-size:12px">' . __('nav_preferences') . ' →</a></div>']
+         ? ['sub' => __('upd_sub_token_active', 'Token de desarrollo activo'), 'foot' => '<div style="margin-top:8px"><a href="#update-token" style="color:var(--accent);font-size:12px">' . __('pref_updates_pat_label', 'Token GitHub') . ' ↓</a></div>']
          : ['sub' => __('upd_sub_transparent', 'Actualización transparente'), 'foot' => '<div style="margin-top:8px;font-size:11px;color:var(--text-3)">' . __('upd_foot_auto', 'Automático') . '</div>']) ?>
   <?= stat_card(__('upd_rollback', 'Rollback'), $hasRollback ? 'v' . $rollbackVersion : __('upd_not_available', 'No disponible'), '',
        ['sub' => $hasRollback ? __('upd_sub_saved_prev', 'Versión anterior guardada') : __('upd_sub_created_before', 'Se crea antes de cada update')]) ?>
@@ -244,6 +254,21 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
     </div>
   <?php endif; ?>
 </div>
+
+<!-- Token de GitHub (opcional para desarrollo) -->
+<form class="card card-lg" style="padding:24px;margin-top:24px" method="POST" id="update-token">
+  <?= kp_csrf_field() ?>
+  <input type="hidden" name="_form" value="update_token">
+  <div class="card-title" style="margin-bottom:8px"><?= icon('lock',16) ?> <?= __('pref_updates_header', 'Actualizaciones (GitHub · Opcional para desarrollo)') ?></div>
+  <div style="font-size:12.5px;color:var(--text-3);margin-bottom:14px"><?= __('pref_updates_desc') ?></div>
+  <div class="field">
+    <div class="label"><?= __('pref_updates_pat_label') ?> <span style="font-weight:normal;color:var(--text-3);font-size:11px"><?= __('pref_updates_pat_help') ?></span></div>
+    <input class="input" name="update_github_token" value="<?= e(kp_setting('update_github_token', '')) ?>" placeholder="github_pat_xxxxxxxxxxxxxxxxx" style="font-family:ui-monospace,monospace">
+  </div>
+  <div class="row" style="gap:10px;margin-top:14px">
+    <button class="btn btn-primary" type="submit"><?= __('pref_updates_save_token', 'Guardar token') ?></button>
+  </div>
+</form>
 
 <script>
 let _updateData = <?= $hasAvailableUpdate ? json_encode($kp_update_cache) : 'null' ?>;
