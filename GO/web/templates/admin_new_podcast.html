@@ -2,14 +2,16 @@
 <div class="card" style="padding:24px;max-width:680px">
   <h3 style="margin:0 0 16px">Nuevo podcast</h3>
   <form method="post">
-    <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" required></div>
-    <div style="margin-bottom:12px"><label>Slug (opcional)</label><input class="input" type="text" name="slug"></div>
-    <div style="margin-bottom:12px"><label>Autor</label><input class="input" type="text" name="author"></div>
-    <div style="margin-bottom:12px"><label>Email del propietario</label><input class="input" type="email" name="owner_email"></div>
-    <div style="margin-bottom:12px"><label>Idioma</label><input class="input" type="text" name="language" value="es"></div>
-    <div style="margin-bottom:12px"><label>Categoría iTunes</label><input class="input" type="text" name="category" value="Technology"></div>
-    <div style="margin-bottom:16px"><label>Descripción</label><textarea class="input" name="description" rows="4"></textarea></div>
-    <button class="btn btn-accent" type="submit">Crear podcast</button>
+    <div class="kp-pref-grid-2" style="margin-bottom:14px">
+      <div class="field"><div class="label">Título</div><input class="input" type="text" name="title" required></div>
+      <div class="field"><div class="label">Slug (opcional)</div><input class="input" type="text" name="slug"></div>
+      <div class="field"><div class="label">Autor</div><input class="input" type="text" name="author"></div>
+      <div class="field"><div class="label">Email del propietario</div><input class="input" type="email" name="owner_email"></div>
+      <div class="field"><div class="label">Idioma</div><input class="input" type="text" name="language" value="es"></div>
+      <div class="field"><div class="label">Categoría iTunes</div><input class="input" type="text" name="category" value="Technology"></div>
+      <div class="field kp-pref-full"><div class="label">Descripción</div><textarea class="input" name="description" rows="4"></textarea></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Crear podcast</button>
   </form>
 </div>
 {{template "kp_admin_bottom" .}}

@@ -3,7 +3,7 @@
   <h3 style="margin:0 0 16px">Editar episodio</h3>
   <form method="post">
     <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" value="{{.Episode.Title}}" required></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+    <div class="field-row-3" style="margin-bottom:12px">
       <div><label>Temporada</label><input class="input" type="number" name="season" value="{{.Episode.Season}}"></div>
       <div><label>Episodio #</label><input class="input" type="number" name="number" value="{{.Episode.Number}}"></div>
       <div>

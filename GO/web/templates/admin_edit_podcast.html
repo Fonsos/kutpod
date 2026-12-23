@@ -2,16 +2,18 @@
 <div class="card" style="padding:24px;max-width:680px">
   <h3 style="margin:0 0 16px">Editar podcast: {{.Podcast.Title}}</h3>
   <form method="post">
-    <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" value="{{.Podcast.Title}}" required></div>
-    <div style="margin-bottom:12px"><label>Autor</label><input class="input" type="text" name="author" value="{{.Podcast.Author}}"></div>
-    <div style="margin-bottom:12px"><label>Email propietario</label><input class="input" type="email" name="owner_email" value="{{.Podcast.OwnerEmail}}"></div>
-    <div style="margin-bottom:12px"><label>Idioma</label><input class="input" type="text" name="language" value="{{.Podcast.Language}}"></div>
-    <div style="margin-bottom:12px"><label>Categoría</label><input class="input" type="text" name="category" value="{{.Podcast.Category}}"></div>
-    <div style="margin-bottom:12px"><label><input type="checkbox" name="op3" value="1" {{if eq .Podcast.OP3 1}}checked{{end}}> Activar prefijo OP3 en RSS</label></div>
-    {{if .TranscriptEpisodesEnabled}}<div style="margin-bottom:12px"><label><input type="checkbox" name="auto_transcript" value="1" {{if eq .Podcast.AutoTranscript 1}}checked{{end}}> Transcribir automáticamente episodios (Whisper)</label></div>{{end}}
-    <div style="margin-bottom:16px"><label>Descripción</label><textarea class="input" name="description" rows="4">{{.Podcast.Description}}</textarea></div>
-    <div style="display:flex;gap:12px">
-      <button class="btn btn-accent" type="submit">Guardar cambios</button>
+    <div class="kp-pref-grid-2" style="margin-bottom:14px">
+      <div class="field kp-pref-full"><div class="label">Título</div><input class="input" type="text" name="title" value="{{.Podcast.Title}}" required></div>
+      <div class="field"><div class="label">Autor</div><input class="input" type="text" name="author" value="{{.Podcast.Author}}"></div>
+      <div class="field"><div class="label">Email propietario</div><input class="input" type="email" name="owner_email" value="{{.Podcast.OwnerEmail}}"></div>
+      <div class="field"><div class="label">Idioma</div><input class="input" type="text" name="language" value="{{.Podcast.Language}}"></div>
+      <div class="field"><div class="label">Categoría</div><input class="input" type="text" name="category" value="{{.Podcast.Category}}"></div>
+      <div class="field kp-pref-full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="op3" value="1" {{if eq .Podcast.OP3 1}}checked{{end}}> Activar prefijo OP3 en RSS</label></div>
+      {{if .TranscriptEpisodesEnabled}}<div class="field kp-pref-full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="auto_transcript" value="1" {{if eq .Podcast.AutoTranscript 1}}checked{{end}}> Transcribir automáticamente episodios (Whisper)</label></div>{{end}}
+      <div class="field kp-pref-full"><div class="label">Descripción</div><textarea class="input" name="description" rows="4">{{.Podcast.Description}}</textarea></div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <button class="btn btn-primary" type="submit">Guardar cambios</button>
       <button class="btn btn-ghost" type="submit" name="action" value="delete" onclick="return confirm('¿Eliminar este podcast y todos sus episodios?')" style="color:#ef4444">Eliminar podcast</button>
     </div>
   </form>
