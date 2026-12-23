@@ -165,32 +165,23 @@ $inst = kp_instance();
 </div>
 
 
-<div class="pref-layout">
-  <nav style="position:sticky;top:90px;display:flex;flex-direction:column;gap:8px">
-    <a href="#apariencia" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_tab_appearance', 'Apariencia') ?></a>
-    <a href="#instancia" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_tab_instance', 'Instancia') ?></a>
-    <a href="#correo" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_smtp_header', 'Correo Electrónico') ?></a>
-    <a href="#api" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('nav_api', 'API') ?></a>
-    <a href="#update-token" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('nav_update', 'Actualizaciones') ?></a>
-    <a href="#ffmpeg" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></a>
-    <a href="#op3" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500">OP3 (<?= __('nav_analytics', 'Métricas') ?>)</a>
-    <a href="#mantenimiento" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_maint_header', 'Mantenimiento') ?></a>
-    <a href="#migracion" class="pub-nav-link" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--text-2);font-weight:500"><?= __('pref_migr_header', 'Migración URL') ?></a>
-    <style>
-      nav a.pub-nav-link:hover { background: var(--surface-2); color: var(--text); }
-      nav a.pub-nav-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 600 !important; }
-      .pref-layout { display:grid; grid-template-columns:220px 1fr; gap:32px; align-items:start; }
-      @media (max-width: 920px) {
-        .pref-layout { grid-template-columns:1fr; }
-        .pref-layout nav { position:relative !important; top:0 !important; flex-direction:row; overflow-x:auto; padding-bottom:8px; }
-        .pref-layout nav a { white-space:nowrap; }
-      }
-    </style>
-  </nav>
+<div class="kp-pref-shell">
+  <div class="kp-pref-tabs-wrap">
+    <nav class="kp-pref-tabs" role="tablist" aria-label="<?= __('nav_preferences') ?>">
+      <a href="#apariencia" class="kp-pref-tab active" data-tab="apariencia" role="tab"><?= icon('sparkles', 14) ?> <span><?= __('pref_tab_appearance', 'Apariencia') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#instancia" class="kp-pref-tab" data-tab="instancia" role="tab"><?= icon('globe', 14) ?> <span><?= __('pref_tab_instance', 'Instancia') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#correo" class="kp-pref-tab" data-tab="correo" role="tab"><?= icon('mail', 14) ?> <span><?= __('pref_smtp_header', 'Correo Electrónico') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#api" class="kp-pref-tab" data-tab="api" role="tab"><?= icon('share', 14) ?> <span><?= __('nav_api', 'API') ?></span></a>
+      <a href="#update-token" class="kp-pref-tab" data-tab="update-token" role="tab"><?= icon('refreshCw', 14) ?> <span><?= __('nav_update', 'Actualizaciones') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#ffmpeg" class="kp-pref-tab" data-tab="ffmpeg" role="tab"><?= icon('cpu', 14) ?> <span><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#op3" class="kp-pref-tab" data-tab="op3" role="tab"><?= icon('chart', 14) ?> <span>OP3 (<?= __('nav_analytics', 'Métricas') ?>)</span></a>
+      <a href="#mantenimiento" class="kp-pref-tab" data-tab="mantenimiento" role="tab"><?= icon('archive', 14) ?> <span><?= __('pref_maint_header', 'Mantenimiento') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#migracion" class="kp-pref-tab" data-tab="migracion" role="tab"><?= icon('arrowRight', 14) ?> <span><?= __('pref_migr_header', 'Migración URL') ?></span></a>
+      <a href="#seguridad" class="kp-pref-tab" data-tab="seguridad" role="tab"><?= icon('shield', 14) ?> <span><?= __('pref_tab_security', 'Seguridad') ?></span><span class="kp-tab-dot"></span></a>
+    </nav>
+  </div>
 
-  <div class="grid-12" style="align-content:start;gap:18px">
-
-  <form id="apariencia" class="card span-12" method="POST">
+  <form id="apariencia" class="card kp-pref-panel active" data-panel="apariencia" data-track-dirty="1" method="POST">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="appearance">
     <div class="card-title" style="margin-bottom:14px"><?= __('pref_header_appearance_admin', 'Apariencia del Dashboard (Admin)') ?></div>
@@ -242,49 +233,61 @@ $inst = kp_instance();
     <button class="btn btn-primary" type="submit" style="margin-top:20px"><?= __('pref_apply_appearance', 'Aplicar apariencia') ?></button>
   </form>
 
-  <form id="instancia" class="card span-12" method="POST" enctype="multipart/form-data">
+  <form id="instancia" class="card kp-pref-panel" data-panel="instancia" data-track-dirty="1" method="POST" enctype="multipart/form-data">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="instance">
     <div class="card-title" style="margin-bottom:14px"><?= __('pref_tab_instance') ?></div>
-    <div class="field">
-      <div class="label"><?= __('pref_language_title') ?></div>
-      <select class="select" name="site_language">
-        <option value="es" <?= kp_setting('site_language', 'es') === 'es' ? 'selected' : '' ?>><?= __('spanish') ?> (Spanish)</option>
-        <option value="en" <?= kp_setting('site_language', 'es') === 'en' ? 'selected' : '' ?>><?= __('english') ?> (English)</option>
-      </select>
-      <div class="help" style="margin-top:4px"><?= __('pref_language_desc') ?></div>
-    </div>
-    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_instance_name') ?></div><input class="input" name="instance_name" value="<?= e($inst['name']) ?>"></div>
-    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_owner_label', 'Propietario ("Podcasts de...")') ?></div><input class="input" name="owner_name" value="<?= e($inst['owner']) ?>" placeholder="Ernesto"></div>
-    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_domain_label', 'Dominio') ?></div><input class="input" name="instance_domain" value="<?= e($inst['domain']) ?>"></div>
-    <div class="field" style="margin-top:12px"><div class="label"><?= __('pref_tagline_label', 'Tagline (opcional)') ?></div><input class="input" name="instance_tagline" value="<?= e($inst['tagline']) ?>" placeholder="Tres podcasts, un feed propio."></div>
-    
-    <div class="field" style="margin-top:12px">
-      <div class="label"><?= __('pref_server_timezone', 'Zona horaria del servidor') ?></div>
-      <select class="select" name="timezone">
-        <option value=""><?= __('pref_default_timezone', ['tz' => date_default_timezone_get()]) ?></option>
-        <?php foreach (timezone_identifiers_list() as $tz): ?>
-          <option value="<?= e($tz) ?>" <?= kp_setting('timezone') === $tz ? 'selected' : '' ?>><?= e($tz) ?></option>
-        <?php endforeach; ?>
-      </select>
-      <div class="help" style="margin-top:4px"><?= __('pref_timezone_help', ['time' => '<strong>' . date('Y-m-d H:i:s') . '</strong>']) ?></div>
-    </div>
-
-    <div class="field" style="margin-top:12px">
-      <div class="label"><?= __('pref_logo_favicon', 'Logotipo / Favicon (opcional)') ?></div>
-      <div style="display:flex;align-items:center;gap:10px">
-        <input class="input" type="file" name="instance_logo" id="instance_logo" accept="image/*" style="flex:1">
-        <button id="instance_logo_cancel" type="button" class="btn btn-ghost" style="display:none;color:var(--red);padding:4px 8px;font-size:12px"><?= icon('x',12) ?> <?= __('pref_cancel', 'Cancelar') ?></button>
+    <div class="kp-pref-grid-2">
+      <div class="field">
+        <div class="label"><?= __('pref_instance_name') ?></div>
+        <input class="input" name="instance_name" value="<?= e($inst['name']) ?>">
       </div>
-      <?php $logo = kp_setting('instance_logo'); if ($logo): ?>
-        <div style="margin-top:6px"><img src="<?= e($logo) ?>" style="height:32px;border-radius:4px"></div>
-      <?php endif; ?>
+      <div class="field">
+        <div class="label"><?= __('pref_owner_label', 'Propietario ("Podcasts de...")') ?></div>
+        <input class="input" name="owner_name" value="<?= e($inst['owner']) ?>" placeholder="Ernesto">
+      </div>
+      <div class="field">
+        <div class="label"><?= __('pref_domain_label', 'Dominio') ?></div>
+        <input class="input" name="instance_domain" value="<?= e($inst['domain']) ?>">
+      </div>
+      <div class="field">
+        <div class="label"><?= __('pref_tagline_label', 'Tagline (opcional)') ?></div>
+        <input class="input" name="instance_tagline" value="<?= e($inst['tagline']) ?>" placeholder="Tres podcasts, un feed propio.">
+      </div>
+      <div class="field">
+        <div class="label"><?= __('pref_language_title') ?></div>
+        <select class="select" name="site_language">
+          <option value="es" <?= kp_setting('site_language', 'es') === 'es' ? 'selected' : '' ?>><?= __('spanish') ?> (Spanish)</option>
+          <option value="en" <?= kp_setting('site_language', 'es') === 'en' ? 'selected' : '' ?>><?= __('english') ?> (English)</option>
+        </select>
+        <div class="help" style="margin-top:4px"><?= __('pref_language_desc') ?></div>
+      </div>
+      <div class="field">
+        <div class="label"><?= __('pref_server_timezone', 'Zona horaria del servidor') ?></div>
+        <select class="select" name="timezone">
+          <option value=""><?= __('pref_default_timezone', ['tz' => date_default_timezone_get()]) ?></option>
+          <?php foreach (timezone_identifiers_list() as $tz): ?>
+            <option value="<?= e($tz) ?>" <?= kp_setting('timezone') === $tz ? 'selected' : '' ?>><?= e($tz) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <div class="help" style="margin-top:4px"><?= __('pref_timezone_help', ['time' => '<strong>' . date('Y-m-d H:i:s') . '</strong>']) ?></div>
+      </div>
+      <div class="field kp-pref-full">
+        <div class="label"><?= __('pref_logo_favicon', 'Logotipo / Favicon (opcional)') ?></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <input class="input" type="file" name="instance_logo" id="instance_logo" accept="image/*" style="flex:1">
+          <button id="instance_logo_cancel" type="button" class="btn btn-ghost" style="display:none;color:var(--red);padding:4px 8px;font-size:12px"><?= icon('x',12) ?> <?= __('pref_cancel', 'Cancelar') ?></button>
+        </div>
+        <?php $logo = kp_setting('instance_logo'); if ($logo): ?>
+          <div style="margin-top:6px"><img src="<?= e($logo) ?>" style="height:32px;border-radius:4px"></div>
+        <?php endif; ?>
+      </div>
     </div>
-    <button class="btn btn-primary" type="submit" style="margin-top:14px"><?= __('save', 'Guardar') ?></button>
+    <button class="btn btn-primary" type="submit" style="margin-top:16px"><?= __('save', 'Guardar') ?></button>
   </form>
 
 
-  <form id="correo" class="card span-12" method="POST">
+  <form id="correo" class="card kp-pref-panel" data-panel="correo" data-track-dirty="1" method="POST">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="smtp">
     <?php if (isset($_GET['smtp_test'])): ?>
@@ -384,7 +387,7 @@ $inst = kp_instance();
     </div>
   </form>
 
-  <div id="api" class="card span-12">
+  <div id="api" class="card kp-pref-panel" data-panel="api">
     <div class="card-head">
       <div>
         <div class="card-title"><?= __('pref_api_header', 'API y Contraseñas de Aplicación') ?></div>
@@ -403,7 +406,7 @@ $inst = kp_instance();
     </div>
   </div>
 
-  <form class="card span-12" method="POST" id="update-token">
+  <form class="card kp-pref-panel" data-panel="update-token" data-track-dirty="1" method="POST" id="update-token">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="update_token">
     <div class="card-title" style="margin-bottom:14px"><?= icon('refreshCw',16) ?> <?= __('pref_updates_header', 'Actualizaciones (GitHub · Opcional para desarrollo)') ?></div>
@@ -418,7 +421,7 @@ $inst = kp_instance();
     </div>
   </form>
 
-  <div id="ffmpeg" class="card span-12">
+  <div id="ffmpeg" class="card kp-pref-panel" data-panel="ffmpeg">
     <div class="card-head">
       <div>
         <div class="card-title"><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></div>
@@ -440,7 +443,7 @@ $inst = kp_instance();
       <div id="ffmpeg-status" style="font-size:12.5px;color:var(--text-3);align-self:center"></div>
     </div>
 
-    <form method="POST" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+    <form method="POST" data-track-dirty="1" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
       <?= kp_csrf_field() ?>
       <input type="hidden" name="_form" value="ffmpeg_id3">
       <label class="toggle-row" style="margin-bottom:10px">
@@ -458,7 +461,7 @@ $inst = kp_instance();
 
     <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
 
-    <form method="post">
+    <form method="post" data-track-dirty="1">
       <?= kp_csrf_field() ?>
       <input type="hidden" name="_form" value="whisper_episodes">
       <label class="toggle-row" style="margin-bottom:10px">
@@ -476,7 +479,7 @@ $inst = kp_instance();
   </div>
 
 
-  <div id="op3" class="card span-12">
+  <div id="op3" class="card kp-pref-panel" data-panel="op3">
     <div class="card-head">
       <div>
         <div class="card-title"><?= __('pref_op3_header', 'OP3 · Tracker nativo de descargas') ?></div>
@@ -514,7 +517,7 @@ $inst = kp_instance();
     </div>
   </div>
 
-  <div id="mantenimiento" class="card span-12">
+  <div id="mantenimiento" class="card kp-pref-panel" data-panel="mantenimiento">
     <div class="card-head">
       <div>
         <div class="card-title"><?= __('pref_maint_header', 'Mantenimiento') ?></div>
@@ -525,7 +528,7 @@ $inst = kp_instance();
       <span class="pill"><?= kp_setting('enable_cache', false) ? __('pref_maint_cache_active', 'Caché Activada') : __('pref_maint_cache_inactive', 'Caché Desactivada') ?></span>
     </div>
 
-    <form method="POST" style="margin-top:14px;display:flex;align-items:center;gap:12px">
+    <form method="POST" data-track-dirty="1" style="margin-top:14px;display:flex;align-items:center;gap:12px">
       <?= kp_csrf_field() ?>
       <input type="hidden" name="_form" value="cache_settings">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
@@ -562,7 +565,7 @@ $inst = kp_instance();
     </div>
   </div>
 
-  <div id="migracion" class="card span-12">
+  <div id="migracion" class="card kp-pref-panel" data-panel="migracion">
     <div class="card-head">
       <div>
         <div class="card-title"><?= __('pref_migr_header', 'Migrar URL base') ?></div>
@@ -604,7 +607,7 @@ $inst = kp_instance();
   </div>
 
   <!-- Control de acceso por IP al panel admin -->
-  <form id="seguridad" class="card span-12" method="POST">
+  <form id="seguridad" class="card kp-pref-panel" data-panel="seguridad" data-track-dirty="1" method="POST">
     <?= kp_csrf_field() ?>
     <input type="hidden" name="_form" value="security_ip">
     <div class="card-title" style="margin-bottom:8px"><?= __('pref_ip_title', 'Control de acceso por IP (Panel Admin)') ?></div>
@@ -618,6 +621,13 @@ $inst = kp_instance();
       <button type="submit" class="btn btn-primary"><?= icon('shield',13) ?> <?= __('save_changes', 'Guardar cambios') ?></button>
     </div>
   </form>
+  <!-- Barra flotante de cambios sin guardar -->
+  <div id="kp-unsaved-bar" class="kp-unsaved-bar" role="status" aria-live="polite">
+    <span class="kp-unsaved-text"><?= __('pref_unsaved_changes', 'Tienes cambios sin guardar') ?></span>
+    <div class="kp-unsaved-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="kp-unsaved-discard"><?= __('pref_discard', 'Descartar') ?></button>
+      <button type="button" class="btn btn-primary btn-sm" id="kp-unsaved-save"><?= __('save_changes', 'Guardar cambios') ?></button>
+    </div>
   </div>
 </div>
 
@@ -705,4 +715,82 @@ function kpRewriteBaseUrl(dry){
     })
     .catch(e => status.textContent = '❌ ' + e.message);
 }
+
+(function() {
+  const tabs = Array.from(document.querySelectorAll('.kp-pref-tab'));
+  const panels = Array.from(document.querySelectorAll('.kp-pref-panel'));
+  const bar = document.getElementById('kp-unsaved-bar');
+  const saveBtn = document.getElementById('kp-unsaved-save');
+  const discardBtn = document.getElementById('kp-unsaved-discard');
+  const dirtyForms = new Set();
+
+  function activateTab(id, scrollTab) {
+    const targetPanel = panels.find(p => p.dataset.panel === id) || panels[0];
+    if (!targetPanel) return;
+    const activeId = targetPanel.dataset.panel;
+
+    tabs.forEach(t => {
+      const isAct = t.dataset.tab === activeId;
+      t.classList.toggle('active', isAct);
+      t.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      if (isAct && scrollTab) {
+        t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    });
+    panels.forEach(p => {
+      p.classList.toggle('active', p.dataset.panel === activeId);
+    });
+    if (window.location.hash !== '#' + activeId) {
+      history.replaceState(null, '', '#' + activeId);
+    }
+  }
+
+  function syncDirtyUI() {
+    tabs.forEach(t => {
+      const panel = panels.find(p => p.dataset.panel === t.dataset.tab);
+      const hasDirty = panel && Array.from(dirtyForms).some(f => panel === f || panel.contains(f));
+      t.classList.toggle('is-dirty', !!hasDirty);
+    });
+    if (bar) bar.classList.toggle('visible', dirtyForms.size > 0);
+  }
+
+  tabs.forEach(t => {
+    t.addEventListener('click', function(e) {
+      e.preventDefault();
+      activateTab(this.dataset.tab, true);
+    });
+  });
+
+  window.addEventListener('hashchange', function() {
+    const h = window.location.hash.replace('#', '');
+    if (h) activateTab(h, true);
+  });
+
+  document.querySelectorAll('.kp-pref-shell form[data-track-dirty="1"]').forEach(form => {
+    const markDirty = () => { dirtyForms.add(form); syncDirtyUI(); };
+    form.addEventListener('input', markDirty);
+    form.addEventListener('change', markDirty);
+  });
+
+  discardBtn?.addEventListener('click', function() {
+    dirtyForms.forEach(f => f.reset());
+    dirtyForms.clear();
+    if (logoCancel) logoCancel.style.display = 'none';
+    syncDirtyUI();
+  });
+
+  saveBtn?.addEventListener('click', function() {
+    const activePanel = panels.find(p => p.classList.contains('active'));
+    let target = activePanel && Array.from(dirtyForms).find(f => activePanel === f || activePanel.contains(f));
+    if (!target) target = Array.from(dirtyForms)[0];
+    if (!target) return;
+    if (typeof target.requestSubmit === 'function') target.requestSubmit();
+    else target.submit();
+  });
+
+  const initial = window.location.hash.replace('#', '');
+  if (initial && panels.some(p => p.dataset.panel === initial)) {
+    activateTab(initial, false);
+  }
+})();
 </script>
