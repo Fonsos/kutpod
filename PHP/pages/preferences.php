@@ -168,15 +168,15 @@ $inst = kp_instance();
 <div class="kp-pref-shell">
   <div class="kp-pref-tabs-wrap">
     <nav class="kp-pref-tabs" role="tablist" aria-label="<?= __('nav_preferences') ?>">
-      <a href="#apariencia" class="kp-pref-tab active" data-tab="apariencia" role="tab"><?= icon('sparkles', 14) ?> <span><?= __('pref_tab_appearance', 'Apariencia') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#apariencia" class="kp-pref-tab active" data-tab="apariencia" role="tab"><?= icon('palette', 14) ?> <span><?= __('pref_tab_appearance', 'Apariencia') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#instancia" class="kp-pref-tab" data-tab="instancia" role="tab"><?= icon('globe', 14) ?> <span><?= __('pref_tab_instance', 'Instancia') ?></span><span class="kp-tab-dot"></span></a>
-      <a href="#correo" class="kp-pref-tab" data-tab="correo" role="tab"><?= icon('mail', 14) ?> <span><?= __('pref_smtp_header', 'Correo Electrónico') ?></span><span class="kp-tab-dot"></span></a>
+      <a href="#correo" class="kp-pref-tab" data-tab="correo" role="tab"><?= icon('inbox', 14) ?> <span><?= __('pref_smtp_header', 'Correo Electrónico') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#api" class="kp-pref-tab" data-tab="api" role="tab"><?= icon('share', 14) ?> <span><?= __('nav_api', 'API') ?></span></a>
       <a href="#update-token" class="kp-pref-tab" data-tab="update-token" role="tab"><?= icon('refreshCw', 14) ?> <span><?= __('nav_update', 'Actualizaciones') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#ffmpeg" class="kp-pref-tab" data-tab="ffmpeg" role="tab"><?= icon('cpu', 14) ?> <span><?= __('pref_ffmpeg_header', 'Dependencias (FFmpeg)') ?></span><span class="kp-tab-dot"></span></a>
       <a href="#op3" class="kp-pref-tab" data-tab="op3" role="tab"><?= icon('chart', 14) ?> <span>OP3 (<?= __('nav_analytics', 'Métricas') ?>)</span></a>
       <a href="#mantenimiento" class="kp-pref-tab" data-tab="mantenimiento" role="tab"><?= icon('archive', 14) ?> <span><?= __('pref_maint_header', 'Mantenimiento') ?></span><span class="kp-tab-dot"></span></a>
-      <a href="#migracion" class="kp-pref-tab" data-tab="migracion" role="tab"><?= icon('arrowRight', 14) ?> <span><?= __('pref_migr_header', 'Migración URL') ?></span></a>
+      <a href="#migracion" class="kp-pref-tab" data-tab="migracion" role="tab"><?= icon('externalLink', 14) ?> <span><?= __('pref_migr_header', 'Migración URL') ?></span></a>
       <a href="#seguridad" class="kp-pref-tab" data-tab="seguridad" role="tab"><?= icon('shield', 14) ?> <span><?= __('pref_tab_security', 'Seguridad') ?></span><span class="kp-tab-dot"></span></a>
     </nav>
     <div class="kp-pref-select-wrap">
