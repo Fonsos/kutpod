@@ -287,6 +287,13 @@
   // Pestañas adaptativas + Drop List móvil + barra de cambios sin guardar
   document.querySelectorAll('.kp-pref-shell[data-auto-tabs="1"]').forEach((shell) => {
     const tabs = Array.from(shell.querySelectorAll('.kp-pref-tab'));
+    const tabIds = new Set(tabs.map((t) => t.dataset.tab));
+    Array.from(shell.children).forEach((el) => {
+      if (el.tagName === 'SECTION' && el.id && tabIds.has(el.id) && !el.dataset.panel) {
+        el.classList.add('kp-pref-panel');
+        el.dataset.panel = el.id;
+      }
+    });
     const panels = Array.from(shell.querySelectorAll('.kp-pref-panel'));
     const select = shell.querySelector('.kp-pref-select');
     const bar = shell.querySelector('.kp-unsaved-bar');

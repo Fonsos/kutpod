@@ -114,7 +114,7 @@ function kp_premium_plugin_render_podcast_sections(?array $p): void {
     }
     ?>
     <!-- 1.5 Suscripción Premium -->
-    <section id="s1-5" class="card card-lg">
+    <section id="s1-5" class="card card-lg kp-pref-panel" data-panel="s1-5">
       <header class="section-head"><h2>Suscripción Premium</h2></header>
       <label class="toggle-row">
         <span><strong>Activar Premium</strong><br><span class="help">Permite cobrar suscripción por este show o marcar episodios individuales como de pago.</span></span>
