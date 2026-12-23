@@ -491,7 +491,13 @@ func (app *App) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method == http.MethodGet {
-			eps, _ := app.store.ListEpisodes(pod.ID, false, "", "", 200)
+			publishedOnly := true
+			if _, err := app.store.VerifyBearer(r); err == nil {
+				publishedOnly = false
+			} else if app.store.CurrentAdminUser(r) != nil {
+				publishedOnly = false
+			}
+			eps, _ := app.store.ListEpisodes(pod.ID, publishedOnly, "", "", 200)
 			writeJSON(w, http.StatusOK, map[string]any{"items": eps, "episodes": eps})
 			return
 		}
