@@ -39,8 +39,11 @@
   <div class="pub-grid-shows" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:24px">
     {{range .Podcasts}}
       {{if eq .Hidden 0}}
-      <a class="pub-show-card" href="/@{{.Slug}}" style="text-decoration:none;color:inherit">
-        {{if .Cover}}<img src="{{.Cover}}" alt="{{.Title}}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;margin-bottom:12px">{{end}}
+      <a class="pub-show-card{{if eq .Complete 1}} is-inactive{{end}}" href="/@{{.Slug}}" style="text-decoration:none;color:inherit">
+        <div class="pub-show-thumb" style="margin-bottom:12px">
+          {{if eq .Complete 1}}<span class="pub-show-inactive-badge">Inactivo</span>{{end}}
+          {{if .Cover}}<img class="pub-show-cover" src="{{.Cover}}" alt="{{.Title}}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;display:block">{{end}}
+        </div>
         <div style="font-weight:700;font-size:16px">{{.Title}}</div>
         <div style="font-size:12.5px;color:var(--pub-muted);margin-top:4px">{{.EpisodeCount}} episodios</div>
       </a>

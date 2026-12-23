@@ -179,15 +179,20 @@ if (kp_plugin_is_active('premium')) {
     <a class="pub-link" href="/shows"><?= __('pub_full_catalog', 'Catálogo completo →') ?></a>
   </div>
   <div class="pub-shows-grid">
-    <?php foreach ($podcasts as $p): ?>
-      <a class="pub-show-card" href="/@<?= e($p['id']) ?>" style="text-decoration:none;color:inherit">
-        <?php if ($p['cover']): ?>
-          <img class="pub-show-cover" style="width:100%;aspect-ratio:1;border-radius:14px;object-fit:cover" src="<?= e($p['cover']) ?>" alt="">
-        <?php else: ?>
-          <div class="pub-show-cover" style="background:linear-gradient(135deg,<?= e($p['color']) ?>,<?= e($p['color']) ?>88)">
-            <span style="color:#fff;font-weight:800;font-size:38px;letter-spacing:-0.04em"><?= e($p['initial']) ?></span>
-          </div>
-        <?php endif; ?>
+    <?php foreach ($podcasts as $p): $isInactive = !empty($p['complete']); ?>
+      <a class="pub-show-card<?= $isInactive ? ' is-inactive' : '' ?>" href="/@<?= e($p['id']) ?>" style="text-decoration:none;color:inherit">
+        <div class="pub-show-thumb">
+          <?php if ($isInactive): ?>
+            <span class="pub-show-inactive-badge"><?= __('pub_podcast_inactive', 'Inactivo') ?></span>
+          <?php endif; ?>
+          <?php if ($p['cover']): ?>
+            <img class="pub-show-cover" style="width:100%;aspect-ratio:1;border-radius:14px;object-fit:cover;display:block" src="<?= e($p['cover']) ?>" alt="">
+          <?php else: ?>
+            <div class="pub-show-cover" style="background:linear-gradient(135deg,<?= e($p['color']) ?>,<?= e($p['color']) ?>88)">
+              <span style="color:#fff;font-weight:800;font-size:38px;letter-spacing:-0.04em"><?= e($p['initial']) ?></span>
+            </div>
+          <?php endif; ?>
+        </div>
         <div style="margin-top:14px">
           <h3 style="font-size:16px;font-weight:600;letter-spacing:-0.01em">
             <?= e($p['title']) ?>

@@ -10,6 +10,7 @@
       <div class="field"><div class="label">Categoría</div><input class="input" type="text" name="category" value="{{.Podcast.Category}}"></div>
       <div class="field kp-pref-full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="op3" value="1" {{if eq .Podcast.OP3 1}}checked{{end}}> Activar prefijo OP3 en RSS</label></div>
       {{if .TranscriptEpisodesEnabled}}<div class="field kp-pref-full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="auto_transcript" value="1" {{if eq .Podcast.AutoTranscript 1}}checked{{end}}> Transcribir automáticamente episodios (Whisper)</label></div>{{end}}
+      <div class="field kp-pref-full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="complete" value="1" {{if eq .Podcast.Complete 1}}checked{{end}}> Marcar podcast como inactivo / finalizado</label></div>
       <div class="field kp-pref-full"><div class="label">Descripción</div><textarea class="input" name="description" rows="4">{{.Podcast.Description}}</textarea></div>
     </div>
     <div style="display:flex;gap:12px;flex-wrap:wrap">
