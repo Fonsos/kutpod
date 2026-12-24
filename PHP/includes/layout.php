@@ -80,6 +80,9 @@ $is_auth_page = in_array($page, ['login', 'login-2fa', 'forgot', 'reset', 'recov
         <button type="button" class="sidebar-toggle" id="sidebar-toggle" title="<?= __('nav_collapse', 'Contraer/Expandir menú') ?>" aria-label="Toggle sidebar">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
+        <button type="button" class="mobile-nav-close" id="mobile-nav-close" aria-label="Cerrar menú">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
     </div>
     <div class="nav-section">
@@ -152,6 +155,21 @@ $is_auth_page = in_array($page, ['login', 'login-2fa', 'forgot', 'reset', 'recov
       <a class="kebab logout-btn" href="/admin?action=logout" title="<?= __('logout') ?>"><?= icon('logOut') ?></a>
     </div>
   </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="mobile-admin-bar">
+    <div class="mobile-admin-bar-left">
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Abrir menú">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <?php if ($logo): ?>
+        <img src="<?= e($logo) ?>" style="width:24px;height:24px;border-radius:6px;object-fit:cover;flex-shrink:0">
+      <?php else: ?>
+        <div class="brand-mark" style="width:28px;height:28px;font-size:13px;border-radius:8px;flex-shrink:0">K</div>
+      <?php endif; ?>
+      <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px">KutPod</div>
+    </div>
+    <a href="/" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="padding:5px 10px;font-size:12px"><?= __('view_site') ?></a>
+  </div>
   <?php endif; ?>
 
   <main class="main">
@@ -240,6 +258,17 @@ document.addEventListener('DOMContentLoaded', function() {
         document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
     });
   }
+
+  var mobileOpen = document.getElementById('mobile-menu-btn');
+  var mobileClose = document.getElementById('mobile-nav-close');
+  var backdrop = document.getElementById('sidebar-backdrop');
+  function closeMobileNav() { document.body.classList.remove('mobile-nav-open'); }
+  if (mobileOpen) mobileOpen.addEventListener('click', function() { document.body.classList.add('mobile-nav-open'); });
+  if (mobileClose) mobileClose.addEventListener('click', closeMobileNav);
+  if (backdrop) backdrop.addEventListener('click', closeMobileNav);
+  document.querySelectorAll('.sidebar .nav-item').forEach(function(el) {
+    el.addEventListener('click', closeMobileNav);
+  });
 
   var banner = document.getElementById('kp-update-banner');
   var badge = document.getElementById('kp-update-badge');

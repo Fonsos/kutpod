@@ -16,7 +16,12 @@
         {{if .InstanceLogo}}<img src="{{.InstanceLogo}}" style="width:24px;height:24px;border-radius:6px;object-fit:cover">{{else}}<div class="brand-mark">K</div>{{end}}
         <div class="brand-text"><div class="brand-name">KutPod</div><div class="brand-sub">Studio Go</div></div>
       </div>
-      <a href="/" target="_blank" class="btn btn-ghost" style="padding:4px 8px;font-size:11px">Ver sitio</a>
+      <div class="brand-actions" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <a href="/" target="_blank" class="btn btn-ghost btn-view-site" style="padding:4px 8px;font-size:11px">Ver sitio</a>
+        <button type="button" class="mobile-nav-close" id="mobile-nav-close" aria-label="Cerrar menú">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
     </div>
     <div class="nav-section">
       <a class="nav-item {{if eq .Page "overview"}}active{{end}}" href="/admin/"><span class="nav-text">Resumen</span></a>
@@ -60,6 +65,17 @@
       <a class="kebab logout-btn" href="/admin?action=logout" title="Salir">Salir</a>
     </div>
   </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="mobile-admin-bar">
+    <div class="mobile-admin-bar-left">
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Abrir menú">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      {{if .InstanceLogo}}<img src="{{.InstanceLogo}}" style="width:24px;height:24px;border-radius:6px;object-fit:cover">{{else}}<div class="brand-mark" style="width:28px;height:28px;font-size:13px;border-radius:8px">K</div>{{end}}
+      <div style="font-weight:600;font-size:14px">KutPod</div>
+    </div>
+    <a href="/" target="_blank" class="btn btn-ghost btn-sm" style="padding:5px 10px;font-size:12px">Ver sitio</a>
+  </div>
   <main class="main">
     <div class="topbar">
       <div class="crumbs">
@@ -74,6 +90,20 @@
     </div>
   </main>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var mobileOpen = document.getElementById('mobile-menu-btn');
+  var mobileClose = document.getElementById('mobile-nav-close');
+  var backdrop = document.getElementById('sidebar-backdrop');
+  function closeMobileNav() { document.body.classList.remove('mobile-nav-open'); }
+  if (mobileOpen) mobileOpen.addEventListener('click', function() { document.body.classList.add('mobile-nav-open'); });
+  if (mobileClose) mobileClose.addEventListener('click', closeMobileNav);
+  if (backdrop) backdrop.addEventListener('click', closeMobileNav);
+  document.querySelectorAll('.sidebar .nav-item').forEach(function(el) {
+    el.addEventListener('click', closeMobileNav);
+  });
+});
+</script>
 </body>
 </html>
 {{end}}

@@ -117,6 +117,9 @@ if ($is_premium_show) {
           <?php if ((int)kp_get_podcast_meta($p, 'premium_enabled', 0)): ?>
             <span style="display:inline-block;background:#10b981;color:#fff;border-radius:4px;font-size:12px;padding:2px 6px;margin-left:6px;vertical-align:middle;line-height:1;font-weight:800" title="<?= __('pub_premium_content', 'Contenido premium') ?>">$</span>
           <?php endif; ?>
+          <?php if (!empty($p['complete'])): ?>
+            <span class="pub-show-inactive-pill"><?= __('pub_podcast_inactive', 'Inactivo') ?></span>
+          <?php endif; ?>
         </h1>
         <?php kp_do_action('public_show_hero_meta', $p); ?>
         <p class="pub-show-desc" style="font-size:15.5px;color:var(--pub-text-2);line-height:1.65;max-width:620px;margin-bottom:20px"><?= nl2br($p['description'] ?: __('pub_no_description', 'Sin descripción.')) ?></p>

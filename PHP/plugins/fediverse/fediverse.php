@@ -51,7 +51,7 @@ function kp_fediverse_plugin_form_sections(array $sections): array {
 function kp_fediverse_plugin_render_section_html(?array $p): void {
     ?>
     <!-- 1.4 Fediverso -->
-    <section id="s1-4" class="card card-lg">
+    <section id="s1-4" class="card card-lg kp-pref-panel" data-panel="s1-4">
       <header class="section-head"><h2><?= __('fedi_identity_title', 'Identidad en el Fediverso') ?></h2></header>
       <div class="field">
         <label class="label">Handle ActivityPub</label>

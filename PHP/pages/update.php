@@ -5,7 +5,17 @@
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/updater.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../version.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_form'] ?? '') === 'update_token') {
+  kp_require_role('owner', 'admin');
+  $set = kp_db()->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')");
+  $token = trim($_POST['update_github_token'] ?? '');
+  $set->execute(['update_github_token', $token]);
+  setcookie('kp_flash', $token ? 'Token de GitHub guardado' : 'Token de GitHub eliminado', time() + 30, '/');
+  header('Location: /admin/update#update-token'); exit;
+}
 
 $hasToken = !empty(kp_setting('update_github_token', ''));
 $rollbackVersion = kp_setting('update_rollback_version', '');
@@ -45,7 +55,7 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
   <?= stat_card(__('upd_installed_version', 'Versión instalada'), 'v' . KUTPOD_VERSION, '', ['sub' => __('upd_current_compilation', 'Compilación actual')]) ?>
   <?= stat_card(__('upd_channel', 'Canal'), $hasToken ? __('upd_channel_github', 'GitHub Directo') : __('upd_channel_cloud', 'KutStudio Cloud'), '',
        $hasToken
-         ? ['sub' => __('upd_sub_token_active', 'Token de desarrollo activo'), 'foot' => '<div style="margin-top:8px"><a href="/admin/preferences#update-token" style="color:var(--accent);font-size:12px">' . __('nav_preferences') . ' →</a></div>']
+         ? ['sub' => __('upd_sub_token_active', 'Token de desarrollo activo'), 'foot' => '<div style="margin-top:8px"><a href="#update-token" style="color:var(--accent);font-size:12px">' . __('pref_updates_pat_label', 'Token GitHub') . ' ↓</a></div>']
          : ['sub' => __('upd_sub_transparent', 'Actualización transparente'), 'foot' => '<div style="margin-top:8px;font-size:11px;color:var(--text-3)">' . __('upd_foot_auto', 'Automático') . '</div>']) ?>
   <?= stat_card(__('upd_rollback', 'Rollback'), $hasRollback ? 'v' . $rollbackVersion : __('upd_not_available', 'No disponible'), '',
        ['sub' => $hasRollback ? __('upd_sub_saved_prev', 'Versión anterior guardada') : __('upd_sub_created_before', 'Se crea antes de cada update')]) ?>
@@ -113,30 +123,72 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
   </div>
 </div>
 
-<!-- Actualización manual vía ZIP -->
-<div class="card card-lg" style="padding:28px;margin-top:24px" id="manual-upload-card">
-  <div class="card-head" style="margin-bottom:18px">
-    <div>
-      <div class="card-title"><?= icon('upload',16) ?> <?= __('upd_manual_upload_pkg', 'Subir paquete de actualización (.zip)') ?></div>
-      <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-        <?= __raw('upd_manual_upload_pkg_desc', 'Si tu servidor no puede conectar a GitHub o prefieres actualizar manualmente, sube el archivo <code>.zip</code> descargado directamente desde los <a href="https://github.com/ernestoacostame/kutpod/releases" target="_blank" rel="noopener" style="color:var(--accent)">Releases de GitHub</a>.') ?>
+<!-- Actualización manual vía ZIP + Limpieza de paquetes (2 columnas en desktop) -->
+<div class="kp-pref-grid-2" style="margin-top:24px;align-items:stretch">
+<div class="card card-lg" style="padding:24px;display:flex;flex-direction:column;justify-content:space-between" id="manual-upload-card">
+  <div>
+    <div class="card-head" style="margin-bottom:16px">
+      <div>
+        <div class="card-title"><?= icon('upload',16) ?> <?= __('upd_manual_upload_pkg', 'Subir paquete de actualización (.zip)') ?></div>
+        <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
+          <?= __raw('upd_manual_upload_pkg_desc', 'Si tu servidor no puede conectar a GitHub o prefieres actualizar manualmente, sube el archivo <code>.zip</code> descargado directamente desde los <a href="https://github.com/ernestoacostame/kutpod/releases" target="_blank" rel="noopener" style="color:var(--accent)">Releases de GitHub</a>.') ?>
+        </div>
       </div>
     </div>
+
+    <form id="form-manual-upload" onsubmit="kpManualUpdateUpload(event)">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+        <input type="file" id="manual-zip-input" accept=".zip,application/zip" class="input" style="flex:1;min-width:0;padding:8px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px" required>
+        <button class="btn btn-primary" id="btn-manual-upload" type="submit">
+          <?= icon('upload',13) ?> <?= __('upd_manual_upload_btn', 'Subir e instalar actualización') ?>
+        </button>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-3);margin-top:8px">
+        <?= __('upd_manual_backup_notice', 'ℹ Se creará una copia de seguridad automática antes de aplicar los ficheros del archivo ZIP.') ?>
+      </div>
+    </form>
   </div>
 
-  <form id="form-manual-upload" onsubmit="kpManualUpdateUpload(event)">
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
-      <input type="file" id="manual-zip-input" accept=".zip,application/zip" class="input" style="flex:1;min-width:240px;padding:8px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px" required>
-      <button class="btn btn-primary" id="btn-manual-upload" type="submit">
-        <?= icon('upload',13) ?> <?= __('upd_manual_upload_btn', 'Subir e instalar actualización') ?>
+  <div id="manual-upload-status" style="display:none;margin-top:16px"></div>
+</div>
+
+<!-- Almacenamiento y limpieza de actualizaciones -->
+<div class="card card-lg" style="padding:24px;display:flex;flex-direction:column;justify-content:space-between" id="card-clean-updates">
+  <div>
+    <div class="card-head" style="align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div style="flex:1;min-width:200px">
+        <div class="card-title"><?= icon('trash', 16) ?> <?= __('upd_storage_title', 'Paquetes de actualización descargados') ?></div>
+        <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
+          <?= __('upd_storage_desc', 'Libera espacio en disco eliminando los paquetes de actualización descargados (.zip) y carpetas temporales.') ?>
+        </div>
+      </div>
+      <button class="btn" id="btn-clean-downloads" type="button" onclick="kpCleanDownloads()" style="color:#ef4444;border-color:#ef444455;display:inline-flex;align-items:center;gap:6px;flex-shrink:0">
+        <?= icon('trash',13) ?> <?= __('upd_storage_btn_clean', 'Borrar actualizaciones descargadas') ?>
       </button>
     </div>
-    <div style="font-size:11.5px;color:var(--text-3);margin-top:8px">
-      <?= __('upd_manual_backup_notice', 'ℹ Se creará una copia de seguridad automática antes de aplicar los ficheros del archivo ZIP.') ?>
+    <div style="margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-2)">
+      <div>
+        <span style="color:var(--text-3)"><?= __('upd_storage_downloaded', 'Paquetes descargados:') ?></span>
+        <strong id="storage-dl-text"><?= $storageInfo['downloaded_count'] ?> (<?= human_bytes($storageInfo['downloaded_bytes']) ?>)</strong>
+      </div>
+      <div>
+        <span style="color:var(--text-3)"><?= __('upd_storage_rollbacks', 'Copias de rollback:') ?></span>
+        <strong id="storage-rb-text"><?= $storageInfo['rollbacks_count'] ?> (<?= human_bytes($storageInfo['rollbacks_bytes']) ?>)</strong>
+      </div>
+      <div>
+        <span style="color:var(--text-3)"><?= __('upd_storage_total', 'Espacio total ocupado:') ?></span>
+        <strong id="storage-total-text"><?= human_bytes($storageInfo['total_bytes']) ?></strong>
+      </div>
     </div>
-  </form>
-
-  <div id="manual-upload-status" style="display:none;margin-top:16px"></div>
+    <div style="margin-top:12px">
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2);cursor:pointer">
+        <input type="checkbox" id="clean-include-rollbacks" style="cursor:pointer">
+        <?= __('upd_storage_include_rollbacks', 'Incluir también las copias de seguridad de versiones anteriores (rollback)') ?>
+      </label>
+    </div>
+  </div>
+  <div id="clean-status" style="display:none;margin-top:14px"></div>
+</div>
 </div>
 
 <!-- Rollback -->
@@ -168,44 +220,6 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
   <div id="rollback-status" style="display:none;margin-top:14px"></div>
 </div>
 <?php endif; ?>
-
-<!-- Almacenamiento y limpieza de actualizaciones -->
-<div class="card card-lg" style="padding:24px;margin-top:24px" id="card-clean-updates">
-  <div class="card-head" style="align-items:flex-start;flex-wrap:wrap;gap:16px">
-    <div style="flex:1;min-width:260px">
-      <div class="card-title"><?= icon('trash', 16) ?> <?= __('upd_storage_title', 'Paquetes de actualización descargados') ?></div>
-      <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">
-        <?= __('upd_storage_desc', 'Libera espacio en disco eliminando los paquetes de actualización descargados (.zip) y carpetas temporales.') ?>
-      </div>
-      <div style="margin-top:12px;display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--text-2)">
-        <div>
-          <span style="color:var(--text-3)"><?= __('upd_storage_downloaded', 'Paquetes descargados:') ?></span>
-          <strong id="storage-dl-text"><?= $storageInfo['downloaded_count'] ?> (<?= human_bytes($storageInfo['downloaded_bytes']) ?>)</strong>
-        </div>
-        <div>
-          <span style="color:var(--text-3)"><?= __('upd_storage_rollbacks', 'Copias de rollback:') ?></span>
-          <strong id="storage-rb-text"><?= $storageInfo['rollbacks_count'] ?> (<?= human_bytes($storageInfo['rollbacks_bytes']) ?>)</strong>
-        </div>
-        <div>
-          <span style="color:var(--text-3)"><?= __('upd_storage_total', 'Espacio total ocupado:') ?></span>
-          <strong id="storage-total-text"><?= human_bytes($storageInfo['total_bytes']) ?></strong>
-        </div>
-      </div>
-      <div style="margin-top:12px">
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2);cursor:pointer">
-          <input type="checkbox" id="clean-include-rollbacks" style="cursor:pointer">
-          <?= __('upd_storage_include_rollbacks', 'Incluir también las copias de seguridad de versiones anteriores (rollback)') ?>
-        </label>
-      </div>
-    </div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">
-      <button class="btn" id="btn-clean-downloads" type="button" onclick="kpCleanDownloads()" style="color:#ef4444;border-color:#ef444455;display:inline-flex;align-items:center;gap:6px">
-        <?= icon('trash',13) ?> <?= __('upd_storage_btn_clean', 'Borrar actualizaciones descargadas') ?>
-      </button>
-    </div>
-  </div>
-  <div id="clean-status" style="display:none;margin-top:14px"></div>
-</div>
 
 <!-- Historial -->
 <div class="card card-lg" style="padding:0;margin-top:24px">
@@ -244,6 +258,21 @@ if ($kp_update_cache && !empty($kp_update_cache['available']) && !empty($kp_upda
     </div>
   <?php endif; ?>
 </div>
+
+<!-- Token de GitHub (opcional para desarrollo) -->
+<form class="card card-lg" style="padding:24px;margin-top:24px" method="POST" id="update-token">
+  <?= kp_csrf_field() ?>
+  <input type="hidden" name="_form" value="update_token">
+  <div class="card-title" style="margin-bottom:8px"><?= icon('lock',16) ?> <?= __('pref_updates_header', 'Actualizaciones (GitHub · Opcional para desarrollo)') ?></div>
+  <div style="font-size:12.5px;color:var(--text-3);margin-bottom:14px"><?= __('pref_updates_desc') ?></div>
+  <div class="field">
+    <div class="label"><?= __('pref_updates_pat_label') ?> <span style="font-weight:normal;color:var(--text-3);font-size:11px"><?= __('pref_updates_pat_help') ?></span></div>
+    <input class="input" name="update_github_token" value="<?= e(kp_setting('update_github_token', '')) ?>" placeholder="github_pat_xxxxxxxxxxxxxxxxx" style="font-family:ui-monospace,monospace">
+  </div>
+  <div class="row" style="gap:10px;margin-top:14px">
+    <button class="btn btn-primary" type="submit"><?= __('pref_updates_save_token', 'Guardar token') ?></button>
+  </div>
+</form>
 
 <script>
 let _updateData = <?= $hasAvailableUpdate ? json_encode($kp_update_cache) : 'null' ?>;

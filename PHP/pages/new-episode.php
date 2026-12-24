@@ -423,13 +423,45 @@ $title = $p['title'] . ' · ' . $epHeading;
       <h1 class="page-title"><?= $ep ? __('ep_edit_episode', 'Editar episodio') : __('ep_new_episode', 'Nuevo episodio') ?></h1>
       <p class="page-sub"><?= __('ep_for_prefix', 'Para') ?> <strong><?= e($p['title']) ?></strong> · @<?= e($p['id']) ?>@<?= e(kp_handle_domain()) ?></p>
     </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" type="submit" name="status" value="published"><?= icon('upload',13) ?> <?= ($ep && ($ep['status'] ?? '') === 'published') ? __('save_changes', 'Guardar Cambios') : __('ep_publish_btn', 'Publicar') ?></button>
+      <button class="btn" type="submit" name="status" value="scheduled"><?= icon('check',13) ?> <?= __('ep_schedule_btn', 'Programar') ?></button>
+      <button class="btn" type="submit" name="status" value="draft"><?= icon('file',13) ?> <?= ($ep['status'] ?? '') === 'published' ? __('ep_unpublish_btn', 'Despublicar (A borrador)') : __('ep_draft_btn', 'Guardar Borrador') ?></button>
+      <?php if ($ep && ($ep['status'] ?? '') === 'published'): ?>
+        <a class="btn" href="/@<?= e($p['slug'] ?? $p['id']) ?>/<?= e($ep['slug'] ?? $ep['id']) ?>" target="_blank" rel="noopener"><?= icon('externalLink',13) ?> <?= __('ep_go_to_episode', 'Ir al Episodio') ?></a>
+      <?php endif; ?>
+      <a class="btn" href="/admin/podcast?id=<?= e($p['id']) ?>"><?= __('cancel', 'Cancelar') ?></a>
+      <?php if ($ep): ?>
+        <button class="btn btn-danger" style="color:var(--red,#ef4444);border:1px solid var(--red,#ef4444)" type="submit" name="action" value="delete" onclick="return confirm('<?= e(__('ep_confirm_delete', '¿Estás seguro de que quieres eliminar este episodio permanentemente?')) ?>')"><?= icon('x',13) ?> <?= __('delete', 'Eliminar') ?></button>
+      <?php endif; ?>
+    </div>
   </div>
 
-  <div class="grid-12" style="gap:24px">
-    <div class="span-9 col" style="gap:24px">
+  <?php
+    $epIcons = ['s2-1'=>'headphones','s2-2'=>'edit','s2-3'=>'mapPin','s2-4'=>'file','s2-5'=>'settings'];
+    $firstEpSec = array_key_first($sections);
+  ?>
+  <div class="kp-pref-shell" data-auto-tabs="1">
+    <div class="kp-pref-tabs-wrap">
+      <nav class="kp-pref-tabs" role="tablist">
+        <?php foreach ($sections as $a => $l):
+          $cleanLbl = html_entity_decode((string)$l, ENT_QUOTES, 'UTF-8');
+          $ico = $epIcons[$a] ?? 'settings';
+        ?>
+          <a href="#<?= e($a) ?>" class="kp-pref-tab <?= $a === $firstEpSec ? 'active' : '' ?>" data-tab="<?= e($a) ?>" role="tab"><?= icon($ico, 14) ?> <span><?= e($cleanLbl) ?></span></a>
+        <?php endforeach; ?>
+      </nav>
+      <div class="kp-pref-select-wrap">
+        <select class="select kp-pref-select" aria-label="<?= __('ep_sections', 'Secciones') ?>">
+          <?php foreach ($sections as $a => $l): ?>
+            <option value="<?= e($a) ?>"><?= e(html_entity_decode((string)$l, ENT_QUOTES, 'UTF-8')) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </div>
 
       <!-- 2.1 Archivo & metadatos -->
-      <section id="s2-1" class="card card-lg">
+      <section id="s2-1" class="card card-lg kp-pref-panel active" data-panel="s2-1">
         <header class="section-head"><h2><?= __('ep_audio_meta_title', 'Archivo de audio & metadatos') ?></h2></header>
         <div class="tab-strip" role="tablist">
           <button type="button" class="tab active" data-source="upload"><?= icon('upload',13) ?> <?= __('ep_upload_file', 'Subir archivo') ?></button>
@@ -626,7 +658,7 @@ $title = $p['title'] . ' · ' . $epHeading;
       </section>
 
       <!-- 2.2 Notas Markdown -->
-      <section id="s2-2" class="card card-lg">
+      <section id="s2-2" class="card card-lg kp-pref-panel" data-panel="s2-2">
         <header class="section-head">
           <h2><?= __('ep_notes_title', 'Notas del episodio') ?></h2>
           <div class="tab-strip md-tabs">
@@ -654,7 +686,7 @@ $title = $p['title'] . ' · ' . $epHeading;
       </section>
 
       <!-- 2.3 Premium & ubicación -->
-      <section id="s2-3" class="card card-lg">
+      <section id="s2-3" class="card card-lg kp-pref-panel" data-panel="s2-3">
         <header class="section-head"><h2><?= __('ep_premium_loc_title', 'Premium & ubicación') ?></h2></header>
         <?php $is_podcast_premium = (int)kp_get_podcast_meta($p, 'premium_enabled', 0); ?>
         <label class="toggle-row">
@@ -695,7 +727,7 @@ $title = $p['title'] . ' · ' . $epHeading;
       </section>
 
       <!-- 2.4 Transcripción & capítulos -->
-      <section id="s2-4" class="card card-lg">
+      <section id="s2-4" class="card card-lg kp-pref-panel" data-panel="s2-4">
         <header class="section-head"><h2><?= __('ep_transcript_chapters_title', 'Transcripción & capítulos') ?></h2></header>
         <div class="field-row">
           <div class="field"><label class="label"><?= __('ep_transcript_label', 'Transcripción (.srt / .vtt)') ?></label>
@@ -737,7 +769,7 @@ $title = $p['title'] . ' · ' . $epHeading;
       </section>
 
       <!-- 2.5 Avanzados -->
-      <section id="s2-5" class="card card-lg">
+      <section id="s2-5" class="card card-lg kp-pref-panel" data-panel="s2-5">
         <header class="section-head"><h2><?= __('ep_advanced_title', 'Avanzados') ?></h2></header>
         <div class="field"><label class="label"><?= __('ep_custom_tags_label', 'Custom tags (XML)') ?></label><textarea class="textarea" name="custom_tags" rows="3" placeholder="&lt;podcast:funding url=...&gt;" style="font-family:ui-monospace,monospace;font-size:12.5px"></textarea></div>
         <?php kp_do_action('episode_form_advanced', $ep); ?>
@@ -748,27 +780,13 @@ $title = $p['title'] . ' · ' . $epHeading;
         <label class="toggle-row" style="margin-top:14px"><span><strong><?= __('ep_hide_episode', 'Ocultar episodio') ?></strong><br><span class="help"><?= __('ep_hide_episode_help', 'No mostrar este episodio en el feed público ni en el sitio web') ?></span></span><label class="toggle"><input type="checkbox" name="hidden" <?= ($e['hidden']??0)?'checked':'' ?>><span class="toggle-track"></span></label></label>
       </section>
 
-    </div>
-    
-    <aside class="span-3 form-toc" style="position:sticky; top:90px; align-self:start">
-      <?php foreach ($sections as $a => $l): ?>
-        <a href="#<?= $a ?>" class="form-toc-item"><?= e(html_entity_decode((string)$l, ENT_QUOTES, 'UTF-8')) ?></a>
-      <?php endforeach; ?>
-      
-      <div style="margin-top:32px;display:flex;flex-direction:column;gap:10px">
-        <button class="btn btn-primary" type="submit" name="status" value="published" style="width:100%;justify-content:center;padding:10px"><?= icon('upload',13) ?> <?= ($ep && ($ep['status'] ?? '') === 'published') ? __('save_changes', 'Guardar Cambios') : __('ep_publish_btn', 'Publicar') ?></button>
-        <button class="btn" type="submit" name="status" value="scheduled" style="width:100%;justify-content:center"><?= icon('check',13) ?> <?= __('ep_schedule_btn', 'Programar') ?></button>
-        <button class="btn" type="submit" name="status" value="draft" style="width:100%;justify-content:center"><?= icon('file',13) ?> <?= ($ep['status'] ?? '') === 'published' ? __('ep_unpublish_btn', 'Despublicar (A borrador)') : __('ep_draft_btn', 'Guardar Borrador') ?></button>
-        <?php if ($ep && ($ep['status'] ?? '') === 'published'): ?>
-          <a class="btn" href="/@<?= e($p['slug'] ?? $p['id']) ?>/<?= e($ep['slug'] ?? $ep['id']) ?>" target="_blank" rel="noopener" style="width:100%;justify-content:center"><?= icon('externalLink',13) ?> <?= __('ep_go_to_episode', 'Ir al Episodio') ?></a>
-        <?php endif; ?>
-        <a class="btn" href="/admin/podcast?id=<?= e($p['id']) ?>" style="width:100%;justify-content:center"><?= __('cancel', 'Cancelar') ?></a>
-        <?php if ($ep): ?>
-          <button class="btn btn-danger" style="color:var(--red,#ef4444);border:1px solid var(--red,#ef4444);width:100%;justify-content:center" type="submit" name="action" value="delete" onclick="return confirm('<?= e(__('ep_confirm_delete', '¿Estás seguro de que quieres eliminar este episodio permanentemente?')) ?>')"><?= icon('x',13) ?> <?= __('delete', 'Eliminar') ?></button>
-        <?php endif; ?>
+    <div class="kp-unsaved-bar" role="status" aria-live="polite">
+      <span class="kp-unsaved-text"><?= __('pref_unsaved_changes', 'Tienes cambios sin guardar') ?></span>
+      <div class="kp-unsaved-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-kp-discard><?= __('pref_discard', 'Descartar') ?></button>
+        <button type="submit" name="status" value="published" class="btn btn-primary btn-sm"><?= ($ep && ($ep['status'] ?? '') === 'published') ? __('save_changes', 'Guardar Cambios') : __('ep_publish_btn', 'Publicar') ?></button>
       </div>
-    </aside>
-
+    </div>
   </div>
 </form>
 

@@ -42,7 +42,8 @@ function kp_podcasts(bool $force = false): array {
         p.op3                                   AS op3,
         p.guid                                  AS guid,
         p.federate                              AS federate,
-        p.fediverse_handle                      AS fediverse_handle
+        p.fediverse_handle                      AS fediverse_handle,
+        COALESCE(p.complete,0)                  AS complete
       FROM podcasts p
       WHERE p.hidden = 0
       ORDER BY p.title ASC

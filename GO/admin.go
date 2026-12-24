@@ -536,8 +536,12 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 					autoTr = 0
 				}
 			}
-			_, _ = app.store.db.Exec(`UPDATE podcasts SET title = ?, description = ?, author = ?, owner_email = ?, language = ?, category = ?, op3 = ?, auto_transcript = ?, updated_at = datetime('now') WHERE id = ?`,
-				r.FormValue("title"), r.FormValue("description"), r.FormValue("author"), r.FormValue("owner_email"), r.FormValue("language"), r.FormValue("category"), op3, autoTr, pod.ID)
+			complete := 0
+			if r.FormValue("complete") == "1" {
+				complete = 1
+			}
+			_, _ = app.store.db.Exec(`UPDATE podcasts SET title = ?, description = ?, author = ?, owner_email = ?, language = ?, category = ?, op3 = ?, auto_transcript = ?, complete = ?, updated_at = datetime('now') WHERE id = ?`,
+				r.FormValue("title"), r.FormValue("description"), r.FormValue("author"), r.FormValue("owner_email"), r.FormValue("language"), r.FormValue("category"), op3, autoTr, complete, pod.ID)
 			http.Redirect(w, r, "/admin/podcast/"+pod.Slug, http.StatusSeeOther)
 			return
 		}

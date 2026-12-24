@@ -72,14 +72,37 @@ function get_platform_svg($type, $slug) {
             <p class="page-sub"><?= __raw('bc_sub', 'Publica :title en plataformas y enlaza tus redes sociales.', ['title' => $p['title']]) ?></p>
         </div>
     </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button type="submit" form="broadcast-form" class="btn btn-primary"><?= icon('check',13) ?> <?= __('save', 'Guardar') ?></button>
+    </div>
 </div>
 
 <form method="POST" id="broadcast-form">
     <?= kp_csrf_field() ?>
-    <div class="grid-12" style="gap:24px;margin-top:24px">
-        <div class="span-8 col" style="gap:32px">
-            <?php foreach (['podcasting' => __('bc_section_podcasting', 'Directorios de Podcasts'), 'social' => __('bc_section_social', 'Redes Sociales'), 'funding' => __('bc_section_funding', 'Plataformas de Financiamiento')] as $type => $title): ?>
-            <section id="<?= $type ?>" class="card card-lg" style="padding:0;overflow:hidden">
+    <?php
+      $bcTabs = [
+        'podcasting' => ['label' => __('bc_nav_podcasting', 'Podcasting'), 'title' => __('bc_section_podcasting', 'Directorios de Podcasts'), 'icon' => 'rss'],
+        'social'     => ['label' => __('bc_nav_social', 'Redes Sociales'), 'title' => __('bc_section_social', 'Redes Sociales'), 'icon' => 'globe'],
+        'funding'    => ['label' => __('bc_nav_funding', 'Financiamiento'), 'title' => __('bc_section_funding', 'Plataformas de Financiamiento'), 'icon' => 'star'],
+      ];
+    ?>
+    <div class="kp-pref-shell" data-auto-tabs="1" style="margin-top:20px">
+        <div class="kp-pref-tabs-wrap">
+            <nav class="kp-pref-tabs" role="tablist">
+                <?php foreach ($bcTabs as $type => $meta): ?>
+                    <a href="#<?= $type ?>" class="kp-pref-tab <?= $type === 'podcasting' ? 'active' : '' ?>" data-tab="<?= $type ?>" role="tab"><?= icon($meta['icon'], 14) ?> <span><?= e($meta['label']) ?></span></a>
+                <?php endforeach; ?>
+            </nav>
+            <div class="kp-pref-select-wrap">
+                <select class="select kp-pref-select" aria-label="Broadcast">
+                    <?php foreach ($bcTabs as $type => $meta): ?>
+                        <option value="<?= $type ?>"><?= e($meta['label']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+        <?php foreach ($bcTabs as $type => $meta): $title = $meta['title']; ?>
+            <section id="<?= $type ?>" class="card card-lg kp-pref-panel <?= $type === 'podcasting' ? 'active' : '' ?>" data-panel="<?= $type ?>" style="padding:0;overflow:hidden">
                 <header class="section-head" style="padding:24px 24px 16px;border-bottom:1px solid var(--border);margin:0">
                     <h2 style="font-size:18px;font-weight:600"><?= $title ?></h2>
                 </header>
@@ -134,41 +157,12 @@ function get_platform_svg($type, $slug) {
                 </div>
             </section>
             <?php endforeach; ?>
-        </div>
-
-        <div class="span-4 col" style="gap:16px;align-items:stretch">
-            <aside class="form-toc" style="position:sticky;top:88px">
-                <a href="#podcasting" class="form-toc-item active"><?= __('bc_nav_podcasting', 'Podcasting') ?></a>
-                <a href="#social" class="form-toc-item"><?= __('bc_nav_social', 'Redes Sociales') ?></a>
-                <a href="#funding" class="form-toc-item"><?= __('bc_nav_funding', 'Financiamiento') ?></a>
-            </aside>
-            <div class="col" style="gap:8px;position:sticky;top:220px">
-                <button type="submit" form="broadcast-form" class="btn btn-primary" style="width:100%;justify-content:center"><?= icon('check',13) ?> <?= __('save', 'Guardar') ?></button>
+        <div class="kp-unsaved-bar" role="status" aria-live="polite">
+            <span class="kp-unsaved-text"><?= __('pref_unsaved_changes', 'Tienes cambios sin guardar') ?></span>
+            <div class="kp-unsaved-actions">
+                <button type="button" class="btn btn-ghost btn-sm" data-kp-discard><?= __('pref_discard', 'Descartar') ?></button>
+                <button type="submit" form="broadcast-form" class="btn btn-primary btn-sm"><?= __('save', 'Guardar') ?></button>
             </div>
         </div>
     </div>
 </form>
-
-<script>
-// Simple ScrollSpy para el ToC de la izquierda
-document.addEventListener('DOMContentLoaded', () => {
-  const sections = document.querySelectorAll('section.card');
-  const navLinks = document.querySelectorAll('.form-toc-item');
-  
-  window.addEventListener('scroll', () => {
-    let current = '';
-    sections.forEach(section => {
-      const sectionTop = section.offsetTop;
-      if (scrollY >= (sectionTop - 120)) {
-        current = section.getAttribute('id');
-      }
-    });
-    navLinks.forEach(link => {
-      link.classList.remove('active');
-      if (link.getAttribute('href').substring(1) === current) {
-        link.classList.add('active');
-      }
-    });
-  });
-});
-</script>
