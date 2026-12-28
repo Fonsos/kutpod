@@ -257,15 +257,15 @@ function kp_ap_resolve_episode($podcast, ?string $targetLink): ?array {
   $candidateSlugs = [];
 
   // Patrón 1: /users/{pod}/notes/{slug} o /users/{pod}/activities/{slug}
-  if (preg_match('#/users/[^/]+/(?:notes|activities)/([^/?#]+)#i', $targetLink, $m)) {
+  if (preg_match('#/users/[^/]+/(?:notes|activities)/([^/?\#]+)#i', $targetLink, $m)) {
     $candidateSlugs[] = $m[1];
   }
   // Patrón 2: /notes/{slug} o /activities/{slug} (sin /users/)
-  if (preg_match('#/(?:notes|activities)/([^/?#]+)#i', $targetLink, $m)) {
+  if (preg_match('#/(?:notes|activities)/([^/?\#]+)#i', $targetLink, $m)) {
     $candidateSlugs[] = $m[1];
   }
   // Patrón 3: /@{pod}/{slug} o /embed/@{pod}/{slug}
-  if (preg_match('#/(?:embed/)?@[^/]+/([^/?#]+)#i', $targetLink, $m)) {
+  if (preg_match('#/(?:embed/)?@[^/]+/([^/?\#]+)#i', $targetLink, $m)) {
     $candidateSlugs[] = $m[1];
   }
   // Patrón 4: Parámetros de consulta ?slug={slug} o ?ep={slug} o ?id={id}
