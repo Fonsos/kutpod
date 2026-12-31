@@ -1,11 +1,22 @@
 {{template "kp_admin_top" .}}
-{{if .Message}}<div style="color:#10b981;margin-bottom:14px">✓ {{.Message}}</div>{{end}}
-{{if .Error}}<div style="color:#ef4444;margin-bottom:14px">{{.Error}}</div>{{end}}
-<div class="card" style="padding:24px;max-width:640px">
-  <h3 style="margin:0 0 12px">Importar Podcast desde Feed RSS</h3>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Importar RSS</h1>
+    <p class="page-sub">Migra un podcast completo y todos sus episodios desde cualquier feed RSS externo</p>
+  </div>
+</div>
+{{if .Message}}<div class="card" style="padding:12px 16px;margin-bottom:16px;border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.08);color:#10b981;font-size:13.5px;font-weight:500">✓ {{.Message}}</div>{{end}}
+{{if .Error}}<div class="card" style="padding:12px 16px;margin-bottom:16px;border-color:rgba(248,113,113,0.35);background:rgba(248,113,113,0.08);color:#f87171;font-size:13.5px;font-weight:500">{{.Error}}</div>{{end}}
+
+<div class="card" style="padding:24px;max-width:680px">
+  <div class="card-title" style="margin-bottom:10px">Importar Podcast desde Feed RSS</div>
+  <p class="help" style="margin:0 0 14px">Se crearán el podcast y todos los episodios encontrados en el feed conservando títulos, notas, audios y fechas.</p>
   <form method="post">
-    <div style="margin-bottom:14px"><label>URL del Feed RSS</label><input class="input" type="url" name="feed_url" required placeholder="https://ejemplo.com/feed.xml"></div>
-    <button class="btn btn-accent" type="submit">Importar feed</button>
+    <div class="field" style="margin-bottom:16px">
+      <div class="label">URL del Feed RSS</div>
+      <input class="input" type="url" name="feed_url" required placeholder="https://ejemplo.com/feed.xml">
+    </div>
+    <button class="btn btn-primary" type="submit">Importar feed</button>
   </form>
 </div>
 {{template "kp_admin_bottom" .}}

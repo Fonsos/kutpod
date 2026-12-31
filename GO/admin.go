@@ -292,21 +292,39 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		app.renderAdmin(w, "admin_new_episode.html", "new-episode", "Nuevo episodio", user, map[string]any{"Podcasts": pods})
 
 	case page == "alerts":
+		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			switch r.FormValue("action") {
+			case "delete_one":
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM alerts WHERE id = ?`), r.FormValue("id"))
+			case "clear_all":
+				_, _ = app.store.db.Exec(`DELETE FROM alerts`)
+			}
+			http.Redirect(w, r, "/admin/alerts", http.StatusSeeOther)
+			return
+		}
 		_, _ = app.store.db.Exec(`UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL`)
 		tab := strings.TrimSpace(r.URL.Query().Get("tab"))
 		if tab == "" {
 			tab = "all"
 		}
 		allAlerts := app.store.ListAlerts(200)
+		counts := map[string]int{"all": len(allAlerts)}
 		var filtered []Alert
 		for _, a := range allAlerts {
-			if tab == "all" || a.Kind == tab || (tab == "system" && a.Kind != "voicemail" && a.Kind != "fediverse" && a.Kind != "downloads" && a.Kind != "milestones") {
+			cat := a.Kind
+			if cat != "voicemail" && cat != "fediverse" && cat != "downloads" && cat != "milestones" {
+				cat = "system"
+			}
+			counts[cat]++
+			if tab == "all" || cat == tab {
 				filtered = append(filtered, a)
 			}
 		}
 		app.renderAdmin(w, "admin_alerts.html", "alerts", "Alertas", user, map[string]any{
 			"Alerts": filtered,
 			"Tab":    tab,
+			"Counts": counts,
 		})
 
 	case page == "import":
@@ -388,15 +406,40 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		pods, _ := app.store.ListPodcasts()
-		eps, _ := app.store.ListEpisodes(0, true, "", "", 50)
+		eps, _ := app.store.ListEpisodes(0, true, "", "", 100)
+		var totalDL, totalEps, maxPodDL, maxEpDL int64
+		for _, p := range pods {
+			totalDL += p.Downloads
+			totalEps += int64(p.EpisodeCount)
+			if p.Downloads > maxPodDL {
+				maxPodDL = p.Downloads
+			}
+		}
+		for _, e := range eps {
+			if e.Downloads > maxEpDL {
+				maxEpDL = e.Downloads
+			}
+		}
+		if maxPodDL < 1 {
+			maxPodDL = 1
+		}
+		if maxEpDL < 1 {
+			maxEpDL = 1
+		}
+		avgDL := int64(0)
+		if totalEps > 0 {
+			avgDL = totalDL / totalEps
+		}
 		app.renderAdmin(w, "admin_analytics.html", "analytics", "Estadísticas", user, map[string]any{
 			"Podcasts": pods, "Episodes": eps, "ImportMsg": importMsg,
+			"TotalDL": totalDL, "TotalEps": totalEps, "TotalPods": len(pods), "AvgDL": avgDL,
+			"MaxPodDL": maxPodDL, "MaxEpDL": maxEpDL,
 		})
 
 	case page == "preferences":
 		if r.Method == http.MethodPost {
 			_ = r.ParseForm()
-			for _, k := range []string{"instance_name", "instance_tagline", "public_theme", "public_accent", "admin_theme", "admin_accent", "admin_mastodon_url", "smtp_host", "smtp_port", "smtp_user", "smtp_pass", "from_email", "alert_email_to"} {
+			for _, k := range []string{"instance_name", "instance_tagline", "instance_domain", "instance_lang", "rss_limit", "public_theme", "public_accent", "admin_theme", "admin_accent", "admin_mastodon_url", "smtp_host", "smtp_port", "smtp_user", "smtp_pass", "from_email", "alert_email_to"} {
 				if v, ok := r.Form[k]; ok && len(v) > 0 {
 					_ = app.store.SetSetting(k, strings.TrimSpace(v[0]))
 				}
@@ -565,7 +608,16 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		})
 
 	case page == "fediverse":
-		rows, _ := app.store.db.Query(`SELECT f.id, p.title, f.handle, f.followed_at FROM fediverse_followers f JOIN podcasts p ON p.id = f.podcast_id ORDER BY f.id DESC LIMIT 100`)
+		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			if r.FormValue("action") == "delete_follower" {
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM fediverse_followers WHERE id = ?`), r.FormValue("id"))
+			}
+			http.Redirect(w, r, "/admin/fediverse", http.StatusSeeOther)
+			return
+		}
+		pods, _ := app.store.ListPodcasts()
+		rows, _ := app.store.db.Query(`SELECT f.id, p.title, f.handle, f.followed_at FROM fediverse_followers f JOIN podcasts p ON p.id = f.podcast_id ORDER BY f.id DESC LIMIT 200`)
 		var followers []map[string]any
 		if rows != nil {
 			defer rows.Close()
@@ -577,26 +629,64 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		app.renderAdmin(w, "admin_fediverse.html", "fediverse", "Fediverso", user, map[string]any{"Followers": followers})
+		var pendingQueue int
+		_ = app.store.db.QueryRow(`SELECT COUNT(*) FROM ap_queue WHERE status = 'pending'`).Scan(&pendingQueue)
+		app.renderAdmin(w, "admin_fediverse.html", "fediverse", "Fediverso", user, map[string]any{
+			"Followers": followers, "FollowerCount": len(followers), "Podcasts": pods,
+			"PendingQueue": pendingQueue, "Host": r.Host,
+		})
 
 	case page == "backups":
 		bdir := filepath.Join(app.cfg.DataDir, "storage", "backups")
 		_ = os.MkdirAll(bdir, 0o755)
+		if dl := r.URL.Query().Get("download"); dl != "" {
+			clean := filepath.Base(dl)
+			fp := filepath.Join(bdir, clean)
+			if fi, err := os.Stat(fp); err == nil && !fi.IsDir() {
+				w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, clean))
+				w.Header().Set("Content-Type", "application/octet-stream")
+				http.ServeFile(w, r, fp)
+				return
+			}
+		}
 		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			if r.FormValue("action") == "delete" {
+				clean := filepath.Base(r.FormValue("file"))
+				if clean != "" && clean != "." && clean != ".." {
+					_ = os.Remove(filepath.Join(bdir, clean))
+				}
+				http.Redirect(w, r, "/admin/backups?deleted=1", http.StatusSeeOther)
+				return
+			}
 			dst := filepath.Join(bdir, fmt.Sprintf("kutpod_%s.db", time.Now().Format("20060102_150405")))
 			_, _ = app.store.db.Exec(`VACUUM INTO ?`, dst)
 			http.Redirect(w, r, "/admin/backups?created=1", http.StatusSeeOther)
 			return
 		}
 		entries, _ := os.ReadDir(bdir)
-		var files []string
+		var files []map[string]any
+		var totalBytes int64
 		for i := len(entries) - 1; i >= 0; i-- {
-			if !entries[i].IsDir() {
-				files = append(files, entries[i].Name())
+			if entries[i].IsDir() {
+				continue
 			}
+			info, err := entries[i].Info()
+			if err != nil {
+				continue
+			}
+			totalBytes += info.Size()
+			files = append(files, map[string]any{
+				"Name":    entries[i].Name(),
+				"SizeMB":  fmt.Sprintf("%.2f MB", float64(info.Size())/(1024*1024)),
+				"ModTime": info.ModTime().Format("2006-01-02 15:04"),
+			})
 		}
 		app.renderAdmin(w, "admin_backups.html", "backups", "Respaldos", user, map[string]any{
-			"Backups": files, "Created": r.URL.Query().Get("created") == "1",
+			"Backups": files, "BackupCount": len(files),
+			"TotalSize": fmt.Sprintf("%.2f MB", float64(totalBytes)/(1024*1024)),
+			"Created":   r.URL.Query().Get("created") == "1",
+			"Deleted":   r.URL.Query().Get("deleted") == "1",
 		})
 
 	case strings.HasPrefix(page, "edit-podcast"):

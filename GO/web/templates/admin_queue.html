@@ -1,19 +1,37 @@
 {{template "kp_admin_top" .}}
-<div class="card" style="padding:20px;margin-bottom:20px;max-width:640px">
-  <h3 style="margin:0 0 12px">Normalizar audio con FFmpeg (-16 LUFS)</h3>
-  <form method="post" style="display:flex;gap:10px">
-    <select class="input" name="episode_id" required>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Cola de procesos</h1>
+    <p class="page-sub">Normalización de audio con FFmpeg (-16 LUFS) y trabajos en segundo plano</p>
+  </div>
+</div>
+
+<div class="card" style="padding:20px;margin-bottom:20px;max-width:740px">
+  <div class="card-title" style="margin-bottom:10px">Normalizar episodio (-16 LUFS)</div>
+  <p class="help" style="margin:0 0 12px">Selecciona un episodio para enviarlo a la cola de normalización FFmpeg.</p>
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap">
+    <select class="select" name="episode_id" required style="flex:1;min-width:260px">
       {{range .Episodes}}<option value="{{.ID}}">{{.PodcastTitle}} — {{.Title}}</option>{{end}}
     </select>
-    <button class="btn btn-accent" type="submit">Encolar</button>
+    <button class="btn btn-primary" type="submit">Encolar proceso</button>
   </form>
 </div>
+
 <div class="card" style="padding:20px">
-  <h3 style="margin:0 0 12px">Cola de procesos</h3>
+  <div class="card-title" style="margin-bottom:14px">Historial de trabajos</div>
   <table class="table" style="width:100%">
     <thead><tr><th>ID</th><th>Episodio</th><th>Estado</th><th>Fecha</th></tr></thead>
     <tbody>
-      {{range .Jobs}}<tr><td>{{.ID}}</td><td>{{.Title}}</td><td><span class="badge">{{.Status}}</span></td><td>{{.CreatedAt}}</td></tr>{{end}}
+      {{range .Jobs}}
+      <tr>
+        <td class="tabular"><code>#{{.ID}}</code></td>
+        <td><strong>{{.Title}}</strong></td>
+        <td><span class="badge">{{.Status}}</span></td>
+        <td class="tabular" style="font-size:12.5px;color:var(--text-3)">{{.CreatedAt}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="4" style="text-align:center;color:var(--text-3);padding:24px">No hay procesos en cola en este momento.</td></tr>
+      {{end}}
     </tbody>
   </table>
 </div>
