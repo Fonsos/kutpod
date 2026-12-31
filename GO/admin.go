@@ -199,6 +199,9 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 						audioURL = "/media/" + pod.Slug + "/" + fname
 						audioMIME = "audio/mpeg"
 					}
+				} else if rawURL := strings.TrimSpace(r.FormValue("audio_url")); strings.HasPrefix(rawURL, "https://") || strings.HasPrefix(rawURL, "http://") || strings.HasPrefix(rawURL, "/") {
+					audioURL = rawURL
+					audioMIME = "audio/mpeg"
 				}
 				season, _ := strconv.Atoi(r.FormValue("season"))
 				number, _ := strconv.Atoi(r.FormValue("number"))
