@@ -11,6 +11,8 @@ declare(strict_types=1);
 $user = api_require_user();
 $pdo  = kp_db();
 
+require_once __DIR__ . '/../../includes/helpers.php'; // kp_handle_domain()
+
 $is_admin = in_array($user['role'], ['owner', 'admin'], true);
 
 if ($is_admin) {
