@@ -8,18 +8,62 @@
         {{range .Podcasts}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
       </select>
     </div>
-    <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" required></div>
-    <div class="field-row-3" style="margin-bottom:12px">
-      <div><label>Temporada</label><input class="input" type="number" name="season" value="1"></div>
-      <div><label>Episodio #</label><input class="input" type="number" name="number" value="1"></div>
-      <div><label>Duración (seg)</label><input class="input" type="number" name="duration_secs" value="0"></div>
+    <div style="display:grid;grid-template-columns:160px 1fr;gap:16px;margin-bottom:14px;align-items:start">
+      <div>
+        <label style="display:block;margin-bottom:6px;font-size:13px">Portada del episodio</label>
+        <label for="kp-go-cover" id="kp-go-cover-label" style="display:grid;place-items:center;aspect-ratio:1;border-radius:12px;background:var(--surface-2,rgba(15,23,42,0.5));border:1px dashed var(--border,rgba(148,163,184,0.35));cursor:pointer;font-size:12px;color:#94a3b8;text-align:center;background-size:cover;background-position:center">Subir portada</label>
+        <input id="kp-go-cover" type="file" name="cover" accept="image/*" hidden>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div>
+          <label>Título</label>
+          <input class="input" type="text" name="title" required oninput="var sl=document.getElementById('kp-go-slug');if(sl&&!sl.dataset.manual){sl.value=this.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}">
+        </div>
+        <div>
+          <label>Permalink</label>
+          <div style="display:flex;gap:8px">
+            <input id="kp-go-slug" class="input" type="text" name="custom_slug" placeholder="titulo-del-episodio" oninput="this.dataset.manual='1'">
+            <button type="button" class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.origin+'/'+document.getElementById('kp-go-slug').value);this.textContent='¡Copiado!';var b=this;setTimeout(function(){b.textContent='Copiar';},1500);">Copiar</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+          <div><label>Temporada</label><input class="input" type="number" name="season" value="1"></div>
+          <div><label>Episodio #</label><input class="input" type="number" name="number" value="1"></div>
+          <div>
+            <label>Tipo</label>
+            <select class="input" name="ep_type">
+              <option value="full">Full (Completo)</option>
+              <option value="trailer">Trailer</option>
+              <option value="bonus">Bonus (Extra)</option>
+            </select>
+          </div>
+          <div>
+            <label>Contenido</label>
+            <select class="input" name="parental">
+              <option value="clean">Limpio</option>
+              <option value="explicit">Explícito</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 130px;gap:10px">
+          <div>
+            <label>Estado</label>
+            <select class="input" name="status">
+              <option value="published">Publicado</option>
+              <option value="draft">Borrador</option>
+            </select>
+          </div>
+          <div>
+            <label>Publicación</label>
+            <input class="input" type="datetime-local" name="publish_at">
+          </div>
+          <div><label>Duración (seg)</label><input class="input" type="number" name="duration_secs" value="0"></div>
+        </div>
+      </div>
     </div>
-    <div style="margin-bottom:12px">
-      <label>Estado</label>
-      <select class="input" name="status">
-        <option value="published">Publicado</option>
-        <option value="draft">Borrador</option>
-      </select>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div><label>URL de transcripción (VTT/SRT)</label><input class="input" type="text" name="transcript_url" placeholder="/media/..."></div>
+      <div><label>URL de capítulos (JSON)</label><input class="input" type="text" name="chapters_url" placeholder="/media/..."></div>
     </div>
     <div style="margin-bottom:14px">
       <div class="kp-source-tabs" role="tablist" style="display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--surface-2,rgba(15,23,42,0.55));border:1px solid var(--border,rgba(148,163,184,0.2));margin-bottom:12px">
