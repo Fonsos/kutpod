@@ -1,0 +1,12 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:24px;max-width:440px;margin:48px auto">
+  <h3 style="margin:0 0 8px">Recuperar contraseña</h3>
+  <p style="color:var(--text-3,#94a3b8);font-size:13.5px;margin:0 0 16px">Introduce tu correo electrónico para solicitar instrucciones de recuperación.</p>
+  {{if .Message}}<div style="padding:10px 14px;border-radius:8px;background:rgba(16,185,129,0.1);color:#10b981;margin-bottom:14px">{{.Message}}</div>{{end}}
+  <form method="post">
+    <div class="field" style="margin-bottom:14px"><div class="label">Email</div><input class="input" type="email" name="email" required placeholder="tu@correo.com"></div>
+    <button class="btn btn-primary" type="submit" style="width:100%">Enviar enlace</button>
+  </form>
+  <div style="margin-top:14px;text-align:center"><a href="/admin/login" style="font-size:13px;color:var(--accent,#ff5f7e)">← Volver al inicio de sesión</a></div>
+</div>
+{{template "kp_admin_bottom" .}}

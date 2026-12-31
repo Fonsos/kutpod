@@ -1,18 +1,69 @@
 {{template "kp_admin_top" .}}
-{{if .Saved}}<div style="color:#10b981;margin-bottom:14px">✓ Plugins actualizados.</div>{{end}}
-<div class="card" style="padding:20px">
-  <h3 style="margin:0 0 16px">Plugins de KutPod</h3>
-  <form method="post">
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Plugins</h1>
+    <p class="page-sub">Activa o desactiva extensiones de KutPod (misma lista y compatibilidad que PHP)</p>
+  </div>
+</div>
+{{if .Saved}}<div class="card" style="padding:12px 16px;margin-bottom:16px;border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.08);color:#10b981;font-size:13.5px;font-weight:500">✓ Plugins actualizados.</div>{{end}}
+
+<form method="post">
+  <div class="card" style="padding:16px;margin-bottom:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="btn btn-primary" data-pfilter="all">Todos</button>
+      <button type="button" class="btn btn-ghost" data-pfilter="active">Activos</button>
+      <button type="button" class="btn btn-ghost" data-pfilter="inactive">Inactivos</button>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="kp-plugin-search" class="input" type="search" placeholder="Buscar plugin..." style="max-width:220px">
+      <button class="btn btn-primary" type="submit">Guardar plugins</button>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px" id="kp-plugin-grid">
     {{range .Plugins}}
-    <label style="display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);cursor:pointer">
-      <input type="checkbox" name="plugins[]" value="{{.ID}}" {{if .Active}}checked{{end}} style="margin-top:4px">
+    <label class="card" data-plugin-card data-active="{{if .Active}}1{{else}}0{{end}}" data-search="{{.Name}} {{.Description}} {{.ID}}" style="padding:16px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;cursor:pointer">
       <div>
-        <div><strong>{{.Name}}</strong> <span class="badge">v{{.Version}}</span></div>
-        <div style="font-size:13px;color:var(--text-3);margin-top:4px">{{.Description}}</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <strong style="font-size:14.5px">{{.Name}}</strong>
+          <span class="badge" style="font-size:11px">v{{.Version}}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text-3);line-height:1.45">{{.Description}}</div>
       </div>
+      <span class="toggle" style="flex-shrink:0;margin-top:2px">
+        <input type="checkbox" name="plugins[]" value="{{.ID}}" {{if .Active}}checked{{end}}>
+        <span class="toggle-track"></span>
+      </span>
     </label>
     {{end}}
-    <button class="btn btn-accent" type="submit" style="margin-top:16px">Guardar plugins</button>
-  </form>
-</div>
+  </div>
+</form>
+
+<script>
+(function(){
+  var filter = 'all';
+  var search = document.getElementById('kp-plugin-search');
+  var cards = document.querySelectorAll('[data-plugin-card]');
+  var btns = document.querySelectorAll('[data-pfilter]');
+  function apply(){
+    var q = (search ? search.value : '').toLowerCase();
+    cards.forEach(function(c){
+      var okF = filter === 'all' || (filter === 'active' && c.dataset.active === '1') || (filter === 'inactive' && c.dataset.active === '0');
+      var okQ = !q || c.dataset.search.toLowerCase().indexOf(q) >= 0;
+      c.style.display = (okF && okQ) ? 'flex' : 'none';
+    });
+  }
+  btns.forEach(function(b){
+    b.addEventListener('click', function(){
+      filter = this.dataset.pfilter;
+      btns.forEach(function(x){
+        x.classList.toggle('btn-primary', x.dataset.pfilter === filter);
+        x.classList.toggle('btn-ghost', x.dataset.pfilter !== filter);
+      });
+      apply();
+    });
+  });
+  if (search) search.addEventListener('input', apply);
+})();
+</script>
 {{template "kp_admin_bottom" .}}

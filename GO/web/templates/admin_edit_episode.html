@@ -1,24 +1,111 @@
 {{template "kp_admin_top" .}}
-<div class="card" style="padding:24px;max-width:760px">
-  <h3 style="margin:0 0 16px">Editar episodio</h3>
-  <form method="post">
-    <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" value="{{.Episode.Title}}" required></div>
-    <div class="field-row-3" style="margin-bottom:12px">
-      <div><label>Temporada</label><input class="input" type="number" name="season" value="{{.Episode.Season}}"></div>
-      <div><label>Episodio #</label><input class="input" type="number" name="number" value="{{.Episode.Number}}"></div>
+<div class="card" style="padding:24px;max-width:960px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
+    <h3 style="margin:0">Editar episodio: {{.Episode.Title}}</h3>
+    <a class="btn" href="/admin/podcast/{{.Episode.PodcastSlug}}" style="text-decoration:none">← Volver</a>
+  </div>
+  <form method="post" enctype="multipart/form-data">
+    <div style="display:grid;grid-template-columns:180px 1fr;gap:20px;margin-bottom:16px;align-items:start">
       <div>
-        <label>Estado</label>
-        <select class="input" name="status">
-          <option value="published" {{if eq .Episode.Status "published"}}selected{{end}}>Publicado</option>
-          <option value="draft" {{if eq .Episode.Status "draft"}}selected{{end}}>Borrador</option>
-          <option value="scheduled" {{if eq .Episode.Status "scheduled"}}selected{{end}}>Programado</option>
-        </select>
+        <label class="label" style="display:block;margin-bottom:6px">Portada del episodio</label>
+        <label for="kp-ep-cover" style="display:grid;place-items:center;aspect-ratio:1;border-radius:12px;background:var(--surface-2,rgba(15,23,42,0.5));border:1px dashed var(--border,rgba(148,163,184,0.35));cursor:pointer;overflow:hidden;background-size:cover;background-position:center;{{if .Episode.Cover}}background-image:url('{{.Episode.Cover}}');{{end}}">
+          {{if not .Episode.Cover}}<span style="font-size:12px;color:#94a3b8;text-align:center;padding:8px">Subir portada</span>{{end}}
+        </label>
+        <input id="kp-ep-cover" type="file" name="cover" accept="image/*" hidden>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div>
+          <label class="label">Título</label>
+          <input class="input" type="text" name="title" value="{{.Episode.Title}}" required>
+        </div>
+        <div>
+          <label class="label">Permalink</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="kp-edit-slug" class="input" type="text" name="custom_slug" value="{{.Episode.Slug}}">
+            <button type="button" class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.origin+'/@{{.Episode.PodcastSlug}}/'+document.getElementById('kp-edit-slug').value);this.textContent='¡Copiado!';var b=this;setTimeout(function(){b.textContent='Copiar';},1500);">Copiar</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+          <div><label class="label">Temporada</label><input class="input" type="number" name="season" value="{{.Episode.Season}}"></div>
+          <div><label class="label">Episodio #</label><input class="input" type="number" name="number" value="{{.Episode.Number}}"></div>
+          <div>
+            <label class="label">Tipo</label>
+            <select class="input" name="ep_type">
+              <option value="full" {{if eq .Episode.EpType "full"}}selected{{end}}>Full (Completo)</option>
+              <option value="trailer" {{if eq .Episode.EpType "trailer"}}selected{{end}}>Trailer</option>
+              <option value="bonus" {{if eq .Episode.EpType "bonus"}}selected{{end}}>Bonus (Extra)</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Contenido</label>
+            <select class="input" name="parental">
+              <option value="clean" {{if ne .Episode.Parental "explicit"}}selected{{end}}>Limpio</option>
+              <option value="explicit" {{if eq .Episode.Parental "explicit"}}selected{{end}}>Explícito</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 140px;gap:10px">
+          <div>
+            <label class="label">Estado</label>
+            <select class="input" name="status">
+              <option value="published" {{if eq .Episode.Status "published"}}selected{{end}}>Publicado</option>
+              <option value="draft" {{if eq .Episode.Status "draft"}}selected{{end}}>Borrador</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Fecha de publicación</label>
+            <input class="input" type="datetime-local" name="publish_at" value="{{.PublishAtInput}}">
+          </div>
+          <div>
+            <label class="label">Duración (seg)</label>
+            <input class="input" type="number" name="duration_secs" value="{{.Episode.DurationSecs}}">
+          </div>
+        </div>
       </div>
     </div>
-    <div style="margin-bottom:16px"><label>Notas (Markdown)</label><textarea class="input" name="notes_md" rows="10">{{.Episode.NotesMD}}</textarea></div>
-    <div style="display:flex;gap:12px">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div>
+        <label class="label">URL de audio (o reemplaza archivo)</label>
+        <input class="input" type="url" name="audio_url" value="{{.Episode.AudioURL}}" placeholder="https://cdn.ejemplo.com/ep.mp3">
+      </div>
+      <div>
+        <label class="label">Reemplazar archivo de audio</label>
+        <input class="input" type="file" name="audio" accept="audio/*">
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div><label class="label">URL de transcripción (VTT/SRT)</label><input class="input" type="text" name="transcript_url" value="{{.Episode.TranscriptURL}}" placeholder="/media/..."></div>
+      <div><label class="label">URL de capítulos (JSON)</label><input class="input" type="text" name="chapters_url" value="{{.Episode.ChaptersURL}}" placeholder="/media/..."></div>
+    </div>
+
+    <div style="margin-bottom:14px;padding:14px;border-radius:12px;background:var(--surface-2,rgba(15,23,42,0.45));border:1px solid var(--border,rgba(148,163,184,0.25))">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <strong>Video Podcast (opcional)</strong>
+        {{if .MediaRow}}<span class="badge">{{.MediaRow.Status}}</span>{{end}}
+      </div>
+      <input class="input" type="file" name="video" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v">
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer">
+        <input type="checkbox" name="include_video_in_rss" value="1" {{if and .MediaRow .MediaRow.IncludeVideoInRSS}}checked{{end}}>
+        <span>Incluir video en el feed RSS principal</span>
+      </label>
+      {{if .MediaRow}}
+      <div style="display:flex;gap:10px;align-items:center;margin-top:8px">
+        {{if eq .MediaRow.Status "ready"}}<a class="btn" href="/admin/episodes/{{.Episode.ID}}/export-video" style="text-decoration:none;font-size:12.5px">📦 Exportar Spotify / YouTube (ZIP)</a>{{end}}
+        <button type="submit" name="delete_video" value="1" class="btn" style="color:#f87171;font-size:12.5px" onclick="return confirm('¿Eliminar el video de este episodio?');">Eliminar video</button>
+      </div>
+      {{end}}
+    </div>
+
+    <div style="margin-bottom:16px">
+      <label class="label">Notas del episodio (Markdown)</label>
+      <textarea class="input" name="notes_md" rows="10">{{.Episode.NotesMD}}</textarea>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:space-between">
       <button class="btn btn-accent" type="submit">Guardar cambios</button>
-      <button class="btn btn-ghost" type="submit" name="action" value="delete" onclick="return confirm('¿Eliminar este episodio?')" style="color:#ef4444">Eliminar episodio</button>
+      <button class="btn" type="submit" name="action" value="delete" style="color:#f87171" onclick="return confirm('¿Eliminar este episodio permanentemente?');">Eliminar episodio</button>
     </div>
   </form>
 </div>

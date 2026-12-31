@@ -102,6 +102,15 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if p == "/admin/forgot" || p == "/admin/forgot.php" || p == "/admin/reset" || p == "/admin/reset.php" || p == "/admin/recover" || p == "/admin/recover.php" {
+		msg := ""
+		if r.Method == http.MethodPost {
+			msg = "Si el correo existe en la instancia, recibirás las instrucciones de recuperación."
+		}
+		app.renderAdmin(w, "admin_forgot.html", "forgot", "Recuperar contraseña", nil, map[string]any{"Message": msg})
+		return
+	}
+
 	user := app.store.CurrentAdminUser(r)
 	if user == nil {
 		http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
@@ -173,7 +182,30 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			pod, err := app.store.GetPodcastBySlugOrID(podKey)
 			if err == nil {
 				title := strings.TrimSpace(r.FormValue("title"))
-				slug := makeSlug(title)
+				slug := makeSlug(r.FormValue("custom_slug"))
+				if slug == "" {
+					slug = makeSlug(title)
+				}
+				epType := r.FormValue("ep_type")
+				if epType != "trailer" && epType != "bonus" {
+					epType = "full"
+				}
+				parental := r.FormValue("parental")
+				if parental != "explicit" {
+					parental = "clean"
+				}
+				var coverURL string
+				if cf, chdr, cerr := r.FormFile("cover"); cerr == nil {
+					defer cf.Close()
+					cdir := filepath.Join(app.cfg.DataDir, "media", pod.Slug)
+					_ = os.MkdirAll(cdir, 0o755)
+					cname := "ep_" + slug + "_" + randomHex(4) + strings.ToLower(filepath.Ext(chdr.Filename))
+					if cdst, oerr := os.Create(filepath.Join(cdir, cname)); oerr == nil {
+						_, _ = io.Copy(cdst, cf)
+						_ = cdst.Close()
+						coverURL = "/media/" + pod.Slug + "/" + cname
+					}
+				}
 				var audioURL, audioMIME string
 				var audioBytes int64
 				if f, hdr, err := r.FormFile("audio"); err == nil {
@@ -199,18 +231,27 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 						audioURL = "/media/" + pod.Slug + "/" + fname
 						audioMIME = "audio/mpeg"
 					}
+				} else if rawURL := strings.TrimSpace(r.FormValue("audio_url")); strings.HasPrefix(rawURL, "https://") || strings.HasPrefix(rawURL, "http://") || strings.HasPrefix(rawURL, "/") {
+					audioURL = rawURL
+					audioMIME = "audio/mpeg"
 				}
 				season, _ := strconv.Atoi(r.FormValue("season"))
 				number, _ := strconv.Atoi(r.FormValue("number"))
 				dur, _ := strconv.Atoi(r.FormValue("duration_secs"))
 				now := time.Now().UTC().Format("2006-01-02 15:04:05")
+				pubAt := now
+				if rawPub := strings.TrimSpace(r.FormValue("publish_at")); rawPub != "" {
+					if t, terr := time.Parse("2006-01-02T15:04", rawPub); terr == nil {
+						pubAt = t.UTC().Format("2006-01-02 15:04:05")
+					}
+				}
 				var epID int64
 				if app.store.driver == "pgsql" {
-					_ = app.store.db.QueryRow(app.store.rebind(`INSERT INTO episodes (podcast_id, guid, slug, title, season, number, notes_md, audio_url, audio_bytes, audio_mime, duration_secs, status, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
-						pod.ID, randomHex(16), slug, title, season, number, r.FormValue("notes_md"), audioURL, audioBytes, audioMIME, dur, r.FormValue("status"), now, user.ID).Scan(&epID)
+					_ = app.store.db.QueryRow(app.store.rebind(`INSERT INTO episodes (podcast_id, guid, slug, title, season, number, ep_type, parental, notes_md, audio_url, audio_bytes, audio_mime, duration_secs, cover, transcript_url, chapters_url, status, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
+						pod.ID, randomHex(16), slug, title, season, number, epType, parental, r.FormValue("notes_md"), audioURL, audioBytes, audioMIME, dur, coverURL, strings.TrimSpace(r.FormValue("transcript_url")), strings.TrimSpace(r.FormValue("chapters_url")), r.FormValue("status"), pubAt, user.ID).Scan(&epID)
 				} else {
-					res, _ := app.store.db.Exec(app.store.rebind(`INSERT INTO episodes (podcast_id, guid, slug, title, season, number, notes_md, audio_url, audio_bytes, audio_mime, duration_secs, status, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-						pod.ID, randomHex(16), slug, title, season, number, r.FormValue("notes_md"), audioURL, audioBytes, audioMIME, dur, r.FormValue("status"), now, user.ID)
+					res, _ := app.store.db.Exec(app.store.rebind(`INSERT INTO episodes (podcast_id, guid, slug, title, season, number, ep_type, parental, notes_md, audio_url, audio_bytes, audio_mime, duration_secs, cover, transcript_url, chapters_url, status, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+						pod.ID, randomHex(16), slug, title, season, number, epType, parental, r.FormValue("notes_md"), audioURL, audioBytes, audioMIME, dur, coverURL, strings.TrimSpace(r.FormValue("transcript_url")), strings.TrimSpace(r.FormValue("chapters_url")), r.FormValue("status"), pubAt, user.ID)
 					if res != nil {
 						epID, _ = res.LastInsertId()
 					}
@@ -251,21 +292,39 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		app.renderAdmin(w, "admin_new_episode.html", "new-episode", "Nuevo episodio", user, map[string]any{"Podcasts": pods})
 
 	case page == "alerts":
+		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			switch r.FormValue("action") {
+			case "delete_one":
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM alerts WHERE id = ?`), r.FormValue("id"))
+			case "clear_all":
+				_, _ = app.store.db.Exec(`DELETE FROM alerts`)
+			}
+			http.Redirect(w, r, "/admin/alerts", http.StatusSeeOther)
+			return
+		}
 		_, _ = app.store.db.Exec(`UPDATE alerts SET read_at = datetime('now') WHERE read_at IS NULL`)
 		tab := strings.TrimSpace(r.URL.Query().Get("tab"))
 		if tab == "" {
 			tab = "all"
 		}
 		allAlerts := app.store.ListAlerts(200)
+		counts := map[string]int{"all": len(allAlerts)}
 		var filtered []Alert
 		for _, a := range allAlerts {
-			if tab == "all" || a.Kind == tab || (tab == "system" && a.Kind != "voicemail" && a.Kind != "fediverse" && a.Kind != "downloads" && a.Kind != "milestones") {
+			cat := a.Kind
+			if cat != "voicemail" && cat != "fediverse" && cat != "downloads" && cat != "milestones" {
+				cat = "system"
+			}
+			counts[cat]++
+			if tab == "all" || cat == tab {
 				filtered = append(filtered, a)
 			}
 		}
 		app.renderAdmin(w, "admin_alerts.html", "alerts", "Alertas", user, map[string]any{
 			"Alerts": filtered,
 			"Tab":    tab,
+			"Counts": counts,
 		})
 
 	case page == "import":
@@ -347,15 +406,40 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		pods, _ := app.store.ListPodcasts()
-		eps, _ := app.store.ListEpisodes(0, true, "", "", 50)
+		eps, _ := app.store.ListEpisodes(0, true, "", "", 100)
+		var totalDL, totalEps, maxPodDL, maxEpDL int64
+		for _, p := range pods {
+			totalDL += p.Downloads
+			totalEps += int64(p.EpisodeCount)
+			if p.Downloads > maxPodDL {
+				maxPodDL = p.Downloads
+			}
+		}
+		for _, e := range eps {
+			if e.Downloads > maxEpDL {
+				maxEpDL = e.Downloads
+			}
+		}
+		if maxPodDL < 1 {
+			maxPodDL = 1
+		}
+		if maxEpDL < 1 {
+			maxEpDL = 1
+		}
+		avgDL := int64(0)
+		if totalEps > 0 {
+			avgDL = totalDL / totalEps
+		}
 		app.renderAdmin(w, "admin_analytics.html", "analytics", "Estadísticas", user, map[string]any{
 			"Podcasts": pods, "Episodes": eps, "ImportMsg": importMsg,
+			"TotalDL": totalDL, "TotalEps": totalEps, "TotalPods": len(pods), "AvgDL": avgDL,
+			"MaxPodDL": maxPodDL, "MaxEpDL": maxEpDL,
 		})
 
 	case page == "preferences":
 		if r.Method == http.MethodPost {
 			_ = r.ParseForm()
-			for _, k := range []string{"instance_name", "instance_tagline", "public_theme", "public_accent", "admin_theme", "admin_accent", "admin_mastodon_url", "smtp_host", "smtp_port", "smtp_user", "smtp_pass", "from_email", "alert_email_to"} {
+			for _, k := range []string{"instance_name", "instance_tagline", "instance_domain", "instance_lang", "rss_limit", "public_theme", "public_accent", "admin_theme", "admin_accent", "admin_mastodon_url", "smtp_host", "smtp_port", "smtp_user", "smtp_pass", "from_email", "alert_email_to"} {
 				if v, ok := r.Form[k]; ok && len(v) > 0 {
 					_ = app.store.SetSetting(k, strings.TrimSpace(v[0]))
 				}
@@ -395,6 +479,57 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			"Settings": settings, "Saved": r.URL.Query().Get("saved") == "1", "AlertKinds": kindMap,
 			"TranscriptVoicemail": vmTr, "TranscriptEpisodes": epTr,
 		})
+
+	case strings.HasPrefix(page, "edit-user"):
+		uid := strings.Trim(strings.TrimPrefix(page, "edit-user"), "/")
+		if uid == "" {
+			uid = r.URL.Query().Get("id")
+		}
+		uidNum, _ := strconv.ParseInt(uid, 10, 64)
+		var editU User
+		if err := app.store.db.QueryRow(app.store.rebind(`SELECT id, email, name, role FROM users WHERE id = ? LIMIT 1`), uidNum).Scan(&editU.ID, &editU.Email, &editU.Name, &editU.Role); err != nil {
+			http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+			return
+		}
+		saved := false
+		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			name := strings.TrimSpace(r.FormValue("name"))
+			email := strings.TrimSpace(r.FormValue("email"))
+			role := strings.TrimSpace(r.FormValue("role"))
+			if role == "" {
+				role = editU.Role
+			}
+			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE users SET name = ?, email = ?, role = ? WHERE id = ?`), name, email, role, editU.ID)
+			if np := r.FormValue("password"); np != "" {
+				if hash, herr := bcrypt.GenerateFromPassword([]byte(np), bcrypt.DefaultCost); herr == nil {
+					_, _ = app.store.db.Exec(app.store.rebind(`UPDATE users SET password_hash = ? WHERE id = ?`), string(hash), editU.ID)
+				}
+			}
+			editU.Name, editU.Email, editU.Role = name, email, role
+			saved = true
+		}
+		app.renderAdmin(w, "admin_edit_user.html", "users", "Editar usuario", user, map[string]any{"EditUser": editU, "Saved": saved})
+
+	case page == "broadcast":
+		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			_ = app.store.SetSetting("live_stream_url", strings.TrimSpace(r.FormValue("live_stream_url")))
+			_ = app.store.SetSetting("live_title", strings.TrimSpace(r.FormValue("live_title")))
+			if r.FormValue("live_active") == "1" {
+				_ = app.store.SetSetting("live_active", "1")
+			} else {
+				_ = app.store.SetSetting("live_active", "0")
+			}
+			http.Redirect(w, r, "/admin/broadcast?saved=1", http.StatusSeeOther)
+			return
+		}
+		app.renderAdmin(w, "admin_broadcast.html", "broadcast", "Broadcast", user, map[string]any{
+			"Settings": app.store.GetSettings(), "Saved": r.URL.Query().Get("saved") == "1",
+		})
+
+	case page == "update":
+		app.renderAdmin(w, "admin_update.html", "update", "Actualizaciones", user, nil)
 
 	case page == "users":
 		if r.Method == http.MethodPost {
@@ -473,7 +608,16 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		})
 
 	case page == "fediverse":
-		rows, _ := app.store.db.Query(`SELECT f.id, p.title, f.handle, f.followed_at FROM fediverse_followers f JOIN podcasts p ON p.id = f.podcast_id ORDER BY f.id DESC LIMIT 100`)
+		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			if r.FormValue("action") == "delete_follower" {
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM fediverse_followers WHERE id = ?`), r.FormValue("id"))
+			}
+			http.Redirect(w, r, "/admin/fediverse", http.StatusSeeOther)
+			return
+		}
+		pods, _ := app.store.ListPodcasts()
+		rows, _ := app.store.db.Query(`SELECT f.id, p.title, f.handle, f.followed_at FROM fediverse_followers f JOIN podcasts p ON p.id = f.podcast_id ORDER BY f.id DESC LIMIT 200`)
 		var followers []map[string]any
 		if rows != nil {
 			defer rows.Close()
@@ -485,26 +629,64 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		app.renderAdmin(w, "admin_fediverse.html", "fediverse", "Fediverso", user, map[string]any{"Followers": followers})
+		var pendingQueue int
+		_ = app.store.db.QueryRow(`SELECT COUNT(*) FROM ap_queue WHERE status = 'pending'`).Scan(&pendingQueue)
+		app.renderAdmin(w, "admin_fediverse.html", "fediverse", "Fediverso", user, map[string]any{
+			"Followers": followers, "FollowerCount": len(followers), "Podcasts": pods,
+			"PendingQueue": pendingQueue, "Host": r.Host,
+		})
 
 	case page == "backups":
 		bdir := filepath.Join(app.cfg.DataDir, "storage", "backups")
 		_ = os.MkdirAll(bdir, 0o755)
+		if dl := r.URL.Query().Get("download"); dl != "" {
+			clean := filepath.Base(dl)
+			fp := filepath.Join(bdir, clean)
+			if fi, err := os.Stat(fp); err == nil && !fi.IsDir() {
+				w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, clean))
+				w.Header().Set("Content-Type", "application/octet-stream")
+				http.ServeFile(w, r, fp)
+				return
+			}
+		}
 		if r.Method == http.MethodPost {
+			_ = r.ParseForm()
+			if r.FormValue("action") == "delete" {
+				clean := filepath.Base(r.FormValue("file"))
+				if clean != "" && clean != "." && clean != ".." {
+					_ = os.Remove(filepath.Join(bdir, clean))
+				}
+				http.Redirect(w, r, "/admin/backups?deleted=1", http.StatusSeeOther)
+				return
+			}
 			dst := filepath.Join(bdir, fmt.Sprintf("kutpod_%s.db", time.Now().Format("20060102_150405")))
 			_, _ = app.store.db.Exec(`VACUUM INTO ?`, dst)
 			http.Redirect(w, r, "/admin/backups?created=1", http.StatusSeeOther)
 			return
 		}
 		entries, _ := os.ReadDir(bdir)
-		var files []string
+		var files []map[string]any
+		var totalBytes int64
 		for i := len(entries) - 1; i >= 0; i-- {
-			if !entries[i].IsDir() {
-				files = append(files, entries[i].Name())
+			if entries[i].IsDir() {
+				continue
 			}
+			info, err := entries[i].Info()
+			if err != nil {
+				continue
+			}
+			totalBytes += info.Size()
+			files = append(files, map[string]any{
+				"Name":    entries[i].Name(),
+				"SizeMB":  fmt.Sprintf("%.2f MB", float64(info.Size())/(1024*1024)),
+				"ModTime": info.ModTime().Format("2006-01-02 15:04"),
+			})
 		}
 		app.renderAdmin(w, "admin_backups.html", "backups", "Respaldos", user, map[string]any{
-			"Backups": files, "Created": r.URL.Query().Get("created") == "1",
+			"Backups": files, "BackupCount": len(files),
+			"TotalSize": fmt.Sprintf("%.2f MB", float64(totalBytes)/(1024*1024)),
+			"Created":   r.URL.Query().Get("created") == "1",
+			"Deleted":   r.URL.Query().Get("deleted") == "1",
 		})
 
 	case strings.HasPrefix(page, "edit-podcast"):
@@ -518,11 +700,27 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method == http.MethodPost {
-			_ = r.ParseForm()
+			_ = r.ParseMultipartForm(64 << 20)
 			if r.FormValue("action") == "delete" {
-				_, _ = app.store.db.Exec(`DELETE FROM podcasts WHERE id = ?`, pod.ID)
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM podcasts WHERE id = ?`), pod.ID)
 				http.Redirect(w, r, "/admin/podcasts", http.StatusSeeOther)
 				return
+			}
+			slugVal := makeSlug(r.FormValue("slug"))
+			if slugVal == "" {
+				slugVal = pod.Slug
+			}
+			coverURL := pod.Cover
+			if cf, chdr, cerr := r.FormFile("cover"); cerr == nil {
+				defer cf.Close()
+				cdir := filepath.Join(app.cfg.DataDir, "media", slugVal)
+				_ = os.MkdirAll(cdir, 0o755)
+				cname := "cover_" + randomHex(4) + strings.ToLower(filepath.Ext(chdr.Filename))
+				if cdst, oerr := os.Create(filepath.Join(cdir, cname)); oerr == nil {
+					_, _ = io.Copy(cdst, cf)
+					_ = cdst.Close()
+					coverURL = "/media/" + slugVal + "/" + cname
+				}
 			}
 			op3 := 0
 			if r.FormValue("op3") == "1" {
@@ -536,13 +734,29 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 					autoTr = 0
 				}
 			}
+			hidden := 0
+			if r.FormValue("hidden") == "1" {
+				hidden = 1
+			}
 			complete := 0
 			if r.FormValue("complete") == "1" {
 				complete = 1
 			}
-			_, _ = app.store.db.Exec(`UPDATE podcasts SET title = ?, description = ?, author = ?, owner_email = ?, language = ?, category = ?, op3 = ?, auto_transcript = ?, complete = ?, updated_at = datetime('now') WHERE id = ?`,
-				r.FormValue("title"), r.FormValue("description"), r.FormValue("author"), r.FormValue("owner_email"), r.FormValue("language"), r.FormValue("category"), op3, autoTr, complete, pod.ID)
-			http.Redirect(w, r, "/admin/podcast/"+pod.Slug, http.StatusSeeOther)
+			podType := r.FormValue("type")
+			if podType != "serial" {
+				podType = "episodic"
+			}
+			parental := r.FormValue("parental")
+			if parental != "explicit" {
+				parental = "clean"
+			}
+			status := r.FormValue("status")
+			if status != "draft" {
+				status = "published"
+			}
+			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE podcasts SET slug = ?, title = ?, description = ?, cover = ?, color = ?, author = ?, owner_email = ?, language = ?, category = ?, subcategory = ?, type = ?, parental = ?, status = ?, op3 = ?, auto_transcript = ?, hidden = ?, complete = ?, updated_at = datetime('now') WHERE id = ?`),
+				slugVal, r.FormValue("title"), r.FormValue("description"), coverURL, r.FormValue("color"), r.FormValue("author"), r.FormValue("owner_email"), r.FormValue("language"), r.FormValue("category"), r.FormValue("subcategory"), podType, parental, status, op3, autoTr, hidden, complete, pod.ID)
+			http.Redirect(w, r, "/admin/podcast/"+slugVal, http.StatusSeeOther)
 			return
 		}
 		epTrEnabled := app.store.GetSettings()["transcript_episodes_enabled"] == "" || app.store.GetSettings()["transcript_episodes_enabled"] == "1"
@@ -554,27 +768,109 @@ func (app *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			epID = r.URL.Query().Get("id")
 		}
 		var podID int64
-		_ = app.store.db.QueryRow(`SELECT podcast_id FROM episodes WHERE id = ?`, epID).Scan(&podID)
+		_ = app.store.db.QueryRow(app.store.rebind(`SELECT podcast_id FROM episodes WHERE id = ?`), epID).Scan(&podID)
 		ep, err := app.store.GetEpisode(podID, epID)
 		if err != nil {
 			http.Redirect(w, r, "/admin/podcasts", http.StatusSeeOther)
 			return
 		}
 		if r.Method == http.MethodPost {
-			_ = r.ParseForm()
+			_ = r.ParseMultipartForm(512 << 20)
 			if r.FormValue("action") == "delete" {
-				_, _ = app.store.db.Exec(`DELETE FROM episodes WHERE id = ?`, ep.ID)
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM episodes WHERE id = ?`), ep.ID)
 				http.Redirect(w, r, "/admin/podcast/"+ep.PodcastSlug, http.StatusSeeOther)
 				return
 			}
+			if r.FormValue("delete_video") == "1" {
+				_, _ = app.store.db.Exec(app.store.rebind(`DELETE FROM episode_media WHERE episode_id = ?`), ep.ID)
+				http.Redirect(w, r, "/admin/edit-episode/"+strconv.FormatInt(ep.ID, 10), http.StatusSeeOther)
+				return
+			}
+			title := strings.TrimSpace(r.FormValue("title"))
+			slug := makeSlug(r.FormValue("custom_slug"))
+			if slug == "" {
+				slug = ep.Slug
+			}
+			epType := r.FormValue("ep_type")
+			if epType != "trailer" && epType != "bonus" {
+				epType = "full"
+			}
+			parental := r.FormValue("parental")
+			if parental != "explicit" {
+				parental = "clean"
+			}
+			coverURL := ep.Cover
+			if cf, chdr, cerr := r.FormFile("cover"); cerr == nil {
+				defer cf.Close()
+				cdir := filepath.Join(app.cfg.DataDir, "media", ep.PodcastSlug)
+				_ = os.MkdirAll(cdir, 0o755)
+				cname := "ep_" + slug + "_" + randomHex(4) + strings.ToLower(filepath.Ext(chdr.Filename))
+				if cdst, oerr := os.Create(filepath.Join(cdir, cname)); oerr == nil {
+					_, _ = io.Copy(cdst, cf)
+					_ = cdst.Close()
+					coverURL = "/media/" + ep.PodcastSlug + "/" + cname
+				}
+			}
+			audioURL := ep.AudioURL
+			if f, hdr, ferr := r.FormFile("audio"); ferr == nil {
+				defer f.Close()
+				dir := filepath.Join(app.cfg.DataDir, "media", ep.PodcastSlug)
+				_ = os.MkdirAll(dir, 0o755)
+				fname := slug + "_" + randomHex(4) + filepath.Ext(hdr.Filename)
+				if dst, oerr := os.Create(filepath.Join(dir, fname)); oerr == nil {
+					_, _ = io.Copy(dst, f)
+					_ = dst.Close()
+					audioURL = "/media/" + ep.PodcastSlug + "/" + fname
+				}
+			} else if rawURL := strings.TrimSpace(r.FormValue("audio_url")); rawURL != "" {
+				audioURL = rawURL
+			}
+			pubAt := ep.PublishedAt
+			if rawPub := strings.TrimSpace(r.FormValue("publish_at")); rawPub != "" {
+				if t, terr := time.Parse("2006-01-02T15:04", rawPub); terr == nil {
+					pubAt = t.UTC().Format("2006-01-02 15:04:05")
+				}
+			}
 			season, _ := strconv.Atoi(r.FormValue("season"))
 			number, _ := strconv.Atoi(r.FormValue("number"))
-			_, _ = app.store.db.Exec(`UPDATE episodes SET title = ?, season = ?, number = ?, status = ?, notes_md = ?, updated_at = datetime('now') WHERE id = ?`,
-				r.FormValue("title"), season, number, r.FormValue("status"), r.FormValue("notes_md"), ep.ID)
+			dur, _ := strconv.Atoi(r.FormValue("duration_secs"))
+			_, _ = app.store.db.Exec(app.store.rebind(`UPDATE episodes SET title = ?, slug = ?, season = ?, number = ?, ep_type = ?, parental = ?, status = ?, published_at = ?, cover = ?, audio_url = ?, duration_secs = ?, transcript_url = ?, chapters_url = ?, notes_md = ?, updated_at = datetime('now') WHERE id = ?`),
+				title, slug, season, number, epType, parental, r.FormValue("status"), pubAt, coverURL, audioURL, dur, strings.TrimSpace(r.FormValue("transcript_url")), strings.TrimSpace(r.FormValue("chapters_url")), r.FormValue("notes_md"), ep.ID)
+
+			if vf, vhdr, verr := r.FormFile("video"); verr == nil {
+				defer vf.Close()
+				vext := strings.ToLower(filepath.Ext(vhdr.Filename))
+				switch vext {
+				case ".mp4", ".mov", ".mkv", ".webm", ".m4v":
+					vdir := filepath.Join(app.cfg.DataDir, "storage", "media", "video_uploads")
+					_ = os.MkdirAll(vdir, 0o755)
+					vdest := filepath.Join(vdir, fmt.Sprintf("ep_%d_%d%s", ep.ID, time.Now().Unix(), vext))
+					if vout, oerr := os.Create(vdest); oerr == nil {
+						_, _ = io.Copy(vout, vf)
+						_ = vout.Close()
+						_, _ = app.store.EnqueueVideoJob(ep.ID, vdest)
+					}
+				}
+			}
+			incVideoRSS := r.FormValue("include_video_in_rss") == "1"
+			if m, _ := app.store.GetEpisodeMedia(ep.ID); m != nil || incVideoRSS {
+				if m == nil {
+					m = &EpisodeMedia{EpisodeID: ep.ID, Status: "pending"}
+				}
+				m.IncludeVideoInRSS = incVideoRSS
+				_ = app.store.UpsertEpisodeMedia(m)
+			}
 			http.Redirect(w, r, "/admin/podcast/"+ep.PodcastSlug, http.StatusSeeOther)
 			return
 		}
-		app.renderAdmin(w, "admin_edit_episode.html", "podcasts", "Editar episodio", user, map[string]any{"Episode": ep})
+		mediaRow, _ := app.store.GetEpisodeMedia(ep.ID)
+		pubInput := ""
+		if len(ep.PublishedAt) >= 16 {
+			pubInput = strings.Replace(ep.PublishedAt[:16], " ", "T", 1)
+		}
+		app.renderAdmin(w, "admin_edit_episode.html", "podcasts", "Editar episodio", user, map[string]any{
+			"Episode": ep, "MediaRow": mediaRow, "PublishAtInput": pubInput,
+		})
 
 	case page == "pages":
 		if r.Method == http.MethodPost {

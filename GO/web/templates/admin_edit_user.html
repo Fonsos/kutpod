@@ -1,0 +1,22 @@
+{{template "kp_admin_top" .}}
+<div class="card" style="padding:24px;max-width:560px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
+    <h3 style="margin:0">Editar usuario</h3>
+    <a class="btn btn-ghost" href="/admin/users" style="text-decoration:none">← Volver</a>
+  </div>
+  {{if .Saved}}<div style="padding:10px 14px;border-radius:8px;background:rgba(16,185,129,0.1);color:#10b981;margin-bottom:14px">✓ Usuario actualizado.</div>{{end}}
+  <form method="post">
+    <div class="field" style="margin-bottom:12px"><div class="label">Nombre</div><input class="input" type="text" name="name" value="{{.EditUser.Name}}" required></div>
+    <div class="field" style="margin-bottom:12px"><div class="label">Email</div><input class="input" type="email" name="email" value="{{.EditUser.Email}}" required></div>
+    <div class="field" style="margin-bottom:12px"><div class="label">Rol</div>
+      <select class="select" name="role">
+        <option value="admin" {{if eq .EditUser.Role "admin"}}selected{{end}}>Admin</option>
+        <option value="editor" {{if eq .EditUser.Role "editor"}}selected{{end}}>Editor</option>
+        <option value="host" {{if eq .EditUser.Role "host"}}selected{{end}}>Host</option>
+      </select>
+    </div>
+    <div class="field" style="margin-bottom:16px"><div class="label">Nueva contraseña (opcional)</div><input class="input" type="password" name="password" placeholder="Dejar vacío para no cambiar"></div>
+    <button class="btn btn-primary" type="submit">Guardar cambios</button>
+  </form>
+</div>
+{{template "kp_admin_bottom" .}}

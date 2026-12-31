@@ -1,34 +1,124 @@
 {{template "kp_admin_top" .}}
-{{if .ImportMsg}}<div style="color:#10b981;margin-bottom:14px">✓ {{.ImportMsg}}</div>{{end}}
-<div class="card" style="padding:20px;margin-bottom:20px;max-width:680px">
-  <h3 style="margin:0 0 12px">Importar métricas externas (CSV Apple / Spotify)</h3>
-  <form method="post" enctype="multipart/form-data" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-    <select class="input" name="podcast_id" style="max-width:200px">{{range .Podcasts}}<option value="{{.ID}}">{{.Title}}</option>{{end}}</select>
-    <select class="input" name="platform" style="max-width:140px"><option value="apple">Apple</option><option value="spotify">Spotify</option></select>
-    <input class="input" type="file" name="csv" accept=".csv" required style="max-width:220px">
-    <button class="btn btn-accent" type="submit">Importar CSV</button>
-  </form>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Estadísticas</h1>
+    <p class="page-sub">Resumen de descargas, rendimiento por podcast y episodios, e importación CSV externa</p>
+  </div>
 </div>
-<div class="card" style="padding:20px;margin-bottom:20px">
-  <h3 style="margin:0 0 16px">Descargas por Podcast</h3>
-  <table class="table" style="width:100%">
-    <thead><tr><th>Podcast</th><th>Episodios</th><th>Descargas</th></tr></thead>
-    <tbody>
-      {{range .Podcasts}}
-      <tr><td>{{.Title}}</td><td>{{.EpisodeCount}}</td><td><strong>{{.Downloads}}</strong></td></tr>
-      {{end}}
-    </tbody>
-  </table>
+{{if .ImportMsg}}<div class="card" style="padding:12px 16px;margin-bottom:16px;border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.08);color:#10b981;font-size:13.5px;font-weight:500">✓ {{.ImportMsg}}</div>{{end}}
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px">
+  <div class="card" style="padding:16px">
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">Descargas totales</div>
+    <div class="tabular" style="font-size:26px;font-weight:700">{{.TotalDL}}</div>
+  </div>
+  <div class="card" style="padding:16px">
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">Podcasts</div>
+    <div class="tabular" style="font-size:26px;font-weight:700">{{.TotalPods}}</div>
+  </div>
+  <div class="card" style="padding:16px">
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">Episodios</div>
+    <div class="tabular" style="font-size:26px;font-weight:700">{{.TotalEps}}</div>
+  </div>
+  <div class="card" style="padding:16px">
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">Promedio / episodio</div>
+    <div class="tabular" style="font-size:26px;font-weight:700">{{.AvgDL}}</div>
+  </div>
 </div>
-<div class="card" style="padding:20px">
-  <h3 style="margin:0 0 16px">Episodios recientes</h3>
-  <table class="table" style="width:100%">
-    <thead><tr><th>Episodio</th><th>Podcast</th><th>Descargas</th></tr></thead>
-    <tbody>
-      {{range .Episodes}}
-      <tr><td>{{.Title}}</td><td>{{.PodcastTitle}}</td><td><strong>{{.Downloads}}</strong></td></tr>
-      {{end}}
-    </tbody>
-  </table>
+
+<div class="kp-pref-shell">
+  <div class="kp-pref-tabs-wrap">
+    <nav class="kp-pref-tabs" role="tablist">
+      <a href="#podcasts" class="kp-pref-tab active" data-atab="podcasts"><span>Por Podcast</span></a>
+      <a href="#episodes" class="kp-pref-tab" data-atab="episodes"><span>Episodios</span></a>
+      <a href="#import" class="kp-pref-tab" data-atab="import"><span>Importar CSV</span></a>
+    </nav>
+  </div>
+
+  <div class="card kp-pref-panel active" data-apanel="podcasts" style="padding:20px">
+    <div class="card-title" style="margin-bottom:14px">Descargas por Podcast</div>
+    <table class="table" style="width:100%">
+      <thead><tr><th>Podcast</th><th>Episodios</th><th style="width:38%">Distribución</th><th style="text-align:right">Descargas</th></tr></thead>
+      <tbody>
+        {{range .Podcasts}}
+        <tr>
+          <td><a href="/admin/podcast/{{.Slug}}" style="color:inherit;text-decoration:none;font-weight:600">{{.Title}}</a></td>
+          <td class="tabular">{{.EpisodeCount}}</td>
+          <td>
+            <div style="height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden">
+              <div class="kp-bar-fill" data-val="{{.Downloads}}" data-max="{{$.MaxPodDL}}" style="height:100%;width:0%;background:var(--accent,#ff5f7e);border-radius:999px;transition:width .3s ease"></div>
+            </div>
+          </td>
+          <td class="tabular" style="text-align:right"><strong>{{.Downloads}}</strong></td>
+        </tr>
+        {{else}}
+        <tr><td colspan="4" style="text-align:center;color:var(--text-3);padding:20px">No hay podcasts todavía.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card kp-pref-panel" data-apanel="episodes" style="padding:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+      <div class="card-title" style="margin:0">Episodios publicados</div>
+      <input id="kp-ep-filter" class="input" type="search" placeholder="Filtrar episodios..." style="max-width:260px">
+    </div>
+    <table class="table" style="width:100%">
+      <thead><tr><th>Episodio</th><th>Podcast</th><th style="width:28%">Impacto</th><th style="text-align:right">Descargas</th></tr></thead>
+      <tbody id="kp-ep-rows">
+        {{range .Episodes}}
+        <tr data-title="{{.Title}} {{.PodcastTitle}}">
+          <td><a href="/admin/edit-episode/{{.ID}}" style="color:inherit;text-decoration:none;font-weight:500">{{.Title}}</a></td>
+          <td style="color:var(--text-3)">{{.PodcastTitle}}</td>
+          <td>
+            <div style="height:7px;border-radius:999px;background:var(--surface-2);overflow:hidden">
+              <div class="kp-bar-fill" data-val="{{.Downloads}}" data-max="{{$.MaxEpDL}}" style="height:100%;width:0%;background:var(--accent,#ff5f7e);border-radius:999px"></div>
+            </div>
+          </td>
+          <td class="tabular" style="text-align:right"><strong>{{.Downloads}}</strong></td>
+        </tr>
+        {{else}}
+        <tr><td colspan="4" style="text-align:center;color:var(--text-3);padding:20px">No hay episodios todavía.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card kp-pref-panel" data-apanel="import" style="padding:20px">
+    <div class="card-title" style="margin-bottom:8px">Importar métricas externas (CSV Apple / Spotify)</div>
+    <p class="help" style="margin:0 0 14px">Sube exportaciones CSV de Apple Podcasts Connect o Spotify for Podcasters para complementar tus métricas.</p>
+    <form method="post" enctype="multipart/form-data" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <select class="select" name="podcast_id" style="max-width:240px">{{range .Podcasts}}<option value="{{.ID}}">{{.Title}}</option>{{end}}</select>
+      <select class="select" name="platform" style="max-width:160px"><option value="apple">Apple Podcasts</option><option value="spotify">Spotify</option></select>
+      <input class="input" type="file" name="csv" accept=".csv" required style="max-width:260px">
+      <button class="btn btn-primary" type="submit">Importar CSV</button>
+    </form>
+  </div>
 </div>
+
+<script>
+(function(){
+  document.querySelectorAll('.kp-bar-fill').forEach(function(el){
+    var v = parseFloat(el.dataset.val || '0'), m = Math.max(1, parseFloat(el.dataset.max || '1'));
+    el.style.width = Math.max(v > 0 ? 3 : 0, Math.min(100, Math.round((v / m) * 100))) + '%';
+  });
+  var tabs = document.querySelectorAll('[data-atab]');
+  var panels = document.querySelectorAll('[data-apanel]');
+  tabs.forEach(function(t){
+    t.addEventListener('click', function(e){
+      e.preventDefault();
+      var id = this.dataset.atab;
+      tabs.forEach(function(x){ x.classList.toggle('active', x.dataset.atab === id); });
+      panels.forEach(function(p){ p.classList.toggle('active', p.dataset.apanel === id); });
+    });
+  });
+  var flt = document.getElementById('kp-ep-filter');
+  if (flt) flt.addEventListener('input', function(){
+    var q = this.value.toLowerCase();
+    document.querySelectorAll('#kp-ep-rows tr[data-title]').forEach(function(r){
+      r.style.display = r.dataset.title.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
+    });
+  });
+})();
+</script>
 {{template "kp_admin_bottom" .}}

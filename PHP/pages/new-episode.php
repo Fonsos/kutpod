@@ -480,6 +480,27 @@ $title = $p['title'] . ' · ' . $epHeading;
             <button type="button" class="btn btn-ghost" onclick="document.getElementById('audio').value=''; document.getElementById('audio').dispatchEvent(new Event('change'));" style="margin-top:8px;color:var(--red);padding:4px 8px"><?= icon('x',13) ?> <?= __('ep_discard_audio', 'Descartar audio') ?></button>
           </div>
         </div>
+        <div class="source-panel" data-panel="record" hidden>
+          <div class="recorder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px 20px;gap:12px;background:var(--surface-2);border-radius:14px;border:1px solid var(--border);text-align:center">
+            <div class="recorder-time tabular" style="font-size:26px;font-family:ui-monospace,monospace;font-weight:600;color:var(--text);letter-spacing:.05em">00:00</div>
+            <div id="rec-status-label" style="font-size:13px;color:var(--text-3)"><?= __('ep_press_to_record', 'Pulsa para iniciar la grabación') ?></div>
+            
+            <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin:4px 0">
+              <button type="button" class="rec-btn-circle record-btn" id="record-btn-trigger" title="<?= __('ep_start_recording', 'Iniciar grabación') ?>">
+                <svg id="recIconMic" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                <svg id="recIconStop" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+              </button>
+            </div>
+            
+            <div class="recorder-meter" style="width:100%;max-width:340px;height:6px;background:var(--surface-3);border-radius:999px;overflow:hidden">
+              <span style="display:block;width:0%;height:100%;background:var(--accent);transition:width 120ms"></span>
+            </div>
+          </div>
+        </div>
+        <div class="source-panel" data-panel="url" hidden>
+          <div class="field"><label class="label"><?= __('ep_audio_url_label', 'URL del audio') ?></label><input class="input" type="url" name="audio_url" placeholder="https://cdn.ejemplo.com/ep.mp3"></div>
+        </div>
+
         <?php if (function_exists('kp_plugin_is_active') && kp_plugin_is_active('video_podcast')):
           require_once __DIR__ . '/../plugins/video_podcast/video_podcast.php';
           $vpPdo = (isset($pdo) && $pdo instanceof PDO) ? $pdo : kp_db();
@@ -549,26 +570,6 @@ $title = $p['title'] . ' · ' . $epHeading;
           <?php endif; ?>
         </div>
         <?php endif; ?>
-        <div class="source-panel" data-panel="record" hidden>
-          <div class="recorder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px 20px;gap:12px;background:var(--surface-2);border-radius:14px;border:1px solid var(--border);text-align:center">
-            <div class="recorder-time tabular" style="font-size:26px;font-family:ui-monospace,monospace;font-weight:600;color:var(--text);letter-spacing:.05em">00:00</div>
-            <div id="rec-status-label" style="font-size:13px;color:var(--text-3)"><?= __('ep_press_to_record', 'Pulsa para iniciar la grabación') ?></div>
-            
-            <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin:4px 0">
-              <button type="button" class="rec-btn-circle record-btn" id="record-btn-trigger" title="<?= __('ep_start_recording', 'Iniciar grabación') ?>">
-                <svg id="recIconMic" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                <svg id="recIconStop" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
-              </button>
-            </div>
-            
-            <div class="recorder-meter" style="width:100%;max-width:340px;height:6px;background:var(--surface-3);border-radius:999px;overflow:hidden">
-              <span style="display:block;width:0%;height:100%;background:var(--accent);transition:width 120ms"></span>
-            </div>
-          </div>
-        </div>
-        <div class="source-panel" data-panel="url" hidden>
-          <div class="field"><label class="label"><?= __('ep_audio_url_label', 'URL del audio') ?></label><input class="input" type="url" name="audio_url" placeholder="https://cdn.ejemplo.com/ep.mp3"></div>
-        </div>
 
         <div class="grid-12" style="margin-top:18px">
           <div class="field span-4 col">

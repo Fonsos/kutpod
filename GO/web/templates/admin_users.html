@@ -1,20 +1,46 @@
 {{template "kp_admin_top" .}}
-<div class="card" style="padding:20px;margin-bottom:20px;max-width:680px">
-  <h3 style="margin:0 0 16px">Crear usuario</h3>
-  <form method="post" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-    <input class="input" type="text" name="name" placeholder="Nombre" required>
-    <input class="input" type="email" name="email" placeholder="Email" required>
-    <input class="input" type="password" name="password" placeholder="Contraseña" required>
-    <select class="input" name="role"><option value="admin">Admin</option><option value="editor">Editor</option><option value="author">Autor</option></select>
-    <button class="btn btn-accent" type="submit">Crear usuario</button>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Usuarios</h1>
+    <p class="page-sub">Administra los miembros del equipo, roles y contraseñas</p>
+  </div>
+</div>
+
+<div class="card" style="padding:20px;margin-bottom:20px;max-width:740px">
+  <div class="card-title" style="margin-bottom:14px">Crear usuario</div>
+  <form method="post" class="kp-pref-grid-2">
+    <div class="field"><div class="label">Nombre</div><input class="input" type="text" name="name" placeholder="Nombre completo" required></div>
+    <div class="field"><div class="label">Email</div><input class="input" type="email" name="email" placeholder="usuario@dominio.com" required></div>
+    <div class="field"><div class="label">Contraseña</div><input class="input" type="password" name="password" placeholder="Contraseña segura" required></div>
+    <div class="field"><div class="label">Rol</div>
+      <select class="select" name="role">
+        <option value="admin">Admin</option>
+        <option value="editor">Editor</option>
+        <option value="host">Host</option>
+      </select>
+    </div>
+    <div class="kp-pref-full"><button class="btn btn-primary" type="submit">Crear usuario</button></div>
   </form>
 </div>
+
 <div class="card" style="padding:20px">
-  <h3 style="margin:0 0 16px">Usuarios</h3>
+  <div class="card-title" style="margin-bottom:14px">Usuarios registrados</div>
   <table class="table" style="width:100%">
-    <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Creado</th></tr></thead>
+    <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Creado</th><th style="text-align:right">Acciones</th></tr></thead>
     <tbody>
-      {{range .Users}}<tr><td>{{.Name}}</td><td>{{.Email}}</td><td><span class="badge">{{.Role}}</span></td><td>{{.CreatedAt}}</td></tr>{{end}}
+      {{range .Users}}
+      <tr>
+        <td><strong>{{.Name}}</strong></td>
+        <td>{{.Email}}</td>
+        <td><span class="badge">{{.Role}}</span></td>
+        <td class="tabular" style="font-size:12.5px;color:var(--text-3)">{{.CreatedAt}}</td>
+        <td style="text-align:right">
+          <a class="btn btn-ghost" href="/admin/edit-user/{{.ID}}" style="text-decoration:none;padding:4px 10px;font-size:12.5px">Editar</a>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:24px">No hay usuarios registrados.</td></tr>
+      {{end}}
     </tbody>
   </table>
 </div>

@@ -8,20 +8,98 @@
         {{range .Podcasts}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
       </select>
     </div>
-    <div style="margin-bottom:12px"><label>Título</label><input class="input" type="text" name="title" required></div>
-    <div class="field-row-3" style="margin-bottom:12px">
-      <div><label>Temporada</label><input class="input" type="number" name="season" value="1"></div>
-      <div><label>Episodio #</label><input class="input" type="number" name="number" value="1"></div>
-      <div><label>Duración (seg)</label><input class="input" type="number" name="duration_secs" value="0"></div>
+    <div style="display:grid;grid-template-columns:160px 1fr;gap:16px;margin-bottom:14px;align-items:start">
+      <div>
+        <label style="display:block;margin-bottom:6px;font-size:13px">Portada del episodio</label>
+        <label for="kp-go-cover" id="kp-go-cover-label" style="display:grid;place-items:center;aspect-ratio:1;border-radius:12px;background:var(--surface-2,rgba(15,23,42,0.5));border:1px dashed var(--border,rgba(148,163,184,0.35));cursor:pointer;font-size:12px;color:#94a3b8;text-align:center;background-size:cover;background-position:center">Subir portada</label>
+        <input id="kp-go-cover" type="file" name="cover" accept="image/*" hidden>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div>
+          <label>Título</label>
+          <input class="input" type="text" name="title" required oninput="var sl=document.getElementById('kp-go-slug');if(sl&&!sl.dataset.manual){sl.value=this.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}">
+        </div>
+        <div>
+          <label>Permalink</label>
+          <div style="display:flex;gap:8px">
+            <input id="kp-go-slug" class="input" type="text" name="custom_slug" placeholder="titulo-del-episodio" oninput="this.dataset.manual='1'">
+            <button type="button" class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.origin+'/'+document.getElementById('kp-go-slug').value);this.textContent='¡Copiado!';var b=this;setTimeout(function(){b.textContent='Copiar';},1500);">Copiar</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+          <div><label>Temporada</label><input class="input" type="number" name="season" value="1"></div>
+          <div><label>Episodio #</label><input class="input" type="number" name="number" value="1"></div>
+          <div>
+            <label>Tipo</label>
+            <select class="input" name="ep_type">
+              <option value="full">Full (Completo)</option>
+              <option value="trailer">Trailer</option>
+              <option value="bonus">Bonus (Extra)</option>
+            </select>
+          </div>
+          <div>
+            <label>Contenido</label>
+            <select class="input" name="parental">
+              <option value="clean">Limpio</option>
+              <option value="explicit">Explícito</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 130px;gap:10px">
+          <div>
+            <label>Estado</label>
+            <select class="input" name="status">
+              <option value="published">Publicado</option>
+              <option value="draft">Borrador</option>
+            </select>
+          </div>
+          <div>
+            <label>Publicación</label>
+            <input class="input" type="datetime-local" name="publish_at">
+          </div>
+          <div><label>Duración (seg)</label><input class="input" type="number" name="duration_secs" value="0"></div>
+        </div>
+      </div>
     </div>
-    <div style="margin-bottom:12px">
-      <label>Estado</label>
-      <select class="input" name="status">
-        <option value="published">Publicado</option>
-        <option value="draft">Borrador</option>
-      </select>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div><label>URL de transcripción (VTT/SRT)</label><input class="input" type="text" name="transcript_url" placeholder="/media/..."></div>
+      <div><label>URL de capítulos (JSON)</label><input class="input" type="text" name="chapters_url" placeholder="/media/..."></div>
     </div>
-    <div style="margin-bottom:12px"><label>Archivo de audio (MP3/M4A)</label><input class="input" type="file" name="audio" accept="audio/*"></div>
+    <div style="margin-bottom:14px">
+      <div class="kp-source-tabs" role="tablist" style="display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--surface-2,rgba(15,23,42,0.55));border:1px solid var(--border,rgba(148,163,184,0.2));margin-bottom:12px">
+        <button type="button" class="kp-src-tab active" data-tab="upload" style="border:0;border-radius:7px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;background:var(--surface,#1e293b);color:var(--text,#f8fafc)">↑ Subir archivo</button>
+        <button type="button" class="kp-src-tab" data-tab="record" style="border:0;border-radius:7px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;color:var(--text-3,#94a3b8)">● Grabar</button>
+        <button type="button" class="kp-src-tab" data-tab="url" style="border:0;border-radius:7px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;color:var(--text-3,#94a3b8)">🌐 Desde URL</button>
+      </div>
+
+      <div class="kp-src-panel" data-panel="upload">
+        <label for="kp-go-audio" style="display:block;border:2px dashed var(--border,rgba(148,163,184,0.35));border-radius:12px;padding:28px;text-align:center;cursor:pointer">
+          <div id="kp-go-audio-name" style="font-weight:500;font-size:14px">Arrastra tu MP3/WAV/M4A aquí</div>
+          <div style="font-size:12px;color:var(--text-3,#94a3b8);margin-top:4px">o haz clic para seleccionar archivo · máx. 500MB</div>
+          <input id="kp-go-audio" type="file" name="audio" accept="audio/*" hidden>
+        </label>
+        <div id="kp-go-audio-preview-wrap" hidden style="margin-top:10px;padding:10px;border-radius:10px;background:var(--surface-2,rgba(15,23,42,0.45));border:1px solid var(--border,rgba(148,163,184,0.2))">
+          <audio id="kp-go-audio-preview" controls style="width:100%;height:38px"></audio>
+          <button type="button" id="kp-go-audio-clear" class="btn" style="margin-top:6px;font-size:12px;padding:4px 10px;color:#f87171">✕ Descartar audio</button>
+        </div>
+      </div>
+
+      <div class="kp-src-panel" data-panel="record" hidden>
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px;gap:12px;background:var(--surface-2,rgba(15,23,42,0.45));border-radius:12px;border:1px solid var(--border,rgba(148,163,184,0.2));text-align:center">
+          <div id="kp-go-rec-time" style="font-size:26px;font-family:ui-monospace,monospace;font-weight:600">00:00</div>
+          <div id="kp-go-rec-status" style="font-size:13px;color:var(--text-3,#94a3b8)">Pulsa para iniciar la grabación</div>
+          <button type="button" id="kp-go-rec-btn" style="width:60px;height:60px;border-radius:999px;border:0;background:#ef4444;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 0 0 6px rgba(239,68,68,0.18)">●</button>
+          <div style="width:100%;max-width:320px;height:6px;background:rgba(148,163,184,0.2);border-radius:999px;overflow:hidden">
+            <span id="kp-go-rec-meter" style="display:block;width:0%;height:100%;background:var(--accent,#ea580c);transition:width 100ms"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kp-src-panel" data-panel="url" hidden>
+        <label style="display:block;margin-bottom:6px;font-size:13px;font-weight:500">URL del audio</label>
+        <input class="input" type="url" name="audio_url" placeholder="https://cdn.ejemplo.com/ep.mp3">
+      </div>
+    </div>
     <div style="margin-bottom:12px;padding:12px;border-radius:10px;border:1.5px dashed var(--border,rgba(148,163,184,0.35))" id="kp-go-video-drop">
       <label for="kp-go-video" style="display:block;font-weight:600;margin-bottom:6px;cursor:pointer">Video Podcast (opcional · MP4 / MOV / MKV / WEBM)</label>
       <div id="kp-go-video-name" style="font-size:13px;color:var(--text-3,#94a3b8);margin-bottom:8px">Arrastra tu archivo de video aquí o selecciónalo abajo</div>
@@ -122,6 +200,104 @@
         eta.textContent = '';
       };
       xhr.send(fd);
+    });
+  }
+
+  // Tabs Subir / Grabar / Desde URL (paridad con PHP)
+  var tabs = document.querySelectorAll('.kp-src-tab');
+  var panels = document.querySelectorAll('.kp-src-panel');
+  function switchSrcTab(name){
+    tabs.forEach(function(t){
+      var act = t.getAttribute('data-tab') === name;
+      t.classList.toggle('active', act);
+      t.style.background = act ? 'var(--surface,#1e293b)' : 'transparent';
+      t.style.color = act ? 'var(--text,#f8fafc)' : 'var(--text-3,#94a3b8)';
+    });
+    panels.forEach(function(p){
+      p.hidden = p.getAttribute('data-panel') !== name;
+    });
+  }
+  tabs.forEach(function(t){
+    t.addEventListener('click', function(){ switchSrcTab(t.getAttribute('data-tab')); });
+  });
+
+  var audInp = document.getElementById('kp-go-audio');
+  var audName = document.getElementById('kp-go-audio-name');
+  var audWrap = document.getElementById('kp-go-audio-preview-wrap');
+  var audPrev = document.getElementById('kp-go-audio-preview');
+  var audClear = document.getElementById('kp-go-audio-clear');
+  function showAudioFile(f){
+    if (!f) {
+      if (audName) audName.textContent = 'Arrastra tu MP3/WAV/M4A aquí';
+      if (audWrap) audWrap.hidden = true;
+      if (audPrev) audPrev.removeAttribute('src');
+      return;
+    }
+    if (audName) audName.textContent = f.name + ' (' + (f.size / (1024*1024)).toFixed(1) + ' MB)';
+    if (audPrev) audPrev.src = URL.createObjectURL(f);
+    if (audWrap) audWrap.hidden = false;
+  }
+  if (audInp) audInp.addEventListener('change', function(){ showAudioFile(audInp.files && audInp.files[0]); });
+  if (audClear) audClear.addEventListener('click', function(){ if (audInp) audInp.value = ''; showAudioFile(null); });
+
+  var recBtn = document.getElementById('kp-go-rec-btn');
+  var recTime = document.getElementById('kp-go-rec-time');
+  var recStatus = document.getElementById('kp-go-rec-status');
+  var recMeter = document.getElementById('kp-go-rec-meter');
+  var mediaRec = null, recChunks = [], recStream = null, recTimer = null, recStart = 0, meterRaf = 0, actx = null;
+  function stopMeter(){ if (meterRaf) cancelAnimationFrame(meterRaf); meterRaf = 0; if (recMeter) recMeter.style.width = '0%'; if (actx) { actx.close().catch(function(){}); actx = null; } }
+  if (recBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    recBtn.addEventListener('click', function(){
+      if (mediaRec && mediaRec.state === 'recording') {
+        mediaRec.stop();
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+        recStream = stream;
+        recChunks = [];
+        mediaRec = new MediaRecorder(stream);
+        mediaRec.ondataavailable = function(e){ if (e.data && e.data.size > 0) recChunks.push(e.data); };
+        mediaRec.onstop = function(){
+          clearInterval(recTimer); stopMeter();
+          stream.getTracks().forEach(function(tr){ tr.stop(); });
+          recBtn.textContent = '●';
+          recStatus.textContent = 'Grabación lista';
+          var blob = new Blob(recChunks, { type: mediaRec.mimeType || 'audio/webm' });
+          var ext = (blob.type.indexOf('ogg') >= 0) ? '.ogg' : '.webm';
+          var file = new File([blob], 'grabacion-' + Date.now() + ext, { type: blob.type });
+          if (audInp && typeof DataTransfer !== 'undefined') {
+            var dt = new DataTransfer();
+            dt.items.add(file);
+            audInp.files = dt.files;
+          }
+          showAudioFile(file);
+          switchSrcTab('upload');
+        };
+        mediaRec.start();
+        recStart = Date.now();
+        recBtn.textContent = '■';
+        recStatus.textContent = 'Grabando... pulsa para detener';
+        recTimer = setInterval(function(){
+          var s = Math.floor((Date.now() - recStart) / 1000);
+          recTime.textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+        }, 250);
+        try {
+          actx = new (window.AudioContext || window.webkitAudioContext)();
+          var src = actx.createMediaStreamSource(stream);
+          var an = actx.createAnalyser(); an.fftSize = 256;
+          src.connect(an);
+          var data = new Uint8Array(an.frequencyBinCount);
+          (function tick(){
+            an.getByteFrequencyData(data);
+            var sum = 0; for (var i = 0; i < data.length; i++) sum += data[i];
+            var pct = Math.min(100, Math.round((sum / data.length) * 1.4));
+            if (recMeter) recMeter.style.width = pct + '%';
+            meterRaf = requestAnimationFrame(tick);
+          })();
+        } catch(e){}
+      }).catch(function(err){
+        recStatus.textContent = 'No se pudo acceder al micrófono: ' + err.message;
+      });
     });
   }
 })();

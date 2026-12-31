@@ -1,13 +1,74 @@
 {{template "kp_admin_top" .}}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Fediverso (ActivityPub)</h1>
+    <p class="page-sub">Actores federados, seguidores y estado de la cola de entrega</p>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:20px">
+  <div class="card" style="padding:16px">
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">Seguidores totales</div>
+    <div class="tabular" style="font-size:26px;font-weight:700">{{.FollowerCount}}</div>
+  </div>
+  <div class="card" style="padding:16px">
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">Cola pendiente</div>
+    <div class="tabular" style="font-size:26px;font-weight:700">{{.PendingQueue}}</div>
+  </div>
+  <div class="card" style="padding:16px">
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">Podcasts federados</div>
+    <div class="tabular" style="font-size:26px;font-weight:700">{{len .Podcasts}}</div>
+  </div>
+</div>
+
+<div class="card" style="padding:20px;margin-bottom:20px">
+  <div class="card-title" style="margin-bottom:12px">Handles de tus podcasts</div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    {{range .Podcasts}}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)">
+      <div><strong>{{.Title}}</strong><br><code style="font-size:12.5px;color:var(--accent,#ff5f7e)">@{{.Slug}}@{{$.Host}}</code></div>
+      <button type="button" class="btn btn-ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText('@{{.Slug}}@{{$.Host}}');this.textContent='¡Copiado!';var b=this;setTimeout(function(){b.textContent='Copiar';},1500);">Copiar</button>
+    </div>
+    {{end}}
+  </div>
+</div>
+
 <div class="card" style="padding:20px">
-  <h3 style="margin:0 0 16px">Seguidores en el Fediverso (ActivityPub)</h3>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+    <div class="card-title" style="margin:0">Seguidores ({{.FollowerCount}})</div>
+    <input id="kp-fedi-filter" class="input" type="search" placeholder="Filtrar seguidor..." style="max-width:240px">
+  </div>
   <table class="table" style="width:100%">
-    <thead><tr><th>Podcast</th><th>Usuario / Handle</th><th>Fecha</th></tr></thead>
-    <tbody>
+    <thead><tr><th>Podcast</th><th>Usuario / Handle</th><th>Fecha</th><th style="width:60px"></th></tr></thead>
+    <tbody id="kp-fedi-rows">
       {{range .Followers}}
-      <tr><td>{{.Podcast}}</td><td>{{.Handle}}</td><td>{{.FollowedAt}}</td></tr>
+      <tr data-search="{{.Podcast}} {{.Handle}}">
+        <td>{{.Podcast}}</td>
+        <td><strong>{{.Handle}}</strong></td>
+        <td class="tabular" style="font-size:12.5px">{{.FollowedAt}}</td>
+        <td>
+          <form method="post" onsubmit="return confirm('¿Eliminar este seguidor?')">
+            <input type="hidden" name="action" value="delete_follower">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button class="btn btn-ghost" type="submit" style="padding:4px 8px;color:#f87171">✕</button>
+          </form>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="4" style="text-align:center;color:var(--text-3);padding:20px">No hay seguidores registrados todavía.</td></tr>
       {{end}}
     </tbody>
   </table>
 </div>
+<script>
+(function(){
+  var f = document.getElementById('kp-fedi-filter');
+  if (f) f.addEventListener('input', function(){
+    var q = this.value.toLowerCase();
+    document.querySelectorAll('#kp-fedi-rows tr[data-search]').forEach(function(r){
+      r.style.display = r.dataset.search.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
+    });
+  });
+})();
+</script>
 {{template "kp_admin_bottom" .}}
